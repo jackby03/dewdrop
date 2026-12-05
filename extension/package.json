@@ -1,0 +1,17 @@
+{
+  "name": "open-pocket-extension",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Extensión de navegador de Open Pocket: guarda la pestaña actual en la biblioteca local.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:firefox": "node build.mjs --firefox",
+    "typecheck": "tsc --noEmit",
+    "clean": "node build.mjs --clean"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.9",
+    "typescript": "5.9.3"
+  }
+}

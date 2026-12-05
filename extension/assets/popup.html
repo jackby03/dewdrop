@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guardar en Open Pocket</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="popup">
+    <header class="topbar">
+      <img src="icons/icon32.png" alt="" width="20" height="20" />
+      <span class="brand">Open Pocket</span>
+      <span id="status" class="dot" title="Comprobando la conexión…"></span>
+    </header>
+
+    <main>
+      <h1 id="page-title" class="page-title">Pestaña actual</h1>
+      <p id="page-url" class="page-url"></p>
+
+      <label class="field">
+        <span class="label">Etiquetas</span>
+        <input id="tags" type="text" autocomplete="off" spellcheck="false" />
+      </label>
+
+      <button id="save" class="primary" type="button">Guardar en mi biblioteca</button>
+      <p id="message" class="message" role="status" aria-live="polite"></p>
+    </main>
+
+    <footer class="footer">
+      <a id="options" href="#">Ajustes de la extensión</a>
+      <span id="library" class="muted"></span>
+    </footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ajustes · Open Pocket</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="options">
+    <main class="sheet">
+      <header class="sheet-header">
+        <img src="icons/icon48.png" alt="" width="32" height="32" />
+        <div>
+          <h1>Ajustes de Open Pocket</h1>
+          <p class="muted">
+            La extensión envía la pestaña a tu aplicación local. No hay cuentas, ni servidores, ni
+            analítica.
+          </p>
+        </div>
+      </header>
+
+      <section>
+        <h2>Conexión con la aplicación</h2>
+        <p class="muted">
+          Abre Open Pocket y ve a <strong>Ajustes → API local</strong>: ahí están la dirección y el
+          token. Sólo se aceptan direcciones de este ordenador (127.0.0.1 o localhost).
+        </p>
+        <label class="field">
+          <span class="label">Dirección de la API</span>
+          <input id="base-url" type="url" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span class="label">Token</span>
+          <input id="token" type="password" spellcheck="false" autocomplete="off" />
+        </label>
+        <label class="checkbox">
+          <input id="reveal" type="checkbox" />
+          <span>Mostrar el token</span>
+        </label>
+        <div class="row">
+          <button id="test" class="ghost" type="button">Probar conexión</button>
+          <button id="save" class="primary" type="button">Guardar ajustes</button>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section>
+        <h2>Qué se envía</h2>
+        <p class="muted">
+          Por defecto sólo se envía la URL y el título. Si la página necesita sesión o carga el
+          contenido con JavaScript, puedes enviar también el HTML de la pestaña para que la
+          aplicación pueda extraerlo.
+        </p>
+        <label class="checkbox">
+          <input id="send-html" type="checkbox" />
+          <span>Enviar también el HTML de la página (más lento y más pesado)</span>
+        </label>
+        <label class="field">
+          <span class="label">Etiquetas por defecto</span>
+          <input id="default-tags" type="text" spellcheck="false" />
+          <span class="hint">Separadas por comas. Se añaden a cada artículo guardado.</span>
+        </label>
+        <label class="field">
+          <span class="label">Tiempo máximo de espera (segundos)</span>
+          <input id="timeout" type="number" min="5" max="120" step="1" />
+        </label>
+      </section>
+
+      <footer class="sheet-footer">
+        <span class="muted">Open Pocket · código abierto · MIT</span>
+        <span class="muted">El token se guarda sólo en este navegador.</span>
+      </footer>
+    </main>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

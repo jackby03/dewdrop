@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Notas sobre Rust y los ficheros planos | Apuntes</title>
+  <meta property="og:title" content="Notas sobre Rust y los ficheros planos">
+  <meta property="og:site_name" content="Apuntes">
+  <meta name="author" content="Linus">
+  <meta property="article:published_time" content="2026-09-14T18:20:00Z">
+</head>
+<body>
+  <nav class="menu"><a href="/">Inicio</a><a href="/apuntes">Apuntes</a></nav>
+  <article>
+    <h1>Notas sobre Rust y los ficheros planos</h1>
+    <p>Escribir el estado en ficheros planos obliga a decidir qué es derivable y qué no. En un
+      lector de artículos, lo derivable es casi todo: el índice de búsqueda, los contadores y
+      las vistas filtradas.</p>
+    <p>Lo que no es derivable son las decisiones del usuario: el estado de lectura, las notas,
+      las etiquetas y los favoritos. Eso es lo único que merece protección especial.</p>
+
+    <h2>Escribir sin corromper</h2>
+    <p>Un fichero a medias es peor que un fichero ausente. La receta es aburrida: escribir a un
+      temporal en el mismo directorio y renombrar. En Windows, <code>rename</code> sobrescribe,
+      así que el orden importa.</p>
+    <pre><code class="language-rust">fn guardar(ruta: &amp;Path, datos: &amp;[u8]) -&gt; std::io::Result&lt;()&gt; {
+    let tmp = ruta.with_extension("tmp");
+    std::fs::write(&amp;tmp, datos)?;
+    std::fs::rename(&amp;tmp, ruta)?;
+    Ok(())
+}</code></pre>
+    <p>Y después, reconstruir el índice desde los ficheros al arrancar. Sin migraciones, sin base
+      de datos que se corrompe, sin sorpresas después de un corte de luz.</p>
+  </article>
+  <div class="share-buttons">Compartir</div>
+  <section id="comments"><h2>Comentarios</h2><p>Un comentario ajeno al artículo.</p></section>
+</body>
+</html>

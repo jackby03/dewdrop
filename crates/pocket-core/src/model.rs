@@ -1,0 +1,376 @@
+//! The article metadata document (`article.json`) and small display helpers.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::error::{Error, Result};
+use crate::ids;
+use crate::text;
+use crate::time;
+use crate::{ARTICLE_SCHEMA_VERSION, VERSION};
+
+/// Reading state of an article.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Hash, PartialOrd, Ord,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum Status {
+    /// Saved, not read yet.
+    #[default]
+    Unread,
+    /// Read at least once.
+    Read,
+    /// Kept for later but out of the way.
+    Archived,
+}
+
+impl Status {
+    /// Every status, in the order used by the UI filters.
+    pub const ALL: [Status; 3] = [Status::Unread, Status::Read, Status::Archived];
+
+    /// Stable token written to `article.json` and accepted by the API.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Status::Unread => "unread",
+            Status::Read => "read",
+            Status::Archived => "archived",
+        }
+    }
+
+    /// Spanish label for the desktop UI.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Status::Unread => "Pendiente",
+            Status::Read => "Leído",
+            Status::Archived => "Archivado",
+        }
+    }
+
+    /// Parse a token coming from the API or the CLI; unknown values are rejected
+    /// so a typo never silently archives an article.
+    #[must_use]
+    pub fn parse(value: &str) -> Option<Status> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "unread" | "pending" | "pendiente" => Some(Status::Unread),
+            "read" | "leido" | "leído" => Some(Status::Read),
+            "archived" | "archivado" => Some(Status::Archived),
+            _ => None,
+        }
+    }
+}
+
+/// Metadata stored in `articles/<id>/article.json`.
+///
+/// Field names are camelCase on disk to match the documented format. Unknown
+/// fields written by newer versions are preserved in [`Article::extra`] instead
+/// of being dropped.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Article {
+    /// Format version of this document.
+    pub schema_version: u32,
+    /// Directory name of the article; immutable.
+    pub id: String,
+    /// Canonical URL of the saved page.
+    pub url: String,
+    /// Human readable title; falls back to the URL when extraction failed.
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub site_name: Option<String>,
+    /// When the page was originally published, if known. RFC 3339 preferred.
+    #[serde(default)]
+    pub published_at: Option<String>,
+    /// When the user saved it. RFC 3339.
+    pub saved_at: String,
+    /// Last metadata change. RFC 3339.
+    pub updated_at: String,
+    #[serde(default)]
+    pub status: Status,
+    #[serde(default)]
+    pub favorite: bool,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub notes: String,
+    /// Short plain-text preview used by the library list.
+    #[serde(default)]
+    pub excerpt: Option<String>,
+    #[serde(default)]
+    pub word_count: Option<u32>,
+    #[serde(default)]
+    pub reading_minutes: Option<u32>,
+    /// BCP 47 language tag when the page declares one.
+    #[serde(default)]
+    pub lang: Option<String>,
+    /// Relative path of the readable copy inside the article directory.
+    #[serde(default = "default_content_file")]
+    pub content_file: String,
+    /// Relative path of the untouched HTML snapshot, when stored.
+    #[serde(default)]
+    pub original_html_file: Option<String>,
+    /// SHA-256 of `content.md`, used to detect no-op rewrites.
+    #[serde(default)]
+    pub content_hash: Option<String>,
+    /// When true the article is skipped by Git synchronization.
+    #[serde(default)]
+    pub sync_excluded: bool,
+    /// Fields written by future versions are kept verbatim.
+    #[serde(flatten, default)]
+    pub extra: Map<String, Value>,
+}
+
+fn default_content_file() -> String {
+    "content.md".to_string()
+}
+
+impl Article {
+    /// Build a minimal article for a freshly saved URL.
+    #[must_use]
+    pub fn new(url: impl Into<String>, title: impl Into<String>) -> Self {
+        let now = time::now_rfc3339();
+        let url = url.into();
+        Self {
+            schema_version: ARTICLE_SCHEMA_VERSION,
+            id: ids::new_id(&url),
+            title: title.into(),
+            url,
+            author: None,
+            site_name: None,
+            published_at: None,
+            saved_at: now.clone(),
+            updated_at: now,
+            status: Status::Unread,
+            favorite: false,
+            tags: Vec::new(),
+            notes: String::new(),
+            excerpt: None,
+            word_count: None,
+            reading_minutes: None,
+            lang: None,
+            content_file: default_content_file(),
+            original_html_file: None,
+            content_hash: None,
+            sync_excluded: false,
+            extra: Map::new(),
+        }
+    }
+
+    /// Mark the article as modified now.
+    pub fn touch(&mut self) {
+        self.updated_at = time::now_rfc3339();
+    }
+
+    /// Title to show, never empty.
+    #[must_use]
+    pub fn display_title(&self) -> &str {
+        if self.title.trim().is_empty() {
+            self.url.as_str()
+        } else {
+            self.title.trim()
+        }
+    }
+
+    /// Host part of the URL (`example.com`), used by the list and the reader.
+    #[must_use]
+    pub fn domain(&self) -> String {
+        url::Url::parse(&self.url)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_string))
+            .map(|host| host.trim_start_matches("www.").to_string())
+            .unwrap_or_default()
+    }
+
+    /// Replace the tag list with a normalized, de-duplicated version.
+    pub fn set_tags(&mut self, tags: impl IntoIterator<Item = String>) {
+        self.tags = text::normalize_tags(tags);
+    }
+
+    /// Add one tag if it is not present already (case-insensitive).
+    pub fn add_tag(&mut self, tag: &str) {
+        let mut tags = self.tags.clone();
+        tags.push(tag.to_string());
+        self.set_tags(tags);
+    }
+
+    /// Remove a tag (case-insensitive).
+    pub fn remove_tag(&mut self, tag: &str) {
+        let needle = tag.trim().to_lowercase();
+        self.tags.retain(|t| t.to_lowercase() != needle);
+    }
+
+    /// Whether the article carries `tag`.
+    #[must_use]
+    pub fn has_tag(&self, tag: &str) -> bool {
+        let needle = tag.trim().to_lowercase();
+        self.tags.iter().any(|t| t.to_lowercase() == needle)
+    }
+
+    /// Recompute derived fields (excerpt, word count, reading time) from the
+    /// readable Markdown copy.
+    pub fn recompute_derived(&mut self, markdown: &str) {
+        let plain = text::markdown_to_plain(markdown);
+        let words = text::word_count(&plain);
+        self.word_count = Some(words);
+        self.reading_minutes = Some(text::reading_minutes(words));
+        self.excerpt = Some(text::excerpt(&plain, 240));
+    }
+
+    /// Validate the fields that map to filesystem paths.
+    pub fn validate(&self) -> Result<()> {
+        ids::validate_id(&self.id)?;
+        if self.url.trim().is_empty() {
+            return Err(Error::InvalidArgument("la URL no puede estar vacía".into()));
+        }
+        if self.content_file.contains('/') || self.content_file.contains('\\') {
+            return Err(Error::InvalidArgument(
+                "contentFile debe ser un nombre de fichero simple".into(),
+            ));
+        }
+        if let Some(original) = &self.original_html_file
+            && (original.contains('/') || original.contains('\\'))
+        {
+            return Err(Error::InvalidArgument(
+                "originalHtmlFile debe ser un nombre de fichero simple".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// One-line description for the API and the CLI.
+    #[must_use]
+    pub fn summary(&self) -> String {
+        format!(
+            "{} [{}] {}{}",
+            self.display_title(),
+            self.status.as_str(),
+            self.url,
+            if self.tags.is_empty() {
+                String::new()
+            } else {
+                format!(" #{}", self.tags.join(" #"))
+            }
+        )
+    }
+}
+
+/// Metadata for the library root (`library.json`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryMeta {
+    pub schema_version: u32,
+    pub created_at: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub generator: Option<String>,
+}
+
+impl Default for LibraryMeta {
+    fn default() -> Self {
+        Self {
+            schema_version: crate::LIBRARY_SCHEMA_VERSION,
+            created_at: time::now_rfc3339(),
+            name: None,
+            generator: Some(format!("open-pocket/{VERSION}")),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_round_trip_and_aliases() {
+        for status in Status::ALL {
+            assert_eq!(Status::parse(status.as_str()), Some(status));
+        }
+        assert_eq!(Status::parse("Pendiente"), Some(Status::Unread));
+        assert_eq!(Status::parse("leído"), Some(Status::Read));
+        assert_eq!(Status::parse("nope"), None);
+        assert_eq!(
+            serde_json::to_string(&Status::Archived).unwrap(),
+            "\"archived\""
+        );
+    }
+
+    #[test]
+    fn json_uses_camel_case_and_keeps_unknown_fields() {
+        let article = Article::new("https://example.com/a", "Hola");
+        let mut value = serde_json::to_value(&article).unwrap();
+        assert!(value.get("schemaVersion").is_some());
+        assert!(value.get("savedAt").is_some());
+        assert!(value.get("contentFile").is_some());
+        value["futureField"] = serde_json::json!({ "a": 1 });
+
+        let parsed: Article = serde_json::from_value(value).unwrap();
+        assert_eq!(parsed.extra["futureField"]["a"], 1);
+        assert_eq!(parsed.display_title(), "Hola");
+    }
+
+    #[test]
+    fn minimal_json_is_accepted() {
+        let json = serde_json::json!({
+            "schemaVersion": 1,
+            "id": "20261204T120000Z-abcdef",
+            "url": "https://example.com/x",
+            "savedAt": "2026-12-04T12:00:00Z",
+            "updatedAt": "2026-12-04T12:00:00Z"
+        });
+        let article: Article = serde_json::from_value(json).unwrap();
+        assert_eq!(article.status, Status::Unread);
+        assert_eq!(article.content_file, "content.md");
+        assert_eq!(article.display_title(), "https://example.com/x");
+    }
+
+    #[test]
+    fn tags_are_normalized() {
+        let mut article = Article::new("https://example.com", "t");
+        article.set_tags(vec![
+            " Rust ".into(),
+            "#rust".into(),
+            "".into(),
+            "Lectura".into(),
+            "lectura".into(),
+        ]);
+        assert_eq!(article.tags, vec!["rust", "lectura"]);
+        assert!(article.has_tag("RUST"));
+        article.add_tag("nuevo");
+        assert_eq!(article.tags.len(), 3);
+        article.remove_tag("RUST");
+        assert_eq!(article.tags, vec!["lectura", "nuevo"]);
+    }
+
+    #[test]
+    fn derived_fields_are_computed() {
+        let mut article = Article::new("https://example.com", "t");
+        let md = "# Título\n\nUn párrafo con **énfasis** y un [enlace](https://x.test).\n";
+        article.recompute_derived(md);
+        assert_eq!(article.word_count, Some(8));
+        assert_eq!(article.reading_minutes, Some(1));
+        assert!(article.excerpt.unwrap().contains("párrafo"));
+    }
+
+    #[test]
+    fn validation_rejects_path_tricks() {
+        let mut article = Article::new("https://example.com", "t");
+        article.id = "../escape".into();
+        assert!(article.validate().is_err());
+        article.id = "ok-id".into();
+        article.content_file = "../content.md".into();
+        assert!(article.validate().is_err());
+    }
+
+    #[test]
+    fn domain_strips_www() {
+        let mut article = Article::new("https://www.example.com/a", "t");
+        assert_eq!(article.domain(), "example.com");
+        article.url = "not a url".into();
+        assert_eq!(article.domain(), "");
+    }
+}

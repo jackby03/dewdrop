@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-pocket.local/schemas/article.schema.json",
+  "title": "article.json",
+  "description": "Metadatos de un artículo de Open Pocket (articles/<id>/article.json).",
+  "type": "object",
+  "required": ["schemaVersion", "id", "url", "savedAt", "updatedAt"],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1,
+      "description": "Versión de este documento."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 96,
+      "pattern": "^(?!\\.)(?!.*\\.\\.)[A-Za-z0-9._-]+$",
+      "description": "Identificador y nombre de la carpeta del artículo."
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1,
+      "description": "URL original del artículo."
+    },
+    "title": {
+      "type": "string",
+      "default": "",
+      "description": "Título; si está vacío se muestra la URL."
+    },
+    "author": {
+      "type": ["string", "null"],
+      "default": null
+    },
+    "siteName": {
+      "type": ["string", "null"],
+      "default": null
+    },
+    "publishedAt": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "Fecha de publicación; RFC 3339 preferido."
+    },
+    "savedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Fecha de guardado en UTC."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Última modificación de los metadatos en UTC."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["unread", "read", "archived"],
+      "default": "unread"
+    },
+    "favorite": {
+      "type": "boolean",
+      "default": false
+    },
+    "tags": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string",
+        "maxLength": 40
+      }
+    },
+    "notes": {
+      "type": "string",
+      "default": ""
+    },
+    "excerpt": {
+      "type": ["string", "null"],
+      "default": null
+    },
+    "wordCount": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "default": null
+    },
+    "readingMinutes": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "default": null
+    },
+    "lang": {
+      "type": ["string", "null"],
+      "default": null
+    },
+    "contentFile": {
+      "type": "string",
+      "default": "content.md",
+      "pattern": "^[^/\\\\]+$"
+    },
+    "originalHtmlFile": {
+      "type": ["string", "null"],
+      "default": null,
+      "pattern": "^[^/\\\\]+$"
+    },
+    "contentHash": {
+      "type": ["string", "null"],
+      "default": null
+    },
+    "syncExcluded": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "additionalProperties": true
+}

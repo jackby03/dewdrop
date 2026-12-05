@@ -1,0 +1,94 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/pocket-core",
+    "crates/pocket-server",
+    "crates/pocket-app",
+    "crates/pocket-cli",
+]
+default-members = ["crates/pocket-app", "crates/pocket-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT"
+authors = ["Open Pocket contributors"]
+repository = "https://github.com/open-pocket/open-pocket"
+homepage = "https://github.com/open-pocket/open-pocket"
+readme = "README.md"
+
+[workspace.dependencies]
+# Serialization / text / time
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+url = "2.5.9"
+
+# HTTP + HTML
+reqwest = { version = "0.13.5", default-features = false, features = [
+    "blocking",
+    "native-tls",
+    "charset",
+    "gzip",
+    "brotli",
+] }
+scraper = "0.29.0"
+
+# Storage
+sha2 = "0.11.3"
+
+# Errors
+thiserror = "2.0.21"
+anyhow = "1.0.105"
+
+# Server
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio"] }
+tokio = { version = "1.54.1", features = [
+    "rt-multi-thread",
+    "macros",
+    "net",
+    "time",
+    "signal",
+    "sync",
+] }
+tower = { version = "0.5.3", features = ["util"] }
+
+# Desktop GUI
+eframe = { version = "0.33.3", default-features = false, features = [
+    "default_fonts",
+    "glow",
+    "wayland",
+    "x11",
+] }
+egui = "0.33.3"
+env_logger = "0.11"
+log = "0.4"
+png = "0.18.1"
+
+# CLI
+clap = { version = "4.6.10", features = ["derive", "wrap_help"] }
+
+# Paths
+dirs = "7.0.0"
+
+# Dev
+tempfile = "3.27.0"
+pretty_assertions = "1.4.1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 1

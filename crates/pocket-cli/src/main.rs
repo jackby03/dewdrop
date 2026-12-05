@@ -1,0 +1,798 @@
+//! `pocket` — command line interface for Open Pocket.
+//!
+//! Everything the desktop app can do is available here: it is the same
+//! [`pocket_core::service::Service`]. Useful for scripting, for headless servers
+//! (the API without a GUI) and for the end-to-end verification scripts.
+
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, anyhow};
+use clap::{Parser, Subcommand, ValueEnum};
+use pocket_core::VERSION;
+use pocket_core::config::{AppConfig, SyncProvider};
+use pocket_core::index::SearchQuery;
+use pocket_core::model::Status;
+use pocket_core::service::{ArticlePatch, SaveRequest, Service};
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "pocket",
+    version = VERSION,
+    about = "Open Pocket: lectura posterior local-first",
+    long_about = "Gestiona tu biblioteca de Open Pocket desde la terminal.\n\
+                  La biblioteca son ficheros: si borras este programa, tus artículos siguen ahí."
+)]
+struct Cli {
+    /// Fichero de configuración alternativo.
+    #[arg(long, global = true)]
+    config: Option<PathBuf>,
+
+    /// Biblioteca alternativa (sobrescribe la configuración).
+    #[arg(long, global = true)]
+    library: Option<PathBuf>,
+
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Guarda una URL (descarga, extrae y escribe el artículo).
+    Add {
+        /// URL o dominio (`example.com/articulo`).
+        url: String,
+        /// Título manual (por defecto el de la página).
+        #[arg(long)]
+        title: Option<String>,
+        /// Etiquetas separadas por comas.
+        #[arg(long, value_delimiter = ',')]
+        tag: Vec<String>,
+        /// Nota personal.
+        #[arg(long)]
+        notes: Option<String>,
+        /// Fichero HTML local en lugar de descargar (útil sin conexión).
+        #[arg(long)]
+        html: Option<PathBuf>,
+        /// Marcar como favorito.
+        #[arg(long)]
+        favorite: bool,
+        /// No usar la red en esta operación.
+        #[arg(long)]
+        offline: bool,
+        /// Salida JSON.
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Lista la biblioteca, con filtros opcionales.
+    List {
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long)]
+        tag: Option<String>,
+        #[arg(long, value_enum)]
+        status: Option<StatusArg>,
+        /// Incluye archivados.
+        #[arg(long)]
+        include_archived: bool,
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Busca en título, texto, URL, notas y etiquetas.
+    Search {
+        query: String,
+        #[arg(long)]
+        tag: Option<String>,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Muestra un artículo (metadatos y contenido).
+    Show {
+        id: String,
+        /// Imprime sólo el Markdown.
+        #[arg(long)]
+        content: bool,
+    },
+
+    /// Cambia el estado de lectura.
+    Status { id: String, status: StatusArg },
+
+    /// Reemplaza las etiquetas de un artículo.
+    Tag {
+        id: String,
+        /// Etiquetas separadas por comas.
+        #[arg(value_delimiter = ',')]
+        tags: Vec<String>,
+    },
+
+    /// Reemplaza las notas de un artículo.
+    Note { id: String, notes: String },
+
+    /// Marca o desmarca como favorito.
+    Favorite {
+        id: String,
+        #[arg(long)]
+        off: bool,
+    },
+
+    /// Borra un artículo.
+    Delete {
+        id: String,
+        #[arg(long)]
+        force: bool,
+    },
+
+    /// Lista las etiquetas en uso.
+    Tags {
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Resumen de la biblioteca, la configuración y Git.
+    Info {
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Reconstruye el índice de búsqueda desde los ficheros.
+    Reindex,
+
+    /// Importa un backup JSON, una carpeta exportada o marcadores HTML.
+    Import {
+        path: PathBuf,
+        #[arg(long)]
+        overwrite: bool,
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Exporta la biblioteca.
+    Export {
+        path: PathBuf,
+        #[arg(long, value_enum, default_value_t = ExportFormat::Auto)]
+        format: ExportFormat,
+        #[arg(long)]
+        include_html: bool,
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Sincroniza con el repositorio Git configurado.
+    Sync {
+        /// Sólo muestra el estado, sin tocar la red.
+        #[arg(long)]
+        status: bool,
+    },
+
+    /// Levanta sólo la API local (sin interfaz gráfica).
+    Serve {
+        #[arg(long, default_value_t = pocket_server::DEFAULT_PORT)]
+        port: u16,
+        /// Imprime el token y la URL al arrancar.
+        #[arg(long)]
+        print_token: bool,
+        /// No levantar el servidor: sólo valida la configuración.
+        #[arg(long)]
+        check: bool,
+    },
+
+    /// Muestra o rota el token de la API local.
+    Token {
+        #[arg(long)]
+        rotate: bool,
+        #[arg(long)]
+        print: bool,
+    },
+
+    /// Configura el remoto Git (GitHub, GitLab o cualquier repo).
+    Remote {
+        /// URL del remoto. Omite `--clear` para configurarla.
+        url: Option<String>,
+        #[arg(long)]
+        clear: bool,
+        /// Rama a seguir.
+        #[arg(long)]
+        branch: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum StatusArg {
+    Unread,
+    Read,
+    Archived,
+}
+
+impl From<StatusArg> for Status {
+    fn from(value: StatusArg) -> Self {
+        match value {
+            StatusArg::Unread => Status::Unread,
+            StatusArg::Read => Status::Read,
+            StatusArg::Archived => Status::Archived,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ExportFormat {
+    Auto,
+    Json,
+    Folder,
+    Bookmarks,
+}
+
+fn main() {
+    let cli = Cli::parse();
+    if let Err(error) = run(cli) {
+        eprintln!("[error] {error}");
+        std::process::exit(1);
+    }
+}
+
+fn run(cli: Cli) -> anyhow::Result<()> {
+    let config_path = cli
+        .config
+        .clone()
+        .or_else(|| std::env::var_os("OPEN_POCKET_CONFIG").map(PathBuf::from))
+        .unwrap_or_else(AppConfig::default_path);
+
+    let mut settings = AppConfig::load_or_create(&config_path)
+        .with_context(|| format!("no se pudo leer la configuración {}", config_path.display()))?;
+    if let Some(library) = &cli.library {
+        settings.library_dir = library.clone();
+    }
+    settings.validate()?;
+
+    match cli.command {
+        Command::Token { rotate, print } => {
+            if rotate {
+                settings.rotate_token();
+            }
+            settings.save_to(&config_path)?;
+            if print || rotate {
+                println!("{}", settings.api.token);
+            } else {
+                println!(
+                    "token: {} (usa --print para verlo entero o --rotate para cambiarlo)",
+                    mask(&settings.api.token)
+                );
+            }
+            Ok(())
+        }
+
+        Command::Remote { url, clear, branch } => {
+            if clear {
+                settings.sync.remote = None;
+                println!("Remoto eliminado. Tu biblioteca local no se toca.");
+            } else if let Some(url) = url {
+                pocket_core::config::validate_remote(&url)?;
+                let url = pocket_core::config::normalize_remote(&url);
+                settings.sync.provider = SyncProvider::detect(&url);
+                settings.sync.remote = Some(url.clone());
+                println!(
+                    "Remoto configurado: {url} ({})",
+                    settings.sync.provider.label()
+                );
+                println!(
+                    "Credenciales: Open Pocket no las guarda. Git usará tu gestor de \
+                     credenciales o tu clave SSH."
+                );
+            }
+            if let Some(branch) = branch {
+                settings.sync.branch = branch;
+            }
+            settings.save_to(&config_path)?;
+            Ok(())
+        }
+
+        Command::Serve {
+            port,
+            print_token,
+            check,
+        } => serve(settings, port, print_token, check),
+
+        command => {
+            let mut service = Service::open(settings.clone())
+                .with_context(|| "no se pudo abrir la biblioteca")?;
+            handle(&mut service, command, &config_path)
+        }
+    }
+}
+
+fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow::Result<()> {
+    match command {
+        Command::Add {
+            url,
+            title,
+            tag,
+            notes,
+            html,
+            favorite,
+            offline,
+            json,
+        } => {
+            let html = match html {
+                Some(path) => Some(
+                    std::fs::read_to_string(&path)
+                        .with_context(|| format!("no se pudo leer {}", path.display()))?,
+                ),
+                None => None,
+            };
+            if offline {
+                service.settings_mut().network.offline = true;
+            }
+            let outcome = service.save(SaveRequest {
+                url,
+                title,
+                html,
+                selection: None,
+                tags: pocket_core::service::parse_tag_input(&tag.join(",")),
+                notes: notes.unwrap_or_default(),
+                favorite,
+            })?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "id": outcome.article.id,
+                        "title": outcome.article.display_title(),
+                        "url": outcome.article.url,
+                        "status": outcome.article.status.as_str(),
+                        "tags": outcome.article.tags,
+                        "wordCount": outcome.article.word_count,
+                        "readingMinutes": outcome.article.reading_minutes,
+                        "alreadyExisted": outcome.already_existed,
+                        "extractionFailed": outcome.extraction_error.is_some(),
+                        "extractionError": outcome.extraction_error,
+                    }))?
+                );
+            } else {
+                println!("Guardado: {}", outcome.article.display_title());
+                println!("  id:      {}", outcome.article.id);
+                println!("  url:     {}", outcome.article.url);
+                if let Some(error) = &outcome.extraction_error {
+                    println!("  aviso:   no se pudo extraer el contenido ({error})");
+                }
+                if outcome.already_existed {
+                    println!("  nota:    ya estaba en la biblioteca, se ha actualizado");
+                }
+            }
+            Ok(())
+        }
+
+        Command::List {
+            query,
+            tag,
+            status,
+            include_archived,
+            limit,
+            json,
+        } => {
+            let hits = service.search(&SearchQuery {
+                text: query.unwrap_or_default(),
+                tags: tag.into_iter().collect(),
+                status: status.map(Status::from),
+                favorite: None,
+                hide_archived: !include_archived,
+                limit,
+            });
+            print_hits(&hits, json)
+        }
+
+        Command::Search {
+            query,
+            tag,
+            limit,
+            json,
+        } => {
+            let hits = service.search(&SearchQuery {
+                text: query,
+                tags: tag.into_iter().collect(),
+                status: None,
+                favorite: None,
+                hide_archived: false,
+                limit,
+            });
+            print_hits(&hits, json)
+        }
+
+        Command::Show { id, content } => {
+            let stored = service.get(&id)?;
+            if content {
+                print!("{}", stored.content);
+            } else {
+                println!("{}", stored.meta.display_title());
+                println!("  id:        {}", stored.meta.id);
+                println!("  url:       {}", stored.meta.url);
+                println!("  estado:    {}", stored.meta.status.label());
+                println!(
+                    "  favorito:  {}",
+                    if stored.meta.favorite { "sí" } else { "no" }
+                );
+                println!("  guardado:  {}", stored.meta.saved_at);
+                if let Some(author) = &stored.meta.author {
+                    println!("  autor:     {author}");
+                }
+                if !stored.meta.tags.is_empty() {
+                    println!("  etiquetas: {}", stored.meta.tags.join(", "));
+                }
+                if !stored.meta.notes.is_empty() {
+                    println!("  notas:     {}", stored.meta.notes);
+                }
+                println!(
+                    "  lectura:   {} palabras (~{} min)",
+                    stored.meta.word_count.unwrap_or(0),
+                    stored.meta.reading_minutes.unwrap_or(0)
+                );
+                if stored.meta.sync_excluded {
+                    println!("  sync:      excluido");
+                }
+                println!();
+                print!("{}", stored.content);
+            }
+            Ok(())
+        }
+
+        Command::Status { id, status } => {
+            let article = service.set_status(&id, status.into())?;
+            println!("{} → {}", article.display_title(), article.status.label());
+            Ok(())
+        }
+
+        Command::Tag { id, tags } => {
+            let normalized = pocket_core::service::parse_tag_input(&tags.join(","));
+            let article = service.update(
+                &id,
+                ArticlePatch {
+                    tags: Some(normalized.clone()),
+                    ..ArticlePatch::default()
+                },
+            )?;
+            println!("{}: {}", article.display_title(), normalized.join(", "));
+            Ok(())
+        }
+
+        Command::Note { id, notes } => {
+            let article = service.update(
+                &id,
+                ArticlePatch {
+                    notes: Some(notes),
+                    ..ArticlePatch::default()
+                },
+            )?;
+            println!("Notas actualizadas: {}", article.display_title());
+            Ok(())
+        }
+
+        Command::Favorite { id, off } => {
+            let article = if off {
+                service.update(
+                    &id,
+                    ArticlePatch {
+                        favorite: Some(false),
+                        ..ArticlePatch::default()
+                    },
+                )?
+            } else {
+                service.toggle_favorite(&id)?
+            };
+            println!(
+                "{}: favorito = {}",
+                article.display_title(),
+                article.favorite
+            );
+            Ok(())
+        }
+
+        Command::Delete { id, force } => {
+            if !force {
+                let article = service.get(&id)?.meta;
+                return Err(anyhow!(
+                    "para borrar «{}» añade --force (no se puede deshacer)",
+                    article.display_title()
+                ));
+            }
+            service.delete(&id)?;
+            println!("Borrado {id}");
+            Ok(())
+        }
+
+        Command::Tags { json } => {
+            let tags = service.tags();
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(
+                        &tags
+                            .iter()
+                            .map(|tag| serde_json::json!({ "tag": tag.tag, "count": tag.count }))
+                            .collect::<Vec<_>>()
+                    )?
+                );
+            } else if tags.is_empty() {
+                println!("Sin etiquetas todavía.");
+            } else {
+                for tag in tags {
+                    println!("{:<24} {}", tag.tag, tag.count);
+                }
+            }
+            Ok(())
+        }
+
+        Command::Info { json } => {
+            let stats = service.library_stats();
+            let sync = service.sync_status();
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "version": VERSION,
+                        "library": service.library().root(),
+                        "articles": stats.articles,
+                        "unread": stats.unread,
+                        "read": stats.read,
+                        "archived": stats.archived,
+                        "favorites": stats.favorites,
+                        "tags": stats.tags,
+                        "words": stats.words,
+                        "config": config_path,
+                        "api": { "baseUrl": service.settings().api.base_url(), "token": mask(&service.settings().api.token) },
+                        "sync": {
+                            "gitAvailable": sync.git_available,
+                            "gitVersion": sync.git_version,
+                            "hasRemote": sync.has_remote,
+                            "remote": sync.remote,
+                            "branch": sync.branch,
+                            "summary": sync.summary(),
+                            "conflicts": sync.conflicts,
+                        },
+                    }))?
+                );
+            } else {
+                println!("Open Pocket {VERSION}");
+                println!("  biblioteca: {}", service.library().root().display());
+                println!(
+                    "  artículos:  {} ({} pendientes, {} leídos, {} archivados)",
+                    stats.articles, stats.unread, stats.read, stats.archived
+                );
+                println!("  etiquetas:  {}", stats.tags);
+                println!("  palabras:   {}", stats.words);
+                println!("  API local:  {}", service.settings().api.base_url());
+                println!("  token API:  {}", mask(&service.settings().api.token));
+                println!("  sync:       {}", sync.summary());
+                if let Some(remote) = &sync.remote {
+                    println!("  remoto:     {remote} ({})", sync.branch);
+                }
+                println!("  configuración: {}", config_path.display());
+            }
+            Ok(())
+        }
+
+        Command::Reindex => {
+            let count = service.reindex()?;
+            println!("Índice reconstruido: {count} artículo(s)");
+            Ok(())
+        }
+
+        Command::Import {
+            path,
+            overwrite,
+            json,
+        } => {
+            let summary = import(service, &path, overwrite)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "imported": summary.imported,
+                        "skipped": summary.skipped,
+                        "warnings": summary.warnings,
+                    }))?
+                );
+            } else {
+                println!(
+                    "Importados {} artículo(s), {} omitido(s)",
+                    summary.imported, summary.skipped
+                );
+                for warning in summary.warnings.iter().take(10) {
+                    println!("  aviso: {warning}");
+                }
+            }
+            Ok(())
+        }
+
+        Command::Export {
+            path,
+            format,
+            include_html,
+            json,
+        } => {
+            let summary = export(service, &path, format, include_html)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "articles": summary.articles,
+                        "destination": summary.destination,
+                    }))?
+                );
+            } else {
+                println!(
+                    "Exportados {} artículo(s) a {}",
+                    summary.articles,
+                    summary.destination.display()
+                );
+            }
+            Ok(())
+        }
+
+        Command::Sync { status } => {
+            if status {
+                let status = service.sync_status();
+                println!("{}", status.summary());
+                if let Some(version) = &status.git_version {
+                    println!("  git:      {version}");
+                }
+                if let Some(remote) = &status.remote {
+                    println!("  remoto:   {remote} ({})", status.branch);
+                }
+                println!("  pendientes de confirmar: {}", status.pending_changes);
+                println!(
+                    "  por subir: {} · por bajar: {}",
+                    status.ahead, status.behind
+                );
+                if let Some(last) = &status.last_success_at {
+                    println!("  última sincronización: {last}");
+                }
+                if let Some(error) = &status.last_error {
+                    println!("  último error: {error}");
+                }
+                for conflict in status.conflicts {
+                    println!("  conflicto: {conflict}");
+                }
+            } else {
+                let outcome = service.sync_now()?;
+                println!("{}", outcome.message);
+                if outcome.offline {
+                    println!("Se reintentará en la próxima sincronización.");
+                }
+            }
+            Ok(())
+        }
+
+        Command::Serve { .. } | Command::Token { .. } | Command::Remote { .. } => {
+            unreachable!("estos comandos se resuelven en run()")
+        }
+    }
+}
+
+fn print_hits(hits: &[pocket_core::index::SearchHit], json: bool) -> anyhow::Result<()> {
+    if json {
+        println!("{}", serde_json::to_string_pretty(hits)?);
+        return Ok(());
+    }
+    if hits.is_empty() {
+        println!("Nada que mostrar.");
+        return Ok(());
+    }
+    for hit in hits {
+        println!(
+            "[{}] {} · {} · {}",
+            hit.status.as_str(),
+            hit.title,
+            hit.saved_at.get(..10).unwrap_or(&hit.saved_at),
+            hit.reading_minutes
+        );
+        println!("      {}", hit.url);
+        if !hit.tags.is_empty() {
+            println!("      #{}", hit.tags.join(" #"));
+        }
+        if !hit.snippet.is_empty() {
+            println!("      {}", hit.snippet);
+        }
+        println!("      id: {}", hit.id);
+    }
+    Ok(())
+}
+
+fn import(
+    service: &mut Service,
+    path: &Path,
+    overwrite: bool,
+) -> anyhow::Result<pocket_core::import_export::ImportSummary> {
+    if path.is_dir() {
+        return Ok(service.import_directory(path, overwrite)?);
+    }
+    let extension = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    match extension.as_str() {
+        "json" => Ok(service.import_json(path, overwrite)?),
+        "html" | "htm" => Ok(service.import_bookmarks(path)?),
+        other => Err(anyhow!(
+            "no sé importar «{other}»: usa un .json, un .html de marcadores o una carpeta de biblioteca"
+        )),
+    }
+}
+
+fn export(
+    service: &Service,
+    path: &Path,
+    format: ExportFormat,
+    include_html: bool,
+) -> anyhow::Result<pocket_core::import_export::ExportSummary> {
+    let effective = match format {
+        ExportFormat::Auto => {
+            let extension = path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if extension == "json" {
+                ExportFormat::Json
+            } else if extension == "html" || extension == "htm" {
+                ExportFormat::Bookmarks
+            } else {
+                ExportFormat::Folder
+            }
+        }
+        other => other,
+    };
+    Ok(match effective {
+        ExportFormat::Json => service.export_json(path, include_html)?,
+        ExportFormat::Folder => service.export_directory(path, include_html)?,
+        ExportFormat::Bookmarks => service.export_bookmarks(path)?,
+        ExportFormat::Auto => unreachable!("resuelto arriba"),
+    })
+}
+
+fn serve(settings: AppConfig, port: u16, print_token: bool, check: bool) -> anyhow::Result<()> {
+    let token = settings.api.token.clone();
+    if check {
+        settings.validate()?;
+        println!("Configuración válida. La API escucharía en http://127.0.0.1:{port}");
+        return Ok(());
+    }
+    let service = Service::open(settings)?;
+    let state = pocket_server::ApiState::new(service, "127.0.0.1", port);
+    let server = pocket_server::spawn(state, "127.0.0.1", port)?;
+    let base_url = server.base_url();
+    if print_token {
+        println!(
+            "{}",
+            serde_json::to_string(&serde_json::json!({
+                "baseUrl": base_url,
+                "token": token,
+                "version": VERSION,
+            }))?
+        );
+    } else {
+        println!("API local en {base_url}");
+    }
+    eprintln!("Pulsa Ctrl+C para detenerla.");
+
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let _ = tokio::signal::ctrl_c().await;
+    });
+    server.shutdown();
+    eprintln!("API local detenida.");
+    Ok(())
+}
+
+fn mask(token: &str) -> String {
+    if token.len() <= 8 {
+        return "…".to_string();
+    }
+    format!("{}…{}", &token[..4], &token[token.len() - 4..])
+}

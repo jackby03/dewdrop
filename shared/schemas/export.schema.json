@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-pocket.local/schemas/export.schema.json",
+  "title": "Open Pocket JSON bundle",
+  "description": "Copia de seguridad en un único fichero (`pocket export backup.json`).",
+  "type": "object",
+  "required": ["schemaVersion", "exportedAt", "generator", "articles"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "exportedAt": { "type": "string", "format": "date-time" },
+    "generator": { "type": "string" },
+    "libraryName": { "type": ["string", "null"] },
+    "articles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["article", "content"],
+        "properties": {
+          "article": { "$ref": "https://open-pocket.local/schemas/article.schema.json" },
+          "content": { "type": "string" },
+          "originalHtml": { "type": ["string", "null"] }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

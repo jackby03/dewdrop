@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-pocket.local/schemas/settings.schema.json",
+  "title": "Open Pocket settings",
+  "description": "Configuración de la aplicación (fuera de la biblioteca; nunca se sincroniza).",
+  "type": "object",
+  "required": ["schemaVersion", "libraryDir", "api"],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 2
+    },
+    "libraryDir": {
+      "type": "string",
+      "description": "Ruta de la biblioteca."
+    },
+    "api": {
+      "type": "object",
+      "required": ["enabled", "host", "port", "token"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "host": {
+          "type": "string",
+          "enum": ["127.0.0.1", "::1", "localhost"],
+          "description": "Sólo direcciones de loopback."
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535
+        },
+        "token": {
+          "type": "string",
+          "minLength": 32,
+          "description": "Token Bearer que exige la API local."
+        }
+      },
+      "additionalProperties": false
+    },
+    "sync": {
+      "type": "object",
+      "properties": {
+        "provider": { "type": "string", "enum": ["github", "gitlab", "other"] },
+        "remote": {
+          "type": ["string", "null"],
+          "description": "URL del repositorio. Sin credenciales."
+        },
+        "branch": { "type": "string", "minLength": 1 },
+        "auto": { "type": "boolean" },
+        "intervalMinutes": { "type": "integer", "minimum": 5, "maximum": 720 },
+        "includeOriginalHtml": { "type": "boolean" },
+        "excludeIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "reading": {
+      "type": "object",
+      "properties": {
+        "fontSize": { "type": "number", "minimum": 12, "maximum": 32 },
+        "lineWidth": { "type": "number", "minimum": 420, "maximum": 1400 },
+        "serif": { "type": "boolean" },
+        "theme": { "type": "string", "enum": ["system", "light", "dark"] }
+      },
+      "additionalProperties": false
+    },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "keepOriginalHtml": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "network": {
+      "type": "object",
+      "properties": {
+        "userAgent": { "type": "string" },
+        "timeoutSecs": { "type": "integer", "minimum": 5, "maximum": 120 },
+        "offline": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

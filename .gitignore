@@ -1,0 +1,25 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Node / extension build output
+node_modules/
+extension/dist/
+*.tsbuildinfo
+
+# Local scratch used by the build/verification tooling
+.dsh-tmp/
+.tmp/
+*.log
+
+# Local application artifacts (a library folder is *data*, never committed here)
+/open-pocket-library/
+/.open-pocket-local/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

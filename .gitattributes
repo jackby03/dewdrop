@@ -1,0 +1,14 @@
+# Normalize line endings so content hashes stay stable across platforms.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.jpg binary
+*.woff2 binary
+
+# PowerShell scripts are read by Windows PowerShell too; LF works, CRLF is fine.
+*.ps1 text eol=lf
+
+# Generated files that should never be merged by hand.
+Cargo.lock merge=union
+pnpm-lock.yaml merge=union
