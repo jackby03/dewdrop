@@ -30,7 +30,7 @@ en primer plano; `Ctrl+C` la detiene.
 | `GET`    | `/`                 | Índice de la API (nombre, versión, rutas).                    |
 | `GET`    | `/v1/health`        | Estado, versión, número de artículos y ruta de la biblioteca. |
 | `GET`    | `/v1/articles`      | Lista/busca artículos. Parámetros: `q`, `tag`, `status`, `favorite`, `includeArchived`, `limit`. |
-| `POST`   | `/v1/articles`      | Guarda un artículo.                                           |
+| `POST`   | `/v1/articles`      | Guarda un marcador (por defecto sin descargar la página).     |
 | `GET`    | `/v1/articles/{id}` | Metadatos + Markdown del artículo.                            |
 | `PATCH`  | `/v1/articles/{id}` | Cambia título, estado, favorito, etiquetas, notas o exclusión de sync. |
 | `DELETE` | `/v1/articles/{id}` | Borra el artículo de la biblioteca.                           |
@@ -77,8 +77,11 @@ Respuesta `201 Created`:
 
 Notas:
 
-- Si no se envía `html`, la aplicación descarga la página. Si la descarga o la extracción fallan,
-  el enlace se guarda igualmente con `extractionFailed: true` y el motivo en `message`.
+- Guardar un marcador **no descarga la página**: la aplicación escribe el enlace y devuelve el
+  resultado al instante. Si el usuario activa `network.fetchContent` (Ajustes), o si se envía
+  `html`, la app extrae también el texto del artículo y rellena los campos de lectura.
+- Si la descarga o la extracción fallan, el enlace se guarda igualmente con
+  `extractionFailed: true` y el motivo en `message`.
 - Guardar dos veces la misma URL actualiza el artículo existente (`alreadyExisted: true`) en lugar
   de duplicarlo.
 

@@ -1,0 +1,83 @@
+{
+  "checksum": "0f3a9c",
+  "version": 1,
+  "roots": {
+    "bookmark_bar": {
+      "type": "folder",
+      "name": "Barra de marcadores",
+      "children": [
+        {
+          "type": "url",
+          "name": "Rust Programming Language",
+          "url": "https://www.rust-lang.org/",
+          "date_added": "13380000000000000"
+        },
+        {
+          "type": "folder",
+          "name": "Desarrollo",
+          "children": [
+            {
+              "type": "url",
+              "name": "The Rust Programming Language",
+              "url": "https://doc.rust-lang.org/book/",
+              "date_added": "13380000000000000"
+            },
+            {
+              "type": "folder",
+              "name": "Rust",
+              "children": [
+                {
+                  "type": "url",
+                  "name": "crates.io",
+                  "url": "https://crates.io/",
+                  "date_added": "13380000000000000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "url",
+          "name": "Open Pocket en GitHub",
+          "url": "https://github.com/open-pocket/open-pocket",
+          "date_added": "13380000000000000"
+        }
+      ]
+    },
+    "other": {
+      "type": "folder",
+      "name": "Otros marcadores",
+      "children": [
+        {
+          "type": "url",
+          "name": "Example Domain",
+          "url": "https://example.com/",
+          "date_added": "13380000000000000"
+        },
+        {
+          "type": "url",
+          "name": "Añadir marcador (no es una URL)",
+          "url": "javascript:chrome://bookmarks",
+          "date_added": "13380000000000000"
+        },
+        {
+          "type": "folder",
+          "name": "Lectura",
+          "children": [
+            {
+              "type": "url",
+              "name": "Wikipedia: Lectura",
+              "url": "https://es.wikipedia.org/wiki/Lectura",
+              "date_added": "13380000000000000"
+            }
+          ]
+        }
+      ]
+    },
+    "synced": {
+      "type": "folder",
+      "name": "Marcadores móviles",
+      "children": []
+    }
+  }
+}

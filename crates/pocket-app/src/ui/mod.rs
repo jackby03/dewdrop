@@ -11,13 +11,12 @@ use egui::{
     Align, CornerRadius, FontFamily, FontId, Layout, Margin, Response, RichText, Sense, TextEdit,
     Ui, UiBuilder, vec2,
 };
-use pocket_core::model::Status;
 
 use crate::app::{Action, Filter, PocketApp};
 use crate::theme::Look;
 
 pub use dialogs::{add_dialog, delete_dialog, settings};
-pub use reader::reader;
+pub use reader::details;
 
 /// Wordmark and global toolbar.
 pub fn toolbar(ui: &mut Ui, app: &mut PocketApp) {
@@ -26,16 +25,17 @@ pub fn toolbar(ui: &mut Ui, app: &mut PocketApp) {
     ui.horizontal(|ui| {
         ui.label(
             RichText::new("Open Pocket")
-                .font(FontId::new(21.0, crate::fonts::serif_family()))
-                .color(palette.ink),
+                .font(FontId::new(20.0, FontFamily::Proportional))
+                .strong()
+                .color(palette.accent),
         );
-        ui.add_space(5.0);
+        ui.add_space(6.0);
         egui::Frame::NONE
-            .fill(palette.accent_soft)
+            .fill(palette.paper_alt)
             .corner_radius(CornerRadius::same(6))
             .inner_margin(Margin::symmetric(6, 2))
             .show(ui, |ui| {
-                ui.label(RichText::new("local").small().color(palette.accent));
+                ui.label(RichText::new("local").small().color(palette.ink_faint));
             });
 
         ui.add_space(18.0);
@@ -142,8 +142,8 @@ pub fn status_bar(ui: &mut Ui, app: &PocketApp) {
             let stats = app.stats();
             ui.label(
                 RichText::new(format!(
-                    "{} artículos · {} pendientes",
-                    stats.articles, stats.unread
+                    "{} marcadores · {} favoritos",
+                    stats.articles, stats.favorites
                 ))
                 .small()
                 .color(palette.ink_faint),
@@ -303,8 +303,8 @@ pub fn article_list(ui: &mut Ui, app: &mut PocketApp) {
         let count = app.hits().len();
         ui.label(
             RichText::new(format!(
-                "{count} artículo{}",
-                if count == 1 { "" } else { "s" }
+                "{count} marcador{}",
+                if count == 1 { "" } else { "es" }
             ))
             .small()
             .color(palette.ink_faint),
@@ -336,7 +336,7 @@ pub fn article_list(ui: &mut Ui, app: &mut PocketApp) {
         ui.vertical_centered(|ui| {
             ui.label(
                 RichText::new("Nada por aquí")
-                    .font(look.serif_large.clone())
+                    .font(look.heading_large.clone())
                     .color(palette.ink_soft),
             );
             ui.add_space(6.0);
@@ -359,7 +359,10 @@ pub fn article_list(ui: &mut Ui, app: &mut PocketApp) {
         .show(ui, |ui| {
             for hit in hits {
                 let is_selected = selected.as_deref() == Some(hit.id.as_str());
-                if article_row(ui, &hit, is_selected, &look).clicked() {
+                let response = article_row(ui, &hit, is_selected, &look);
+                if response.double_clicked() {
+                    app.push(Action::OpenUrl(hit.url.clone()));
+                } else if response.clicked() {
                     app.push(Action::Select(hit.id.clone()));
                 }
             }
@@ -415,29 +418,19 @@ fn article_row(
     child.add(
         egui::Label::new(
             RichText::new(hit.title.trim())
-                .font(look.serif.clone())
+                .font(look.list_title.clone())
                 .color(palette.ink)
                 .strong(),
         )
         .wrap_mode(egui::TextWrapMode::Truncate),
     );
 
-    let meta = if hit.word_count == 0 {
-        format!(
-            "{} · {} · sólo enlace{}",
-            url_host(&hit.url),
-            pocket_core::time::relative_age(&hit.saved_at),
-            if hit.favorite { " · ★" } else { "" }
-        )
-    } else {
-        format!(
-            "{} · {} · ≈{} min{}",
-            url_host(&hit.url),
-            pocket_core::time::relative_age(&hit.saved_at),
-            hit.reading_minutes.max(1),
-            if hit.favorite { " · ★" } else { "" }
-        )
-    };
+    let meta = format!(
+        "{} · {}{}",
+        url_host(&hit.url),
+        pocket_core::time::relative_age(&hit.saved_at),
+        if hit.favorite { " · ★" } else { "" }
+    );
     child.label(RichText::new(meta).small().color(palette.ink_faint));
 
     if !hit.tags.is_empty() {
@@ -491,11 +484,7 @@ fn filter_row(ui: &mut Ui, label: &str, count: usize, selected: bool, look: &Loo
     } else {
         palette.ink
     };
-    child.label(
-        RichText::new(label)
-            .color(color)
-            .font(look.body_small.clone()),
-    );
+    child.label(RichText::new(label).color(color).font(look.ui.clone()));
     child.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.label(RichText::new(count.to_string()).small().color(if selected {
             palette.accent
@@ -509,31 +498,21 @@ fn filter_row(ui: &mut Ui, label: &str, count: usize, selected: bool, look: &Loo
 fn primary_button(ui: &mut Ui, label: &str, look: &Look) -> Response {
     let palette = look.palette;
     ui.add(
-        egui::Button::new(RichText::new(label).color(palette.paper))
+        egui::Button::new(RichText::new(label).color(egui::Color32::WHITE).strong())
             .fill(palette.accent)
-            .corner_radius(CornerRadius::same(9))
-            .min_size(vec2(88.0, 34.0)),
+            .corner_radius(CornerRadius::same(18))
+            .min_size(vec2(92.0, 36.0)),
     )
 }
 
 fn ghost_button(ui: &mut Ui, label: &str, look: &Look) -> Response {
     ui.add(
         egui::Button::new(RichText::new(label).color(look.palette.ink_soft))
-            .fill(egui::Color32::TRANSPARENT)
-            .stroke(egui::Stroke::new(1.0, look.palette.line))
-            .corner_radius(CornerRadius::same(9))
-            .min_size(vec2(0.0, 34.0)),
+            .fill(look.palette.paper_alt)
+            .stroke(egui::Stroke::NONE)
+            .corner_radius(CornerRadius::same(18))
+            .min_size(vec2(0.0, 36.0)),
     )
-}
-
-/// Colour associated with a reading status.
-#[must_use]
-pub fn status_color(status: Status, look: &Look) -> egui::Color32 {
-    match status {
-        Status::Unread => look.palette.accent,
-        Status::Read => look.palette.ok,
-        Status::Archived => look.palette.ink_faint,
-    }
 }
 
 /// Host part of a URL, without `www.`.
@@ -561,20 +540,16 @@ pub fn url_host(url: &str) -> String {
 pub fn chip(ui: &mut Ui, text: &str, look: &Look, active: bool) -> Response {
     let palette = look.palette;
     let (fill, color, stroke) = if active {
-        (palette.accent, palette.paper, egui::Stroke::NONE)
+        (palette.accent, egui::Color32::WHITE, egui::Stroke::NONE)
     } else {
-        (
-            palette.paper_alt,
-            palette.ink_soft,
-            egui::Stroke::new(1.0, palette.line),
-        )
+        (palette.paper_alt, palette.ink_soft, egui::Stroke::NONE)
     };
     ui.add(
         egui::Button::new(RichText::new(text).small().color(color))
             .fill(fill)
             .stroke(stroke)
-            .corner_radius(CornerRadius::same(7))
-            .min_size(vec2(0.0, 24.0)),
+            .corner_radius(CornerRadius::same(13))
+            .min_size(vec2(0.0, 26.0)),
     )
 }
 
@@ -588,4 +563,17 @@ pub fn hairline(ui: &mut Ui, look: &Look) {
         egui::Stroke::new(1.0, look.palette.line),
     );
     ui.add_space(2.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn url_host_strips_scheme_and_www() {
+        assert_eq!(url_host("https://www.example.com/a/b?c=1"), "example.com");
+        assert_eq!(url_host("http://127.0.0.1:47821/v1"), "127.0.0.1");
+        assert_eq!(url_host("https://user@example.org/x"), "example.org");
+        assert_eq!(url_host("no-url"), "no-url");
+    }
 }

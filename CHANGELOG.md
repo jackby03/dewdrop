@@ -4,6 +4,44 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 versionado semántico. La versión del *formato de datos* (`schemaVersion`) se documenta aparte en
 [`docs/data-format.md`](docs/data-format.md).
 
+## [0.2.0] — 2026-12-05
+
+Cambio de producto: Open Pocket pasa a ser un **gestor de marcadores**. El lector de artículos se
+retira; la app abre los enlaces en el navegador.
+
+### Añadido
+
+- **Importación de marcadores de Chrome, Edge y Brave** leyendo directamente el fichero `Bookmarks`
+  de cada perfil (también Chromium, Vivaldi y Opera). Las carpetas se convierten en etiquetas, se
+  convierten las fechas de Chrome (1601) y se omiten los duplicados.
+- Comando `pocket import-browser` (`--list`, `--browser`, `--all`, `--file`).
+- Ajustes → Datos con los perfiles detectados y su número de marcadores, botón de importación y
+  «Volver a buscar perfiles».
+- Exportación a **HTML de marcadores agrupado por etiqueta**, importable por Chrome, Edge, Brave y
+  Firefox.
+- Vista de detalle del marcador: abrir en el navegador, favorito, archivar, copiar URL, etiquetas,
+  notas y eliminar. Doble clic en la lista abre el enlace.
+- Nueva paleta y componentes inspirados en Pocket (acento rojo, superficie neutra, tarjetas
+  redondeadas, tipografía del sistema).
+
+### Cambiado
+
+- Guardar un enlace **no descarga la página** por defecto (`network.fetchContent`), así que es
+  instantáneo y funciona sin conexión. La extracción de texto queda como opción.
+- El estado de lectura se reduce a *archivado*; los filtros son Todos, Favoritos y Archivados.
+- `pocket add` gana `--fetch` para quien quiera guardar también el texto.
+- La configuración tolera ficheros antiguos: las secciones nuevas usan valores por defecto.
+
+### Corregido
+
+- El panel de contenido se desplazaba fuera de su columna cuando un hijo era más ancho que ella.
+- Los enlaces con imágenes anidadas ya no filtran Markdown crudo ni URLs enormes.
+
+### Eliminado
+
+- Lector de artículos, renderizador Markdown y su tipografía serif.
+- Filtros Pendientes/Leídos y el estado de lectura correspondiente.
+
 ## [0.1.0] — 2026-12-04
 
 Primera versión funcional: el MVP completo descrito en el manifiesto del proyecto.

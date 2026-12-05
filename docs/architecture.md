@@ -1,5 +1,9 @@
 # Arquitectura
 
+Open Pocket gestiona **marcadores**: enlaces con título, etiquetas, notas y favorito. No incluye
+lector de artículos; el sitio se abre en el navegador del sistema. La extracción de texto existe,
+pero es opcional y está desactivada por defecto.
+
 ## Principios
 
 1. **Los ficheros son la verdad.** La biblioteca es una carpeta de documentos portables
@@ -58,8 +62,9 @@ CLI; `shared/` mantiene lo que no es Rust (esquemas y fixtures).
 | Electron                        | Ecosistema enorme.                                          | 100+ MB, Node y Chromium embebidos para leer texto.          |
 | Servidor local + navegador      | Cero toolchain adicional.                                   | No es una aplicación de escritorio; pestañas y permisos del navegador. |
 
-El lector usa tipografías del sistema (Georgia/Cambria en Windows, New York en macOS, DejaVu en
-Linux) para que el texto no parezca una página web.
+La interfaz sigue el lenguaje visual de Pocket: superficie neutra, un único acento rojo, tarjetas
+redondeadas y tipografía del sistema. Como no hay lector, el panel derecho muestra los metadatos
+del marcador y un botón para abrirlo en el navegador.
 
 ## Por qué una API HTTP local y no *native messaging*
 
@@ -102,29 +107,42 @@ hilos de trabajo ── descarga + extracción, sincronización, import/export
 - La CLI usa el mismo `Service`, y `pocket serve` levanta sólo la API (útil para un equipo sin
   entorno gráfico o para el smoke test).
 
-## Flujo de guardado desde la extensión
+## Flujo de guardado
 
 ```text
-usuario pulsa Guardar
-   │
-   ├─ popup ──mensaje──▶ service worker
-   │                        ├─ chrome.scripting.executeScript(readPage)  (título, selección, HTML opcional)
-   │                        └─ POST /v1/articles  (Bearer token, Origin chrome-extension://…)
-   │
-   ▼
-pocket-server ──spawn_blocking──▶ Service::save
-                                    ├─ normaliza la URL
-                                    ├─ si no hay HTML: GET de la página (reqwest)
-                                    ├─ extract_from_html: metadatos + heurística + Markdown
-                                    ├─ escribe content.md y article.json (atómico)
-                                    └─ actualiza el índice en memoria
-   │
-   ▼
-201 Created { id, title, alreadyExisted, extractionFailed, … }
+                app: pegas una URL                  extensión: botón Guardar
+                        │                                   │
+                        │                                   ├─ ejecuta readPage (título, selección)
+                        │                                   └─ POST /v1/articles (token + Origin)
+                        ▼                                   ▼
+                 Service::save  ◀───────────────────────────┘
+                        ├─ normaliza la URL
+                        ├─ si `network.fetchContent` está activo, descarga y extrae (opcional)
+                        ├─ escribe article.json + content.md (atómico)
+                        └─ actualiza el índice en memoria
+                        │
+                        ▼
+             201 Created { id, title, alreadyExisted, … }
 ```
 
-Si la extracción falla (pago, JavaScript, sin conexión), el enlace **se guarda igualmente** y la
-respuesta lo dice (`extractionFailed: true`), junto con el motivo.
+Guardar un marcador **no descarga la página** por defecto: es instantáneo y funciona sin conexión.
+Si el usuario activa la descarga de contenido, la app reutiliza el mismo extractor que sirve para
+la importación de enlaces.
+
+## Importación desde navegadores
+
+`pocket-core::browser_bookmarks` lee el fichero `Bookmarks` de cada perfil de Chrome, Edge, Brave,
+Chromium, Vivaldi u Opera:
+
+- Chrome lo guarda en `%LOCALAPPDATA%\<navegador>\User Data\<perfil>\Bookmarks` (macOS y Linux
+  tienen rutas equivalentes).
+- El documento es JSON con un árbol de carpetas y entradas `{type: "url", name, url, date_added}`.
+- Las **carpetas se convierten en etiquetas** (máximo tres niveles, ignorando «Barra de
+  marcadores» y similares).
+- `date_added` es tiempo en microsegundos desde 1601; se convierte a RFC 3339.
+- Los duplicados se detectan por URL (sin `www.`, sin barra final, sin fragmento).
+
+Firefox usa SQLite (`places.sqlite`), así que su vía es exportar a HTML e importarlo.
 
 ## Búsqueda e índice
 

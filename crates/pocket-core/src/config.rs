@@ -91,7 +91,7 @@ impl SyncProvider {
 
 /// Local API configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct ApiConfig {
     /// Start the local API together with the desktop app.
     pub enabled: bool,
@@ -129,7 +129,7 @@ impl ApiConfig {
 
 /// Optional Git synchronization.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct SyncConfig {
     /// Provider selected by the user (informational).
     pub provider: SyncProvider,
@@ -191,7 +191,7 @@ pub enum Theme {
 
 /// Typography and layout of the reader.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct ReadingConfig {
     /// Base font size in points.
     pub font_size: f32,
@@ -208,7 +208,7 @@ impl Default for ReadingConfig {
         Self {
             font_size: 18.0,
             line_width: 680.0,
-            serif: true,
+            serif: false,
             theme: Theme::System,
         }
     }
@@ -216,7 +216,7 @@ impl Default for ReadingConfig {
 
 /// Where and how article data is stored.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct StorageConfig {
     /// Keep the untouched HTML snapshot (`original.html`) next to the Markdown
     /// copy. Off by default: it makes the library much heavier.
@@ -225,12 +225,15 @@ pub struct StorageConfig {
 
 /// Network behaviour for extraction.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct NetworkConfig {
     /// User agent sent when fetching pages.
     pub user_agent: String,
     /// Request timeout in seconds.
     pub timeout_secs: u64,
+    /// Download the page and extract readable text when a bookmark is saved.
+    /// Bookmarks do not need it, so it is off by default.
+    pub fetch_content: bool,
     /// Skip all network requests (useful for offline testing).
     pub offline: bool,
 }
@@ -243,6 +246,7 @@ impl Default for NetworkConfig {
                 crate::VERSION
             ),
             timeout_secs: 20,
+            fetch_content: false,
             offline: false,
         }
     }

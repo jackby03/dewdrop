@@ -7,6 +7,7 @@
 
 use std::path::Path;
 
+use crate::browser_bookmarks::{self, Profile};
 use crate::config::AppConfig;
 use crate::error::{Error, Result};
 use crate::extract::{Fetcher, HttpFetcher, extract_from_html};
@@ -181,7 +182,10 @@ impl Service {
         {
             fetched_html = Some(html.to_string());
             extraction = Some(extract_from_html(html, &url));
-        } else if request.selection.is_none() && !self.settings.network.offline {
+        } else if request.selection.is_none()
+            && !self.settings.network.offline
+            && self.settings.network.fetch_content
+        {
             match self.fetcher.fetch(&url) {
                 Ok(page) => match page.ensure_html() {
                     Ok(()) => {
@@ -192,7 +196,7 @@ impl Service {
                 },
                 Err(err) => extraction_error = Some(err.to_string()),
             }
-        } else if self.settings.network.offline {
+        } else if self.settings.network.offline && self.settings.network.fetch_content {
             extraction_error = Some("modo sin conexión activo".to_string());
         }
 
@@ -429,6 +433,19 @@ impl Service {
         self.refresh()?;
         Ok(summary)
     }
+
+    /// Browser profiles with bookmarks that Open Pocket can read.
+    #[must_use]
+    pub fn browser_profiles(&self) -> Vec<Profile> {
+        browser_bookmarks::detect_profiles()
+    }
+
+    /// Import the bookmarks of one Chromium-based browser profile.
+    pub fn import_browser(&mut self, path: &Path) -> Result<ImportSummary> {
+        let summary = browser_bookmarks::import_file(&self.library, path)?;
+        self.refresh()?;
+        Ok(summary)
+    }
 }
 
 /// Fetcher used when the HTTP client could not be built.
@@ -559,6 +576,10 @@ mod tests {
     fn settings(dir: &std::path::Path) -> AppConfig {
         AppConfig {
             library_dir: dir.join("library"),
+            network: crate::config::NetworkConfig {
+                fetch_content: true,
+                ..crate::config::NetworkConfig::default()
+            },
             ..AppConfig::default()
         }
     }

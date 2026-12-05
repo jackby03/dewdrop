@@ -18,7 +18,7 @@ pub fn add_dialog(ctx: &egui::Context, app: &mut PocketApp) {
     let mut cancel = false;
 
     let frame = egui::Frame::NONE
-        .fill(palette.paper)
+        .fill(palette.card)
         .corner_radius(CornerRadius::same(16))
         .inner_margin(Margin::same(24))
         .stroke(egui::Stroke::new(1.0, palette.line));
@@ -29,16 +29,16 @@ pub fn add_dialog(ctx: &egui::Context, app: &mut PocketApp) {
             ui.set_width(470.0);
             ui.spacing_mut().item_spacing.y = 12.0;
             ui.label(
-                RichText::new("Guardar una página")
-                    .font(look.serif_large.clone())
+                RichText::new("Guardar un marcador")
+                    .font(look.heading_large.clone())
                     .color(palette.ink),
             );
             ui.label(
                 RichText::new(
-                    "Pega la dirección. Open Pocket descarga el artículo y guarda una copia \
-                     legible en tu biblioteca.",
+                    "Pega la dirección y, si quieres, etiquétala. Se guarda el enlace en tu \
+                     biblioteca; se abre en el navegador con un clic.",
                 )
-                .font(look.sans_small.clone())
+                .font(look.ui_small.clone())
                 .color(palette.ink_soft),
             );
 
@@ -117,9 +117,10 @@ pub fn settings(ctx: &egui::Context, app: &mut PocketApp) {
     let mut save = false;
     let mut close = false;
     let mut actions: Vec<Action> = Vec::new();
+    let profiles = app.browser_profiles().to_vec();
 
     let frame = egui::Frame::NONE
-        .fill(palette.paper)
+        .fill(palette.card)
         .corner_radius(CornerRadius::same(16))
         .inner_margin(Margin::same(22))
         .stroke(egui::Stroke::new(1.0, palette.line));
@@ -131,7 +132,7 @@ pub fn settings(ctx: &egui::Context, app: &mut PocketApp) {
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new("Ajustes")
-                        .font(look.serif_large.clone())
+                        .font(look.heading_large.clone())
                         .color(palette.ink),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -184,7 +185,9 @@ pub fn settings(ctx: &egui::Context, app: &mut PocketApp) {
                             SettingsTab::Api => api_tab(ui, app, &mut config, &look),
                             SettingsTab::Sync => sync_tab(ui, &mut config, &look, &mut actions),
                             SettingsTab::Reading => reading_tab(ui, &mut config, &look, app),
-                            SettingsTab::Data => data_tab(ui, &mut data_path, &look, &mut actions),
+                            SettingsTab::Data => {
+                                data_tab(ui, &mut data_path, &look, &mut actions, &profiles)
+                            }
                         });
                 });
             });
@@ -259,8 +262,8 @@ fn library_tab(
     let stats = app.stats();
     ui.label(
         RichText::new(format!(
-            "{} artículos · {} pendientes · {} leídos · {} archivados · {} etiquetas",
-            stats.articles, stats.unread, stats.read, stats.archived, stats.tags
+            "{} marcadores · {} favoritos · {} archivados · {} etiquetas",
+            stats.articles, stats.favorites, stats.archived, stats.tags
         ))
         .small()
         .color(palette.ink_soft),
@@ -483,25 +486,14 @@ fn reading_tab(
     app: &PocketApp,
 ) {
     let palette = look.palette;
-    ui.label(RichText::new("Tipografía").strong());
-    ui.add_space(6.0);
-    ui.add(
-        egui::Slider::new(&mut config.reading.font_size, 14.0..=26.0)
-            .text("tamaño de letra")
-            .fixed_decimals(0),
+    ui.label(RichText::new("Apariencia").strong());
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new("El tema de la interfaz; por defecto sigue al sistema.")
+            .small()
+            .color(palette.ink_soft),
     );
-    ui.add(
-        egui::Slider::new(&mut config.reading.line_width, 480.0..=900.0)
-            .text("ancho de línea")
-            .fixed_decimals(0),
-    );
-    ui.checkbox(
-        &mut config.reading.serif,
-        "Usar tipografía serif para el texto",
-    );
-
-    ui.add_space(10.0);
-    ui.label("Tema");
+    ui.add_space(8.0);
     ui.horizontal(|ui| {
         for (choice, label) in [
             (ThemeChoice::System, "Sistema"),
@@ -512,11 +504,10 @@ fn reading_tab(
         }
     });
 
-    ui.add_space(12.0);
-    ui.label(RichText::new("Fuentes detectadas").strong());
+    ui.add_space(16.0);
+    ui.label(RichText::new("Tipografías detectadas").strong());
     let fonts = app.fonts();
     for (label, value) in [
-        ("Serif", fonts.serif.as_deref()),
         ("Interfaz", fonts.sans.as_deref()),
         ("Monoespaciada", fonts.mono.as_deref()),
     ] {
@@ -536,14 +527,76 @@ fn data_tab(
     data_path: &mut String,
     look: &crate::theme::Look,
     actions: &mut Vec<Action>,
+    profiles: &[pocket_core::browser_bookmarks::Profile],
 ) {
     let palette = look.palette;
-    ui.label(RichText::new("Importar y exportar").strong());
+
+    ui.label(RichText::new("Importar marcadores del navegador").strong());
     ui.add_space(4.0);
     ui.label(
         RichText::new(
-            "La exportación usa el mismo formato documentado que la biblioteca: \
-             puedes abrirla con Open Pocket o con cualquier editor de texto.",
+            "Open Pocket lee el fichero de marcadores de Chrome, Edge y Brave directamente de su \
+             perfil: no hace falta exportar nada. Firefox guarda los suyos en una base de datos \
+             que no podemos leer; en Firefox usa «Exportar marcadores a HTML» y luego «Importar HTML».",
+        )
+        .small()
+        .color(palette.ink_soft),
+    );
+    ui.add_space(8.0);
+
+    if profiles.is_empty() {
+        ui.label(
+            RichText::new("No se ha encontrado ningún perfil de Chrome, Edge o Brave.")
+                .small()
+                .color(palette.ink_faint),
+        );
+    } else {
+        for profile in profiles {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!(
+                        "{} · {} · {} marcadores",
+                        profile.browser_label, profile.profile_name, profile.bookmark_count
+                    ))
+                    .small()
+                    .color(palette.ink_soft),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new("Importar").small())
+                                .fill(palette.accent)
+                                .corner_radius(CornerRadius::same(14)),
+                        )
+                        .clicked()
+                    {
+                        actions.push(Action::ImportBrowser(profile.bookmarks_path.clone()));
+                    }
+                });
+            });
+        }
+    }
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        if ui.button("Volver a buscar perfiles").clicked() {
+            actions.push(Action::RefreshProfiles);
+        }
+        ui.label(
+            RichText::new("Los duplicados se omiten; las carpetas se convierten en etiquetas.")
+                .small()
+                .color(palette.ink_faint),
+        );
+    });
+
+    ui.add_space(14.0);
+    ui.separator();
+    ui.add_space(10.0);
+    ui.label(RichText::new("Exportar a cualquier navegador").strong());
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new(
+            "El HTML de marcadores lo importan Chrome, Edge, Brave y Firefox desde «Importar \
+             marcadores → Archivo HTML». Se agrupa por etiqueta.",
         )
         .small()
         .color(palette.ink_soft),
@@ -557,6 +610,19 @@ fn data_tab(
     );
     ui.add_space(8.0);
     ui.horizontal_wrapped(|ui| {
+        if ui.button("Exportar para navegadores (HTML)").clicked() {
+            let mut path = std::path::PathBuf::from(data_path.as_str());
+            path.set_extension("html");
+            actions.push(Action::ExportBookmarks(path));
+        }
+        if ui.button("Importar marcadores HTML").clicked() {
+            actions.push(Action::ImportBookmarks(std::path::PathBuf::from(
+                data_path.clone(),
+            )));
+        }
+    });
+    ui.add_space(6.0);
+    ui.horizontal_wrapped(|ui| {
         if ui.button("Exportar JSON").clicked() {
             actions.push(Action::ExportJson(std::path::PathBuf::from(
                 data_path.clone(),
@@ -567,30 +633,17 @@ fn data_tab(
                 data_path.clone(),
             )));
         }
-        if ui.button("Exportar marcadores").clicked() {
-            actions.push(Action::ExportBookmarks(std::path::PathBuf::from(
-                data_path.clone(),
-            )));
-        }
-    });
-    ui.add_space(6.0);
-    ui.horizontal_wrapped(|ui| {
         if ui.button("Importar JSON").clicked() {
             actions.push(Action::ImportBundle(std::path::PathBuf::from(
                 data_path.clone(),
             )));
         }
-        if ui.button("Importar marcadores HTML").clicked() {
-            actions.push(Action::ImportBookmarks(std::path::PathBuf::from(
-                data_path.clone(),
-            )));
-        }
     });
-    ui.add_space(12.0);
+    ui.add_space(10.0);
     ui.label(
         RichText::new(
-            "Qué se guarda: título, URL, autor, fechas, etiquetas, notas, estado y el texto \
-             en Markdown. Nada más. La configuración (token incluido) vive fuera de la biblioteca.",
+            "Qué se guarda: título, URL, etiquetas, notas, favorito y fechas. Nada más. \
+             La configuración (token incluido) vive fuera de la biblioteca.",
         )
         .small()
         .color(palette.ink_faint),
@@ -607,7 +660,7 @@ pub fn delete_dialog(ctx: &egui::Context, app: &mut PocketApp) {
     let mut cancel = false;
 
     let frame = egui::Frame::NONE
-        .fill(palette.paper)
+        .fill(palette.card)
         .corner_radius(CornerRadius::same(14))
         .inner_margin(Margin::same(22))
         .stroke(egui::Stroke::new(1.0, palette.line));
@@ -618,7 +671,7 @@ pub fn delete_dialog(ctx: &egui::Context, app: &mut PocketApp) {
             ui.set_width(420.0);
             ui.label(
                 RichText::new("¿Eliminar el artículo?")
-                    .font(look.serif_large.clone())
+                    .font(look.heading_large.clone())
                     .color(palette.ink),
             );
             ui.add_space(6.0);
@@ -627,7 +680,7 @@ pub fn delete_dialog(ctx: &egui::Context, app: &mut PocketApp) {
                     "«{title}» se borrará de la biblioteca (article.json y content.md). \
                      Esta acción no se puede deshacer."
                 ))
-                .font(look.sans_small.clone())
+                .font(look.ui_small.clone())
                 .color(palette.ink_soft),
             );
             ui.add_space(14.0);

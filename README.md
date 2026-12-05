@@ -1,65 +1,86 @@
 # Open Pocket
 
-**Lectura posterior, local-first.** Guarda páginas, límpialas para leerlas y consérvalas en tu
-disco como ficheros que puedes abrir sin esta aplicación.
+**Gestor de marcadores local-first.** Guarda tus sitios favoritos en tu disco, con etiquetas y
+notas, y búscalos sin conexión. Importa los marcadores de Chrome, Edge o Brave y expórtalos a
+cualquier navegador.
 
-![Lector de Open Pocket](docs/images/app-light.png)
+![Gestor de marcadores de Open Pocket](docs/images/app-light.png)
 
-Sin cuentas. Sin servidores. Sin telemetría. La biblioteca es una carpeta; la sincronización con
-GitHub o GitLab es opcional y usa *tu* repositorio.
+Sin cuentas. Sin servidores. Sin telemetría. La biblioteca son ficheros que puedes copiar,
+versionar con Git o abrir dentro de veinte años.
 
 ---
 
 ## Qué hace
 
-- **Guarda** una URL desde la app o desde la extensión del navegador.
-- **Extrae** el artículo: metadatos, texto principal en Markdown y, si falla, al menos el enlace.
-- **Lee** sin conexión, con tipografía del sistema y modo claro u oscuro.
-- **Organiza** con etiquetas, favoritos, notas y estados (pendiente, leído, archivado).
-- **Busca** en título, texto, URL, notas y etiquetas.
-- **Exporta** en el mismo formato que usa la biblioteca, en JSON o como marcadores HTML.
+- **Guarda** un enlace desde la app o desde la extensión del navegador.
+- **Organiza** con etiquetas, favoritos, notas y archivo.
+- **Busca** al instante en título, URL, notas y etiquetas.
+- **Abre** el sitio en tu navegador con un clic (o doble clic en la lista).
+- **Importa** los marcadores de **Chrome, Edge y Brave** directamente de su perfil, o desde un
+  HTML exportado (también de Firefox).
+- **Exporta** a un HTML que **Chrome, Edge, Brave y Firefox** importan, agrupado por etiqueta.
 - **Sincroniza** (opcional) con un repositorio Git privado, detectando conflictos en lugar de
   pisarlos.
-
-Y lo que no hace, a propósito: no crea cuentas, no aloja tus lecturas, no captura páginas en
-segundo plano y no promete capturar perfectamente todos los sitios.
+- **Funciona sin conexión** y sin cuenta: la biblioteca vive en tu carpeta.
 
 ## Estado
 
-Versión **0.1.0** (MVP). Probado en Windows 11 con 112 pruebas de núcleo, 15 de integración de la
-API y un smoke test HTTP que reproduce las peticiones de la extensión.
+Versión **0.2.0**. Probado en Windows 11: 118 pruebas de núcleo, 15 de integración de la API,
+3 de la app y un smoke test HTTP que reproduce las peticiones de la extensión, además de una
+importación real de perfiles de Chrome y Brave (121 y 126 marcadores).
 
-| Parte                | Estado                                                                 |
-| -------------------- | ---------------------------------------------------------------------- |
-| `pocket-core`        | ✅ biblioteca, extracción, búsqueda, import/export, sync Git            |
-| API local            | ✅ axum en loopback, token, CORS de extensiones                        |
-| App de escritorio    | ✅ Rust + egui, lector, ajustes, trabajos en segundo plano              |
-| Extensión            | ✅ compila y el contrato HTTP está verificado; carga real pendiente      |
-| Documentación        | ✅ formato, arquitectura, API, sync, privacidad, instalación            |
+| Parte             | Estado                                                              |
+| ----------------- | ------------------------------------------------------------------- |
+| Biblioteca        | ✅ ficheros portables, índice reconstruible, import/export            |
+| API local         | ✅ loopback con token y CORS de extensiones                           |
+| App de escritorio | ✅ lista, detalles, etiquetas, notas, ajustes, importación            |
+| Extensión         | ✅ compila y el contrato HTTP está verificado; carga real pendiente   |
+| Navegadores       | 🟡 contrato probado; carga manual pendiente (ver compatibilidad)      |
 
-La matriz detallada (navegadores y sistemas realmente probados) está en
-[`docs/compatibility.md`](docs/compatibility.md).
+Matriz detallada: [`docs/compatibility.md`](docs/compatibility.md).
 
 ## Inicio rápido
 
-Requisitos: **Rust 1.92+**, y **Node 20+** sólo si quieres compilar la extensión. Git 2.20+ es
-opcional (sincronización).
+Requisitos: **Rust 1.92+**, y **Node 20+** sólo para compilar la extensión. Git 2.20+ es opcional.
 
 ```bash
 git clone https://github.com/open-pocket/open-pocket
 cd open-pocket
 
-# Aplicación de escritorio (levanta también la API local y crea la biblioteca)
-cargo run -p pocket-app
-
-# O la CLI, sin ventana
-cargo run -p pocket-cli -- add https://es.wikipedia.org/wiki/Lectura --tag lectura
-cargo run -p pocket-cli -- list
+cargo run -p pocket-app          # abre la app y crea la biblioteca
 ```
 
 La biblioteca se crea en `Documentos/Open Pocket` (configurable con `--library`).
 
-### Extensión
+### Importar tus marcadores del navegador
+
+En la app: **Ajustes → Datos → Importar marcadores del navegador**. Aparecen los perfiles de
+Chrome, Edge y Brave detectados con su número de marcadores; un clic y listo. Las carpetas se
+convierten en etiquetas y los duplicados se omiten.
+
+Desde la terminal:
+
+```bash
+pocket import-browser --list                 # perfiles detectados
+pocket import-browser --browser chrome       # importa todos los perfiles de Chrome
+pocket import-browser --all                  # Chrome + Edge + Brave
+pocket import-browser --file "C:\ruta\Bookmarks"
+```
+
+Firefox guarda los marcadores en una base de datos SQLite que no podemos leer sin una dependencia
+nativa: expórtalos a HTML desde Firefox y usa **Importar marcadores HTML**.
+
+### Exportar a Chrome, Edge, Brave o Firefox
+
+**Ajustes → Datos → Exportar para navegadores (HTML)** genera un `bookmarks.html` con carpetas
+por etiqueta. En el navegador: *Marcadores → Importar marcadores → Archivo HTML*.
+
+```bash
+pocket export bookmarks.html
+```
+
+### Extensión (Chrome, Edge, Brave)
 
 ```bash
 cd extension
@@ -67,22 +88,20 @@ pnpm install
 pnpm build
 ```
 
-Luego, en Chrome o Edge: `chrome://extensions` → modo desarrollador → **Cargar descomprimida** →
-`extension/dist`. Copia la dirección y el token de **Ajustes → API local** en las opciones de la
-extensión y prueba la conexión.
+`chrome://extensions` → modo desarrollador → **Cargar descomprimida** → `extension/dist`. Copia la
+dirección y el token de **Ajustes → API local** en las opciones de la extensión.
 
-Instrucciones completas (Firefox incluido): [`docs/extension-dev-mode.md`](docs/extension-dev-mode.md).
+Guía completa, permisos y Firefox: [`docs/extension-dev-mode.md`](docs/extension-dev-mode.md).
 
 ## Cómo funciona
 
 ```text
-navegador ──(HTTP 127.0.0.1 + token)──▶ app de escritorio ──▶ articles/<id>/{article.json, content.md}
-                                              │
-                                              └─ búsqueda en memoria, sincronización Git opcional
+navegador ──(HTTP 127.0.0.1 + token)──▶ app ──▶ <biblioteca>/bookmarks/<id>/{article.json, content.md}
+                                            └─ búsqueda en memoria · Git opcional
 ```
 
-Un solo proceso de escritorio contiene la ventana, la biblioteca y la API local. La extensión sólo
-envía la URL (y, opcionalmente, el HTML ya cargado); la app descarga, extrae y guarda.
+Un proceso de escritorio contiene la ventana, la biblioteca y la API local. La extensión sólo
+envía la URL y el título; la app guarda el marcador al instante, sin descargar la página.
 
 ## El formato importa
 
@@ -91,45 +110,32 @@ Open Pocket/
   library.json
   articles/
     20261204T120000Z-3f9a2c/
-      article.json     ← metadatos legibles, versionados
-      content.md       ← el artículo en Markdown
-      original.html    ← opcional
+      article.json     ← metadatos legibles
+      content.md       ← notas legibles (puede estar vacío en un marcador)
 ```
 
-No hay base de datos propietaria: el índice de búsqueda se reconstruye desde los ficheros. Puedes
-abrir la biblioteca con cualquier editor, copiarla, versionarla o pasarla a otra herramienta.
-Especificación completa: [`docs/data-format.md`](docs/data-format.md).
-
-## Sincronización opcional
-
-Ajustes → Sincronización, o `pocket remote git@github.com:tu-usuario/open-pocket-library.git`.
-Usa el Git del sistema y tus credenciales habituales (SSH o gestor de credenciales); Open Pocket
-nunca guarda contraseñas. Ante conflictos aborta el merge y te dice qué ficheros chocan. Un
-repositorio privado limita el acceso pero **no cifra** los ficheros: [`docs/sync.md`](docs/sync.md).
+No hay base de datos propietaria: el índice se reconstruye desde los ficheros y puedes abrir la
+biblioteca con cualquier editor. Especificación: [`docs/data-format.md`](docs/data-format.md).
 
 ## Privacidad
 
-Lo que guardas se queda en tu carpeta. Lo único que sale del ordenador es la descarga del artículo
-que pides y, si lo configuras, el `git push` a tu repositorio. Detalles:
-[`docs/privacy.md`](docs/privacy.md).
+Lo que guardas se queda en tu carpeta. Importar marcadores **lee** el fichero de tu navegador en su
+sitio (no lo copia ni lo sube). Lo único que sale del ordenador es la sincronización con *tu*
+repositorio, si la configuras. Detalles: [`docs/privacy.md`](docs/privacy.md).
 
 ## Estructura del repositorio
 
 ```text
-crates/pocket-core/    biblioteca, extracción, índice, sync, import/export
+crates/pocket-core/    biblioteca, importación de navegadores, índice, sync
 crates/pocket-server/  API local (axum, loopback, token)
 crates/pocket-app/     aplicación de escritorio (eframe/egui)
 crates/pocket-cli/     `pocket`: todo lo anterior sin ventana
 extension/             WebExtensions MV3 en TypeScript
 shared/schemas/        JSON Schema de los formatos
-shared/fixtures/       páginas HTML de ejemplo
+shared/fixtures/       marcadores y páginas de ejemplo
 docs/                  arquitectura, formato, API, sync, privacidad, desarrollo
 scripts/               smoke test HTTP, semilla de demo, iconos
 ```
-
-La especificación original hablaba de `desktop/` y `shared/`; el escritorio son cuatro crates Rust
-porque el mismo código sirve a la ventana, a la API y a la CLI
-([`docs/architecture.md`](docs/architecture.md)).
 
 ## Desarrollo
 
@@ -147,11 +153,10 @@ Guía completa: [`docs/development.md`](docs/development.md). Cómo contribuir:
 
 ## Limitaciones conocidas
 
-- La extracción es heurística: algunos sitios (muros de pago, contenido generado por JavaScript,
-  aplicaciones web) guardan sólo el enlace. Está declarado en el alcance.
 - La extensión se instala en modo desarrollo; no hay publicación en tiendas.
+- Firefox no se puede importar directamente (su base de datos es SQLite); usa el HTML.
 - La interfaz está en español; el código y los formatos, en inglés.
-- La ventana no se ha probado a mano en macOS y sólo se compila en CI en Linux y Windows.
+- macOS sin probar; Linux compila y pasa las pruebas en CI.
 - No hay cifrado propio de la biblioteca.
 
 ## Licencia

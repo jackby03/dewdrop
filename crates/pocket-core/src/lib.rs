@@ -6,6 +6,7 @@
 //! The crate is deliberately UI-agnostic: the desktop app, the local API server
 //! and the CLI all build on top of these modules.
 
+pub mod browser_bookmarks;
 pub mod config;
 pub mod error;
 pub mod extract;

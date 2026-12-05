@@ -1,6 +1,6 @@
 # Compatibilidad
 
-Este documento dice **qué se ha probado de verdad**. «No probado» no significa «no funciona»:
+Matriz de un gestor de marcadores local-first. Este documento dice **qué se ha probado de verdad**. «No probado» no significa «no funciona»:
 significa que nadie lo ha verificado en este repositorio y que no debe anunciarse como soportado.
 
 Última actualización: 2026-12-04 (versión 0.1.0).
@@ -9,7 +9,7 @@ significa que nadie lo ha verificado en este repositorio y que no debe anunciars
 
 | Sistema                     | Aplicación de escritorio | CLI | API local | Notas |
 | --------------------------- | ------------------------ | --- | --------- | ----- |
-| Windows 11 (build 26300)    | ✅ probado                | ✅  | ✅        | Entorno de desarrollo: compilación, 112 pruebas de `pocket-core`, 15 de API, smoke test HTTP y capturas de la interfaz en claro y oscuro. |
+| Windows 11 (build 26300)    | ✅ probado                | ✅  | ✅        | Compilación, 118 pruebas de `pocket-core`, 15 de API, smoke HTTP, capturas de la interfaz y **importación real de perfiles de Chrome (126 marcadores) y Brave (121)**. |
 | Windows 10 (21H2 o superior)| ⏳ esperado               | ⏳  | ⏳        | Mismo código y WebView no interviene (egui dibuja con glow/OpenGL). Sin verificar. |
 | Linux (Ubuntu 24.04)        | ⏳ esperado               | ✅  | ✅        | La CI compila y ejecuta las pruebas en `ubuntu-latest`; la ventana no se ha probado a mano. Requiere OpenSSL del sistema. |
 | macOS (13+)                 | ⏳ esperado               | ⏳  | ⏳        | Sin probar. La CI no incluye macOS. |

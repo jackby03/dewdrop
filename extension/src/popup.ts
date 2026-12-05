@@ -101,11 +101,7 @@ async function main(): Promise<void> {
         } else if (result.alreadyExisted) {
           setMessage(message, "Ya estaba en tu biblioteca; se ha actualizado.", "ok");
         } else {
-          setMessage(
-            message,
-            `Guardado con ${result.readingMinutes} min de lectura.`,
-            "ok",
-          );
+          setMessage(message, "Guardado en tu biblioteca.", "ok");
         }
         saveButton.textContent = "Guardado";
         window.setTimeout(() => window.close(), 1400);

@@ -14,7 +14,6 @@
 
 use std::path::{Path, PathBuf};
 
-use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
@@ -217,40 +216,69 @@ pub fn import_directory(
     Ok(summary)
 }
 
-/// Export every article as a Netscape bookmarks file.
+/// Export every bookmark as a Netscape bookmarks file.
+///
+/// This is the format Chrome, Edge, Brave and Firefox import from their
+/// "Import bookmarks → HTML file" dialog. Bookmarks are grouped in folders by
+/// their first tag so the browser shows a tidy tree.
 pub fn export_bookmarks_html(library: &Library, destination: &Path) -> Result<ExportSummary> {
     let articles = library.list();
+    let now = time::now().timestamp();
+
+    let mut groups: std::collections::BTreeMap<String, Vec<&Article>> =
+        std::collections::BTreeMap::new();
+    for article in &articles {
+        let group = article
+            .tags
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "Open Pocket".to_string());
+        groups.entry(group).or_default().push(article);
+    }
+
     let mut html = String::new();
     html.push_str("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n");
-    html.push_str("<!-- Generado por Open Pocket -->\n");
-    html.push_str("<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\">\n");
-    html.push_str("<title>Open Pocket</title>\n");
-    html.push_str("<h1>Open Pocket</h1>\n");
-    html.push_str("<dl><p>\n");
+    html.push_str("<!-- This is an automatically generated file.\n");
+    html.push_str("     It will be read and overwritten.\n");
+    html.push_str("     DO NOT EDIT! -->\n");
+    html.push_str("<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n");
+    html.push_str("<TITLE>Bookmarks</TITLE>\n");
+    html.push_str("<H1>Bookmarks</H1>\n");
+    html.push_str("<DL><p>\n");
+    html.push_str(&format!(
+        "    <DT><H3 ADD_DATE=\"{now}\" LAST_MODIFIED=\"{now}\">Open Pocket</H3>\n"
+    ));
+    html.push_str("    <DL><p>\n");
 
-    for article in &articles {
-        let title = escape_html(article.display_title());
-        let url = escape_html(&article.url);
-        let added = time::parse_rfc3339(&article.saved_at).map_or(0, |dt| dt.timestamp());
-        let tags = if article.tags.is_empty() {
-            String::new()
-        } else {
-            format!(" TAGS=\"{}\"", escape_html(&article.tags.join(",")))
-        };
+    for (folder, items) in &groups {
         html.push_str(&format!(
-            "    <dt><a href=\"{url}\" add_date=\"{added}\"{tags}>{title}</a>\n"
+            "        <DT><H3 ADD_DATE=\"{now}\" LAST_MODIFIED=\"{now}\">{}</H3>\n",
+            escape_html(folder)
         ));
-        if !article.notes.trim().is_empty() {
+        html.push_str("        <DL><p>\n");
+        for article in items {
+            let title = escape_html(article.display_title());
+            let url = escape_html(&article.url);
+            let added = time::parse_rfc3339(&article.saved_at).map_or(now, |dt| dt.timestamp());
+            let tags = if article.tags.is_empty() {
+                String::new()
+            } else {
+                format!(" TAGS=\"{}\"", escape_html(&article.tags.join(",")))
+            };
             html.push_str(&format!(
-                "    <dd>{}\n",
-                escape_html(&text::collapse_whitespace(&article.notes))
+                "            <DT><A HREF=\"{url}\" ADD_DATE=\"{added}\"{tags}>{title}</A>\n"
             ));
+            if !article.notes.trim().is_empty() {
+                html.push_str(&format!(
+                    "            <DD>{}\n",
+                    escape_html(&text::collapse_whitespace(&article.notes))
+                ));
+            }
         }
-        if let Some(excerpt) = &article.excerpt {
-            html.push_str(&format!("    <dd>{}\n", escape_html(excerpt)));
-        }
+        html.push_str("        </DL><p>\n");
     }
-    html.push_str("</dl><p>\n");
+    html.push_str("    </DL><p>\n");
+    html.push_str("</DL><p>\n");
 
     fsutil::write_atomic(destination, html.as_bytes())?;
     Ok(ExportSummary {
@@ -266,10 +294,12 @@ pub fn import_bookmarks_html(library: &Library, path: &Path) -> Result<ImportSum
     import_bookmarks(library, &html)
 }
 
-/// Import bookmarks from an in-memory HTML document.
+/// Import bookmarks from an in-memory Netscape HTML document.
+///
+/// Folder names become tags, so a file exported by a browser (or by Open Pocket)
+/// keeps its organisation.
 pub fn import_bookmarks(library: &Library, html: &str) -> Result<ImportSummary> {
-    let document = Html::parse_document(html);
-    let anchor = Selector::parse("a[href]").expect("selector válido");
+    let entries = bookmarks_in_html(html);
     let mut summary = ImportSummary::default();
     let mut seen: Vec<String> = library
         .list()
@@ -277,15 +307,8 @@ pub fn import_bookmarks(library: &Library, html: &str) -> Result<ImportSummary> 
         .filter_map(|article| url_key(&article.url))
         .collect();
 
-    for element in document.select(&anchor) {
-        let Some(href) = element.value().attr("href") else {
-            continue;
-        };
-        let href = href.trim();
-        if !href.starts_with("http://") && !href.starts_with("https://") {
-            continue;
-        }
-        let Some(key) = url_key(href) else {
+    for entry in entries {
+        let Some(key) = url_key(&entry.url) else {
             continue;
         };
         if seen.contains(&key) {
@@ -294,14 +317,13 @@ pub fn import_bookmarks(library: &Library, html: &str) -> Result<ImportSummary> 
         }
         seen.push(key);
 
-        let label = text::collapse_whitespace(&element.text().collect::<String>());
-        let title = if label.is_empty() {
-            crate::library::fallback_title(href)
+        let title = if entry.title.trim().is_empty() {
+            crate::library::fallback_title(&entry.url)
         } else {
-            label
+            entry.title
         };
-        let mut article = Article::new(href, title);
-        article.notes = String::new();
+        let mut article = Article::new(entry.url, title);
+        article.set_tags(crate::browser_bookmarks::folder_tags(&entry.folder));
         match insert(
             library,
             BundleArticle {
@@ -317,6 +339,85 @@ pub fn import_bookmarks(library: &Library, html: &str) -> Result<ImportSummary> 
         }
     }
     Ok(summary)
+}
+
+struct HtmlBookmark {
+    url: String,
+    title: String,
+    folder: Vec<String>,
+}
+
+/// Read the `<DL>` tree of a Netscape bookmarks file.
+///
+/// Browsers emit one element per line (`<DT><H3>`, `<DL><p>`, `<DT><A …>`), so a
+/// small stack-based scanner is enough and avoids re-implementing a parser for
+/// malformed real-world exports.
+fn bookmarks_in_html(html: &str) -> Vec<HtmlBookmark> {
+    let mut entries = Vec::new();
+    let mut folders: Vec<String> = Vec::new();
+    let mut pending_folder: Option<String> = None;
+
+    for raw_line in html.lines() {
+        let trimmed = raw_line.trim();
+        let lower = trimmed.to_ascii_lowercase();
+
+        if lower.contains("<h3") {
+            let start = lower
+                .find("<h3")
+                .map(|pos| lower[pos..].find('>').map_or(pos, |offset| pos + offset));
+            if let (Some(start), Some(end)) = (start, lower.rfind("</h3>"))
+                && end > start
+            {
+                let name = text::collapse_whitespace(&trimmed[start + 1..end]);
+                pending_folder = (!name.is_empty()).then_some(name);
+            }
+            continue;
+        }
+        if lower.starts_with("<dl") || lower.starts_with("<dt><dl") {
+            if let Some(folder) = pending_folder.take() {
+                folders.push(folder);
+            }
+            continue;
+        }
+        if lower.starts_with("</dl") {
+            folders.pop();
+            continue;
+        }
+        if let Some(bookmark) = parse_anchor(trimmed) {
+            entries.push(HtmlBookmark {
+                folder: folders.clone(),
+                ..bookmark
+            });
+        }
+    }
+    entries
+}
+
+fn parse_anchor(line: &str) -> Option<HtmlBookmark> {
+    let lower = line.to_ascii_lowercase();
+    if !lower.contains("<a ") {
+        return None;
+    }
+    let href_start = lower.find("href=")? + 5;
+    let quote = line[href_start..].chars().next()?;
+    let value_start = href_start + quote.len_utf8();
+    let value_end = line[value_start..].find(quote)? + value_start;
+    let url = line[value_start..value_end].trim().to_string();
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        return None;
+    }
+    let title_start = lower[value_end..].find('>')? + value_end + 1;
+    let title_end = lower.rfind("</a>").unwrap_or(line.len());
+    let title = if title_start <= title_end {
+        text::collapse_whitespace(&line[title_start..title_end])
+    } else {
+        String::new()
+    };
+    Some(HtmlBookmark {
+        url,
+        title,
+        folder: Vec::new(),
+    })
 }
 
 enum Inserted {
@@ -485,7 +586,8 @@ mod tests {
         let contents = std::fs::read_to_string(&path).unwrap();
         assert!(contents.contains("NETSCAPE-Bookmark-file-1"));
         assert!(contents.contains("https://example.com/articulo-0"));
-        assert!(contents.contains("<dd>nota 0"));
+        assert!(contents.contains("nota 0"), "{contents}");
+        assert!(contents.contains("<H3"), "el export debe tener carpetas");
 
         let target_dir = tempfile::tempdir().unwrap();
         let target = Library::create(target_dir.path().join("dest")).unwrap();
@@ -497,6 +599,19 @@ mod tests {
                 .list()
                 .iter()
                 .all(|article| article.title.starts_with("Artículo"))
+        );
+        // The folder tree survives the round trip as tags.
+        assert!(
+            target
+                .list()
+                .iter()
+                .all(|article| article.tags == vec!["lectura".to_string()]),
+            "{:?}",
+            target
+                .list()
+                .iter()
+                .map(|a| a.tags.clone())
+                .collect::<Vec<_>>()
         );
     }
 

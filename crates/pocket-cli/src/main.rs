@@ -59,6 +59,9 @@ enum Command {
         /// No usar la red en esta operación.
         #[arg(long)]
         offline: bool,
+        /// Descargar también el texto del artículo (por defecto sólo se guarda el enlace).
+        #[arg(long)]
+        fetch: bool,
         /// Salida JSON.
         #[arg(long)]
         json: bool,
@@ -143,6 +146,24 @@ enum Command {
     /// Reconstruye el índice de búsqueda desde los ficheros.
     Reindex,
 
+    /// Importa los marcadores de Chrome, Edge o Brave (o un fichero Bookmarks).
+    ImportBrowser {
+        /// Navegador: `chrome`, `edge`, `brave`, `chromium`.
+        #[arg(long)]
+        browser: Option<String>,
+        /// Fichero `Bookmarks` concreto.
+        #[arg(long)]
+        file: Option<PathBuf>,
+        /// Importa todos los perfiles detectados.
+        #[arg(long)]
+        all: bool,
+        /// Sólo lista los perfiles encontrados.
+        #[arg(long)]
+        list: bool,
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Importa un backup JSON, una carpeta exportada o marcadores HTML.
     Import {
         path: PathBuf,
@@ -152,7 +173,7 @@ enum Command {
         json: bool,
     },
 
-    /// Exporta la biblioteca.
+    /// Exporta los marcadores (HTML para Chrome, Edge, Brave o Firefox).
     Export {
         path: PathBuf,
         #[arg(long, value_enum, default_value_t = ExportFormat::Auto)]
@@ -230,7 +251,9 @@ enum ExportFormat {
 fn main() {
     let cli = Cli::parse();
     if let Err(error) = run(cli) {
-        eprintln!("[error] {error}");
+        // `{error:#}` prints the whole context chain: "no se pudo abrir la
+        // biblioteca: error de entrada/salida en …: acceso denegado".
+        eprintln!("[error] {error:#}");
         std::process::exit(1);
     }
 }
@@ -315,6 +338,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             html,
             favorite,
             offline,
+            fetch,
             json,
         } => {
             let html = match html {
@@ -326,6 +350,9 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             };
             if offline {
                 service.settings_mut().network.offline = true;
+            }
+            if fetch {
+                service.settings_mut().network.fetch_content = true;
             }
             let outcome = service.save(SaveRequest {
                 url,
@@ -580,6 +607,81 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             Ok(())
         }
 
+        Command::ImportBrowser {
+            browser,
+            file,
+            all,
+            list,
+            json,
+        } => {
+            if let Some(path) = file {
+                let summary = service.import_browser(&path)?;
+                print_import(&summary, json)?;
+                return Ok(());
+            }
+
+            let profiles = service.browser_profiles();
+            if list || (browser.is_none() && !all) {
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(
+                            &profiles
+                                .iter()
+                                .map(|profile| serde_json::json!({
+                                    "browser": profile.browser_id,
+                                    "label": profile.browser_label,
+                                    "profile": profile.profile_name,
+                                    "bookmarks": profile.bookmark_count,
+                                    "path": profile.bookmarks_path,
+                                }))
+                                .collect::<Vec<_>>()
+                        )?
+                    );
+                } else if profiles.is_empty() {
+                    println!("No se ha encontrado ningún perfil de Chrome, Edge o Brave.");
+                } else {
+                    for profile in &profiles {
+                        println!(
+                            "{:<10} {:<10} {:>6} marcadores  {}",
+                            profile.browser_id,
+                            profile.profile_name,
+                            profile.bookmark_count,
+                            profile.bookmarks_path.display()
+                        );
+                    }
+                    println!();
+                    println!("Usa --browser <id> para importar uno, o --all para todos.");
+                }
+                if list {
+                    return Ok(());
+                }
+            }
+
+            let selected: Vec<_> = profiles
+                .iter()
+                .filter(|profile| match &browser {
+                    Some(id) => profile.browser_id.eq_ignore_ascii_case(id),
+                    None => all,
+                })
+                .collect();
+            if selected.is_empty() {
+                return Err(anyhow!(
+                    "no hay perfiles para importar (usa --list para ver los detectados)"
+                ));
+            }
+
+            let mut total = pocket_core::import_export::ImportSummary::default();
+            for profile in selected {
+                let summary = service.import_browser(&profile.bookmarks_path)?;
+                total.imported += summary.imported;
+                total.skipped += summary.skipped;
+                total.warnings.extend(summary.warnings);
+            }
+            print_import(&total, json)?;
+            Ok(())
+        }
+
         Command::Import {
             path,
             overwrite,
@@ -670,6 +772,31 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             unreachable!("estos comandos se resuelven en run()")
         }
     }
+}
+
+fn print_import(
+    summary: &pocket_core::import_export::ImportSummary,
+    json: bool,
+) -> anyhow::Result<()> {
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "imported": summary.imported,
+                "skipped": summary.skipped,
+                "warnings": summary.warnings,
+            }))?
+        );
+    } else {
+        println!(
+            "Importados {} marcadores ({} omitidos)",
+            summary.imported, summary.skipped
+        );
+        for warning in summary.warnings.iter().take(10) {
+            println!("  aviso: {warning}");
+        }
+    }
+    Ok(())
 }
 
 fn print_hits(hits: &[pocket_core::index::SearchHit], json: bool) -> anyhow::Result<()> {

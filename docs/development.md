@@ -1,5 +1,8 @@
 # Desarrollo
 
+Open Pocket es un gestor de marcadores escrito en Rust (app de escritorio, API local y
+CLI) con una extensión WebExtensions en TypeScript.
+
 ## Requisitos
 
 | Herramienta | Versión        | Para qué                                   |
@@ -39,6 +42,13 @@ pnpm run typecheck
 pnpm test
 pnpm run build          # o build:firefox
 
+# Importar los marcadores de los navegadores instalados
+cargo run -p pocket-cli -- import-browser --list
+cargo run -p pocket-cli -- import-browser --all
+
+# Exportar para Chrome/Edge/Brave/Firefox
+cargo run -p pocket-cli -- export bookmarks.html
+
 # Pruebas de extremo a extremo por HTTP
 pwsh -NoProfile -File scripts/smoke-api.ps1
 
@@ -53,7 +63,8 @@ crates/
   pocket-core/      biblioteca, extracción, índice, sync, import/export
     src/model.rs      Article + Status (formato de article.json)
     src/library.rs    lectura/escritura atómica de la biblioteca
-    src/extract/      fetch.rs · meta.rs · readability.rs · markdown.rs
+    src/extract/      descarga y extracción opcional de texto
+    src/browser_bookmarks.rs  importación de Chrome/Edge/Brave
     src/index.rs      índice en memoria y ranking
     src/sync/         Git: init, commit, fetch, merge, push
     src/import_export.rs
@@ -63,7 +74,6 @@ crates/
   pocket-app/       ventana eframe/egui
     src/app.rs        estado, acciones y trabajos en segundo plano
     src/ui/           toolbar, lista, lector, ajustes, diálogos
-    src/markdown.rs   renderizador Markdown para egui
     src/theme.rs      paleta y tipografía
   pocket-cli/       `pocket`
 shared/

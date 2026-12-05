@@ -1,6 +1,6 @@
 # Instalar la extensión en modo desarrollo
 
-La extensión se distribuye **con el código fuente**: no se publica en tiendas y se carga desde
+La extensión guarda el enlace de la pestaña actual en tu biblioteca de marcadores. Se distribuye **con el código fuente**: no se publica en tiendas y se carga desde
 `extension/dist` en el modo de desarrollo del navegador.
 
 ## 1. Compilar la extensión
@@ -59,10 +59,11 @@ puerto y reinicia la API desde Ajustes → API local.
 
 ## 4. Usar
 
-1. Abre un artículo en el navegador.
+1. Abre la página que quieras guardar.
 2. Pulsa el icono de Open Pocket.
 3. Escribe etiquetas (o déjalo vacío) y pulsa **Guardar en mi biblioteca**.
-4. El artículo aparece en la ventana de Open Pocket en unos segundos (la app refresca sola).
+4. El marcador aparece en la ventana de Open Pocket en unos segundos (la app refresca sola). Doble
+   clic en la lista lo abre en el navegador.
 
 ## Permisos y por qué
 
@@ -108,9 +109,10 @@ Antes de dar por buena una versión, en cada navegador que quieras declarar comp
 
 - [ ] La extensión se carga sin errores en la página de extensiones.
 - [ ] «Probar conexión» responde con la versión y el número de artículos.
-- [ ] Guardar un artículo normal termina en «Guardado con N min de lectura».
-- [ ] El artículo aparece en la ventana de la app sin reiniciarla.
-- [ ] Guardar la misma página dos veces no duplica el artículo.
+- [ ] Guardar una página termina en «Guardado en tu biblioteca».
+- [ ] El marcador aparece en la ventana de la app sin reiniciarla.
+- [ ] Doble clic en la lista abre la página en el navegador.
+- [ ] Guardar la misma página dos veces no duplica el marcador.
 - [ ] Guardar con la aplicación cerrada muestra un error comprensible («No se pudo conectar»).
 - [ ] Con un token incorrecto el error dice que el token no es válido.
 - [ ] Una página `chrome://settings` muestra un error y no rompe la extensión.

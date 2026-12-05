@@ -1,6 +1,6 @@
 # Formato de la biblioteca
 
-La biblioteca de Open Pocket **son ficheros**: una carpeta que puedes copiar, leer, editar,
+Open Pocket es un **gestor de marcadores** y su biblioteca **son ficheros**: una carpeta que puedes copiar, leer, editar,
 versionar con Git o abrir dentro de veinte años sin este programa. El resto de la aplicación
 (índice de búsqueda, estado de sincronización, cachés) es derivado y se puede reconstruir.
 
@@ -14,9 +14,9 @@ mi-biblioteca/
   library.json                 metadatos de la biblioteca
   articles/
     <id>/
-      article.json             metadatos del artículo (obligatorio)
-      content.md               copia legible en Markdown (obligatorio)
-      original.html            copia del HTML original (opcional)
+      article.json             metadatos del marcador (obligatorio)
+      content.md               notas o texto legible en Markdown (puede estar vacío)
+      original.html            copia del HTML original (opcional, casi nunca se usa)
   .open-pocket/                estado local, nunca se sincroniza
   .gitignore                   generado y gestionado por Open Pocket
 ```
@@ -124,7 +124,16 @@ cual), para que una versión futura no pierda datos al abrir la biblioteca con u
 
 ## `content.md`
 
-La copia legible, en Markdown. Es lo que se muestra en el lector y lo que se indexa.
+Texto legible en Markdown. En un marcador normal está **vacío**: el contenido de la página vive en
+el navegador, no en la biblioteca. Se rellena cuando:
+
+- el usuario activa `network.fetchContent` y la app descarga el artículo, o
+- la extensión envía el HTML de la página y se extrae el texto.
+
+Los campos `excerpt`, `wordCount` y `readingMinutes` son derivados de este fichero y valen `null`
+cuando está vacío.
+
+Contenido admitido (subconjunto de CommonMark):
 
 Open Pocket escribe un subconjunto deliberado de CommonMark:
 
@@ -141,7 +150,7 @@ Open Pocket escribe un subconjunto deliberado de CommonMark:
 Cualquier otro Markdown se conserva como texto. Los enlaces e imágenes se resuelven a absolutos
 al extraer, así que el fichero no depende de la URL original para ser legible.
 
-El fichero termina siempre en un único salto de línea.
+El fichero termina siempre en un único salto de línea. Un fichero vacío es válido.
 
 ## `original.html`
 

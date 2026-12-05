@@ -23,31 +23,21 @@ use crate::ui;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Filter {
     All,
-    Unread,
-    Read,
-    Archived,
     Favorites,
+    Archived,
 }
 
 impl Filter {
     /// Every filter, in sidebar order.
-    pub const ALL: [Filter; 5] = [
-        Filter::All,
-        Filter::Unread,
-        Filter::Read,
-        Filter::Archived,
-        Filter::Favorites,
-    ];
+    pub const ALL: [Filter; 3] = [Filter::All, Filter::Favorites, Filter::Archived];
 
     /// Label shown in the sidebar.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Filter::All => "Todo",
-            Filter::Unread => "Pendientes",
-            Filter::Read => "Leídos",
-            Filter::Archived => "Archivados",
+            Filter::All => "Todos",
             Filter::Favorites => "Favoritos",
+            Filter::Archived => "Archivados",
         }
     }
 
@@ -55,22 +45,18 @@ impl Filter {
     #[must_use]
     pub fn status(self) -> Option<Status> {
         match self {
-            Filter::Unread => Some(Status::Unread),
-            Filter::Read => Some(Status::Read),
             Filter::Archived => Some(Status::Archived),
             Filter::All | Filter::Favorites => None,
         }
     }
 
-    /// Number of articles for this filter.
+    /// Number of bookmarks for this filter.
     #[must_use]
     pub fn count(self, stats: &LibraryStats) -> usize {
         match self {
-            Filter::All => stats.articles,
-            Filter::Unread => stats.unread,
-            Filter::Read => stats.read,
-            Filter::Archived => stats.archived,
+            Filter::All => stats.articles.saturating_sub(stats.archived),
             Filter::Favorites => stats.favorites,
+            Filter::Archived => stats.archived,
         }
     }
 }
@@ -114,10 +100,7 @@ pub struct ReaderState {
     pub article: Option<StoredArticle>,
     pub notes: String,
     pub notes_dirty: bool,
-    pub notes_open: bool,
     pub tags_draft: String,
-    pub error: Option<String>,
-    pub scroll_to_top: bool,
 }
 
 impl ReaderState {
@@ -125,9 +108,7 @@ impl ReaderState {
         self.article = None;
         self.notes.clear();
         self.notes_dirty = false;
-        self.notes_open = false;
         self.tags_draft.clear();
-        self.error = None;
     }
 }
 
@@ -135,7 +116,7 @@ impl ReaderState {
 #[derive(Debug, Clone)]
 pub enum Action {
     Select(String),
-    SetStatus(String, Status),
+    Archive(String),
     ToggleFavorite(String),
     AskDelete(String),
     Delete(String),
@@ -158,6 +139,9 @@ pub enum Action {
     ExportBookmarks(PathBuf),
     ImportBundle(PathBuf),
     ImportBookmarks(PathBuf),
+    ImportBrowser(PathBuf),
+    RefreshProfiles,
+    OpenDataSettings,
     SaveConfig,
     RestartApi,
     OpenFolder(PathBuf),
@@ -171,6 +155,7 @@ enum Message {
     Refreshed(pocket_core::Result<bool>),
     Exported(pocket_core::Result<ExportSummary>),
     Imported(pocket_core::Result<ImportSummary>),
+    BrowserImported(pocket_core::Result<ImportSummary>),
 }
 
 /// A screenshot to take once the window has settled (verification aid).
@@ -227,6 +212,7 @@ pub struct PocketApp {
 
     sync: SyncStatus,
     sync_checked_at: Option<Instant>,
+    profiles: Vec<pocket_core::browser_bookmarks::Profile>,
 
     jobs: usize,
     sender: Sender<Message>,
@@ -262,7 +248,14 @@ impl PocketApp {
         let service = api_state.handle();
         let data_path = config_data_path(&config);
         let add_open = initial_dialog.as_deref() == Some("add");
-        let show_settings = initial_dialog.as_deref() == Some("settings");
+        let show_settings = initial_dialog
+            .as_deref()
+            .is_some_and(|dialog| dialog.starts_with("settings"));
+        let settings_tab = if initial_dialog.as_deref() == Some("settings-data") {
+            SettingsTab::Data
+        } else {
+            SettingsTab::Library
+        };
         let mut app = Self {
             service,
             api_state,
@@ -285,7 +278,7 @@ impl PocketApp {
             reader: ReaderState::default(),
             pending_delete: None,
             show_settings,
-            settings_tab: SettingsTab::Library,
+            settings_tab,
             settings_message: None,
             add_open,
             add_url: String::new(),
@@ -294,6 +287,7 @@ impl PocketApp {
             data_path,
             sync: SyncStatus::default(),
             sync_checked_at: None,
+            profiles: Vec::new(),
             jobs: 0,
             sender,
             receiver,
@@ -310,6 +304,7 @@ impl PocketApp {
         app.reload_summary();
         app.reload_hits();
         app.refresh_sync(true);
+        app.profiles = app.with_service(|service| service.browser_profiles());
         if let Some(first) = app.hits.first().map(|hit| hit.id.clone()) {
             app.select(&first);
         }
@@ -350,7 +345,7 @@ impl PocketApp {
             tags: self.selected_tag.iter().cloned().collect(),
             status: self.filter.status(),
             favorite: (self.filter == Filter::Favorites).then_some(true),
-            hide_archived: self.filter != Filter::Archived && self.filter != Filter::All,
+            hide_archived: self.filter != Filter::Archived,
             limit: 500,
         }
     }
@@ -393,9 +388,8 @@ impl PocketApp {
                 self.reader.notes = stored.meta.notes.clone();
                 self.reader.notes_dirty = false;
                 self.reader.article = Some(stored);
-                self.reader.error = None;
             }
-            Err(err) => self.reader.error = Some(err.to_string()),
+            Err(err) => self.note_error(err),
         }
     }
 
@@ -415,7 +409,6 @@ impl PocketApp {
         }
         self.selected = Some(id.to_string());
         self.reader = ReaderState::default();
-        self.reader.scroll_to_top = true;
         self.reload_reader_if_clean();
     }
 
@@ -434,12 +427,26 @@ impl PocketApp {
     fn apply(&mut self, action: Action) {
         match action {
             Action::Select(id) => self.select(&id),
-            Action::SetStatus(id, status) => {
-                let result = self.with_service(|service| service.set_status(&id, status));
-                match result {
-                    Ok(article) => {
-                        self.note(format!("{}: {}", article.display_title(), status.label()));
-                        self.after_metadata_change(&id);
+            Action::Archive(id) => {
+                let loaded = self.with_service(|service| service.get(&id));
+                match loaded {
+                    Ok(stored) => {
+                        let target = if stored.meta.status == Status::Archived {
+                            Status::Unread
+                        } else {
+                            Status::Archived
+                        };
+                        match self.with_service(|service| service.set_status(&id, target)) {
+                            Ok(article) => {
+                                self.note(if target == Status::Archived {
+                                    "Marcador archivado"
+                                } else {
+                                    "Marcador desarchivado"
+                                });
+                                self.after_metadata_change(&article.id);
+                            }
+                            Err(err) => self.note_error(err),
+                        }
                     }
                     Err(err) => self.note_error(err),
                 }
@@ -635,7 +642,23 @@ impl PocketApp {
             }
             Action::ImportBookmarks(path) => {
                 self.spawn(move |service| Message::Imported(service.import_bookmarks(&path)));
-                self.note("Importando…");
+                self.note("Importando marcadores…");
+            }
+            Action::ImportBrowser(path) => {
+                self.spawn(move |service| Message::BrowserImported(service.import_browser(&path)));
+                self.note("Importando los marcadores del navegador…");
+            }
+            Action::RefreshProfiles => {
+                self.profiles = self.with_service(|service| service.browser_profiles());
+                self.note(format!(
+                    "{} perfiles de navegador encontrados",
+                    self.profiles.len()
+                ));
+            }
+            Action::OpenDataSettings => {
+                self.show_settings = true;
+                self.settings_tab = SettingsTab::Data;
+                self.settings_message = None;
             }
             Action::SaveConfig => self.save_settings(),
             Action::RestartApi => self.restart_api(),
@@ -667,12 +690,7 @@ impl PocketApp {
         match self.with_service(|service| service.persist_settings(&self.config_path)) {
             Ok(()) => {
                 if let Some(ctx) = self.ctx.clone() {
-                    self.look = theme::apply(
-                        &ctx,
-                        theme_for(self.config.reading.theme),
-                        self.config.reading.font_size,
-                        self.config.reading.line_width,
-                    );
+                    self.look = theme::apply(&ctx, theme_for(self.config.reading.theme));
                     ctx.request_repaint();
                 }
                 self.settings_message = Some(("Ajustes guardados".to_string(), false));
@@ -771,10 +789,21 @@ impl PocketApp {
                 Message::Imported(result) => match result {
                     Ok(summary) => {
                         self.note(format!(
-                            "Importados {} artículos ({} omitidos)",
+                            "Importados {} marcadores ({} omitidos)",
                             summary.imported, summary.skipped
                         ));
                         self.reload_all();
+                    }
+                    Err(err) => self.note_error(err),
+                },
+                Message::BrowserImported(result) => match result {
+                    Ok(summary) => {
+                        self.note(format!(
+                            "Importados {} marcadores ({} ya estaban)",
+                            summary.imported, summary.skipped
+                        ));
+                        self.reload_all();
+                        self.profiles = self.with_service(|service| service.browser_profiles());
                     }
                     Err(err) => self.note_error(err),
                 },
@@ -985,7 +1014,7 @@ impl eframe::App for PocketApp {
             });
 
         egui::CentralPanel::default().frame(frame).show(ctx, |ui| {
-            ui::reader(ui, self);
+            ui::details(ui, self);
         });
 
         if self.add_open {
@@ -1080,6 +1109,10 @@ impl PocketApp {
 
     pub(crate) fn api_enabled(&self) -> bool {
         self.config.api.enabled
+    }
+
+    pub(crate) fn browser_profiles(&self) -> &[pocket_core::browser_bookmarks::Profile] {
+        &self.profiles
     }
 
     pub(crate) fn status_line(&self) -> Option<&(String, Instant)> {
@@ -1248,4 +1281,37 @@ fn save_screenshot(path: &Path, image: &egui::ColorImage) -> anyhow::Result<()> 
     let mut writer = encoder.write_header()?;
     writer.write_image_data(&data)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filters_count_the_right_buckets() {
+        let stats = LibraryStats {
+            articles: 10,
+            unread: 4,
+            read: 6,
+            archived: 3,
+            favorites: 2,
+            words: 0,
+            tags: 5,
+        };
+        assert_eq!(Filter::All.count(&stats), 7);
+        assert_eq!(Filter::Favorites.count(&stats), 2);
+        assert_eq!(Filter::Archived.count(&stats), 3);
+        assert_eq!(Filter::All.label(), "Todos");
+        assert!(Filter::Favorites.status().is_none());
+        assert_eq!(Filter::Archived.status(), Some(Status::Archived));
+    }
+
+    #[test]
+    fn all_filters_are_unique() {
+        let mut seen = Vec::new();
+        for filter in Filter::ALL {
+            assert!(!seen.contains(&filter.label()));
+            seen.push(filter.label());
+        }
+    }
 }

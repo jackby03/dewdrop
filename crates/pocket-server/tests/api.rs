@@ -56,6 +56,9 @@ fn app() -> (tempfile::TempDir, Router) {
     };
     settings.api.token = TOKEN.to_string();
     settings.network.offline = false;
+    // These tests exercise the extraction pipeline with a stubbed fetcher;
+    // production defaults to bookmark-only saves.
+    settings.network.fetch_content = true;
     let service = Service::open_with_fetcher(settings, Box::new(StubFetcher)).expect("servicio");
     let state = ApiState::new(service, "127.0.0.1", 47821);
     (dir, router(state))

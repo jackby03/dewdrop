@@ -1,6 +1,6 @@
 # Sincronización con GitHub y GitLab
 
-La sincronización es **opcional** y usa un repositorio Git que elige el usuario. Open Pocket no
+Sincroniza tu biblioteca de **marcadores** con un repositorio Git. La sincronización es **opcional** y usa un repositorio Git que elige el usuario. Open Pocket no
 aloja nada ni guarda credenciales: se apoya en el Git del sistema, con el gestor de credenciales o
 la clave SSH que ya uses.
 

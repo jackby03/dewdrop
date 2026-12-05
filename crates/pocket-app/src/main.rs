@@ -12,7 +12,6 @@
 
 mod app;
 mod fonts;
-mod markdown;
 mod theme;
 mod ui;
 
@@ -104,8 +103,6 @@ fn main() -> anyhow::Result<()> {
     let screenshot = args.screenshot.clone();
     let dialog = args.dialog.clone();
     let theme_choice = config.reading.theme;
-    let font_size = config.reading.font_size;
-    let line_width = config.reading.line_width;
 
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -122,12 +119,7 @@ fn main() -> anyhow::Result<()> {
         native_options,
         Box::new(move |cc| {
             let loaded = fonts::install(&cc.egui_ctx);
-            let look = theme::apply(
-                &cc.egui_ctx,
-                theme_preference(theme_choice),
-                font_size,
-                line_width,
-            );
+            let look = theme::apply(&cc.egui_ctx, theme_preference(theme_choice));
             log::info!(
                 "tipografías: serif={:?} sans={:?} mono={:?}",
                 loaded.serif,

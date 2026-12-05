@@ -1,6 +1,6 @@
 # Privacidad
 
-Open Pocket no tiene cuentas, ni telemetría, ni servidores propios. Esta página describe
+Open Pocket es un gestor de marcadores sin cuentas, ni telemetría, ni servidores propios. Esta página describe
 exactamente qué se guarda, dónde y qué sale del ordenador.
 
 ## Qué se guarda y dónde
@@ -12,6 +12,7 @@ exactamente qué se guarda, dónde y qué sale del ordenador.
 | Dirección de la biblioteca, puerto, token, ajustes de sync | Fichero de configuración del sistema (`%APPDATA%\open-pocket\config.json` en Windows, `~/.config/open-pocket/config.json` en Linux). |
 | Estado de la última sincronización                     | `.open-pocket/sync-state.json`, dentro de la biblioteca.        |
 | Dirección, token y preferencias de la extensión        | `chrome.storage.local` del navegador.                           |
+| Marcadores importados                                  | Sólo se **leen** del fichero del navegador; el original no se modifica. |
 
 La configuración **no** se sincroniza y **no** vive en la biblioteca: si compartes tu biblioteca,
 no compartes el token.
