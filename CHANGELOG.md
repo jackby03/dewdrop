@@ -4,6 +4,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 versionado semántico. La versión del *formato de datos* (`schemaVersion`) se documenta aparte en
 [`docs/data-format.md`](docs/data-format.md).
 
+## [0.3.2] — 2026-12-05
+
+### Añadido
+
+- **Organizador determinista** (`pocket organize`, botón en *Salud*): consolida carpetas heredadas,
+  clasifica por dominio y tema, separa seguridad en Plataformas/Herramientas/Certificaciones/CTF y
+  conserva las carpetas propias que no reconoce.
+- **Deduplicación exacta** por URL normalizada (sin `www.`, esquema, fragmento, parámetros de
+  seguimiento ni barra final). `--dedupe` borra las copias sobrantes conservando la más completa.
+- `docs/organizacion.md` con las reglas y el procedimiento de copia de seguridad.
+
 ## [0.3.1] — 2026-12-05
 
 ### Corregido

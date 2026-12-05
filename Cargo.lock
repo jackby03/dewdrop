@@ -2549,7 +2549,7 @@ dependencies = [
 
 [[package]]
 name = "pocket-app"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -2566,7 +2566,7 @@ dependencies = [
 
 [[package]]
 name = "pocket-cli"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -2579,7 +2579,7 @@ dependencies = [
 
 [[package]]
 name = "pocket-core"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "chrono",
  "dirs",
@@ -2598,7 +2598,7 @@ dependencies = [
 
 [[package]]
 name = "pocket-server"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "axum",
  "http-body-util",

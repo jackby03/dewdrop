@@ -886,6 +886,18 @@ pub fn duplicates(ctx: &egui::Context, app: &mut PocketApp) {
                     actions.push(Action::CloseDuplicates);
                     actions.push(Action::OpenAi);
                 }
+                let changes = app.organize_changes();
+                if changes > 0
+                    && ui
+                        .button(RichText::new(format!("Organizar automáticamente ({changes})")))
+                        .on_hover_text(format!(
+                            "Reagrupa los marcadores en {} carpetas con reglas (sin IA)",
+                            app.organize_folders()
+                        ))
+                        .clicked()
+                {
+                    actions.push(Action::OrganizeRules);
+                }
                 let ready = app.tag_folders_ready();
                 if ready > 0
                     && ui

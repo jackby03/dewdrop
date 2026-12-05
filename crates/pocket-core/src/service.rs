@@ -485,6 +485,23 @@ impl Service {
         Ok(moved)
     }
 
+    /// Deterministic organisation proposal (no AI required).
+    #[must_use]
+    pub fn organize_plan(&self) -> crate::organize::OrganizePlan {
+        crate::organize::plan(&self.library)
+    }
+
+    /// Apply the deterministic plan, optionally deleting exact duplicates.
+    pub fn organize_apply(
+        &mut self,
+        delete_duplicates: bool,
+    ) -> Result<crate::organize::OrganizeApplied> {
+        let plan = crate::organize::plan(&self.library);
+        let applied = crate::organize::apply(&self.library, &plan, delete_duplicates)?;
+        self.refresh()?;
+        Ok(applied)
+    }
+
     /// Duplicate and repeated-site report.
     #[must_use]
     pub fn duplicate_report(&self, max_domains: usize) -> ai::DuplicateReport {

@@ -17,6 +17,7 @@ pub mod import_export;
 pub mod index;
 pub mod library;
 pub mod model;
+pub mod organize;
 pub mod service;
 pub mod sync;
 pub mod text;

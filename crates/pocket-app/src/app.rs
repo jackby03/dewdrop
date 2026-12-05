@@ -134,6 +134,7 @@ pub enum Action {
     FilterFolder(Option<String>),
     FocusFolder,
     FolderFromTags,
+    OrganizeRules,
     FilterDomain(Option<String>),
     FilterTag(Option<String>),
     SetFilter(Filter),
@@ -259,6 +260,7 @@ pub struct PocketApp {
     selected_unfiled: bool,
     selected_domain: Option<String>,
     duplicates: Option<DuplicateReport>,
+    organize_plan: Option<pocket_core::organize::OrganizePlan>,
     show_duplicates: bool,
     show_ai: bool,
     ai_models: Vec<AiModel>,
@@ -354,6 +356,7 @@ impl PocketApp {
             selected_unfiled: false,
             selected_domain: None,
             duplicates: None,
+            organize_plan: None,
             show_duplicates,
             show_ai,
             ai_models: Vec::new(),
@@ -618,7 +621,24 @@ impl PocketApp {
             }
             Action::OpenDuplicates => {
                 self.duplicates = Some(self.with_service(|service| service.duplicate_report(40)));
+                self.organize_plan = Some(self.with_service(|service| service.organize_plan()));
                 self.show_duplicates = true;
+            }
+            Action::OrganizeRules => {
+                match self.with_service(|service| service.organize_apply(false)) {
+                    Ok(applied) => {
+                        self.note(format!(
+                            "Organización aplicada: {} marcadores movidos",
+                            applied.moved
+                        ));
+                        self.reload_all();
+                        self.duplicates =
+                            Some(self.with_service(|service| service.duplicate_report(40)));
+                        self.organize_plan =
+                            Some(self.with_service(|service| service.organize_plan()));
+                    }
+                    Err(err) => self.note_error(err),
+                }
             }
             Action::CloseDuplicates => self.show_duplicates = false,
             Action::DeleteIds(ids) => {
@@ -1421,6 +1441,18 @@ impl PocketApp {
 
     pub(crate) fn tag_folders_ready(&self) -> usize {
         self.tag_folders_ready
+    }
+
+    pub(crate) fn organize_changes(&self) -> usize {
+        self.organize_plan
+            .as_ref()
+            .map_or(0, |plan| plan.summary.changed)
+    }
+
+    pub(crate) fn organize_folders(&self) -> usize {
+        self.organize_plan
+            .as_ref()
+            .map_or(0, |plan| plan.summary.by_folder.len())
     }
 
     pub(crate) fn domains(&self) -> &[DomainCount] {

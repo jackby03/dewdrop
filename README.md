@@ -15,8 +15,11 @@ versionar con Git o abrir dentro de veinte años.
 
 - **Guarda** un enlace desde la app o desde la extensión del navegador.
 - **Organiza** con carpetas (`Trabajo/Clientes`), etiquetas, favoritos y archivo.
-- **Detecta** dominios repetidos y páginas guardadas dos veces.
+- **Detecta** dominios repetidos y páginas guardadas dos veces, y **organiza con reglas**
+  ([`docs/organizacion.md`](docs/organizacion.md)).
 - **Ordena con IA** (opcional): un modelo propone carpetas y etiquetas, tú aplicas.
+- **Organiza con reglas** (sin IA): consolida carpetas heredadas, clasifica por dominio y detecta
+  duplicados exactos. `pocket organize`.
 - **Busca** al instante en título, URL, notas y etiquetas.
 - **Abre** el sitio en tu navegador con un clic (o doble clic en la lista).
 - **Importa** los marcadores de **Chrome, Edge y Brave** directamente de su perfil, o desde un
@@ -28,7 +31,7 @@ versionar con Git o abrir dentro de veinte años.
 
 ## Estado
 
-Versión **0.3.1**. Probado en Windows 11: 132 pruebas de núcleo (incluido el cliente de IA contra
+Versión **0.3.2**. Probado en Windows 11: 132 pruebas de núcleo (incluido el cliente de IA contra
 un servidor local), 15 de integración de la API, 3 de la app y un smoke test HTTP que reproduce
 las peticiones de la extensión, además de una importación real de perfiles de Chrome, Brave y Edge
 (126, 117 y 32 marcadores nuevos).
@@ -73,6 +76,17 @@ pocket import-browser --file "C:\ruta\Bookmarks"
 
 Firefox guarda los marcadores en una base de datos SQLite que no podemos leer sin una dependencia
 nativa: expórtalos a HTML desde Firefox y usa **Importar marcadores HTML**.
+
+### Organización automática (sin IA)
+
+```bash
+pocket organize                    # propuesta: carpetas y duplicados
+pocket organize --apply            # consolida carpetas por dominio y tema
+pocket organize --apply --dedupe   # además elimina duplicados exactos
+```
+
+También en **Salud → Organizar automáticamente**. Reglas y criterios:
+[`docs/organizacion.md`](docs/organizacion.md).
 
 ### Exportar a Chrome, Edge, Brave o Firefox
 

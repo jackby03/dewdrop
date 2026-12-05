@@ -152,6 +152,18 @@ enum Command {
     /// Mueve un marcador a una carpeta (ruta vacía = sin carpeta).
     Folder { id: String, path: String },
 
+    /// Organiza las carpetas con reglas deterministas y detecta duplicados.
+    Organize {
+        /// Aplica los cambios (sin esto sólo muestra la propuesta).
+        #[arg(long)]
+        apply: bool,
+        /// Elimina los duplicados exactos al aplicar.
+        #[arg(long)]
+        dedupe: bool,
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Crea carpetas a partir de la primera etiqueta de los marcadores sin carpeta.
     Autofolder {
         /// Aplica los cambios (sin esto sólo muestra la propuesta).
@@ -678,6 +690,78 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             match article.folder {
                 Some(folder) => println!("{title} → {folder}"),
                 None => println!("{title} → sin carpeta"),
+            }
+            Ok(())
+        }
+
+        Command::Organize {
+            apply,
+            dedupe,
+            json,
+        } => {
+            let plan = service.organize_plan();
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "total": plan.summary.total,
+                        "changed": plan.summary.changed,
+                        "unchanged": plan.summary.unchanged,
+                        "duplicates": plan.duplicates
+                            .iter()
+                            .map(|group| serde_json::json!({
+                                "key": group.key,
+                                "keep": group.keep,
+                                "remove": group.remove,
+                            }))
+                            .collect::<Vec<_>>(),
+                        "folders": plan.summary.by_folder,
+                    }))?
+                );
+            } else {
+                println!(
+                    "{} marcadores · {} cambios de carpeta · {} sin cambios · {} duplicados",
+                    plan.summary.total,
+                    plan.summary.changed,
+                    plan.summary.unchanged,
+                    plan.summary.duplicates
+                );
+                println!("Carpetas propuestas:");
+                for (folder, count) in &plan.summary.by_folder {
+                    println!("  {folder:<34} {count}");
+                }
+                if !plan.duplicates.is_empty() {
+                    println!("Duplicados exactos:");
+                    for group in &plan.duplicates {
+                        println!("  {:<40} {} repetido(s)", group.key, group.remove.len());
+                    }
+                }
+            }
+            if apply {
+                let applied = service.organize_apply(dedupe)?;
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "moved": applied.moved,
+                            "deleted": applied.deleted,
+                        }))?
+                    );
+                } else {
+                    println!(
+                        "Aplicado: {} movidos, {} duplicados eliminados.",
+                        applied.moved, applied.deleted
+                    );
+                }
+            } else if !json {
+                println!(
+                    "Nada aplicado. Repite con --apply{}.",
+                    if dedupe {
+                        ""
+                    } else {
+                        " --dedupe para borrar duplicados"
+                    }
+                );
             }
             Ok(())
         }

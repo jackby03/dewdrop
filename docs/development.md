@@ -43,6 +43,8 @@ pnpm test
 pnpm run build          # o build:firefox
 
 # Carpetas y salud de la biblioteca
+cargo run -p pocket-cli -- organize
+cargo run -p pocket-cli -- organize --apply --dedupe
 cargo run -p pocket-cli -- folders
 cargo run -p pocket-cli -- duplicates
 cargo run -p pocket-cli -- folder <id> "Trabajo/Clientes"
