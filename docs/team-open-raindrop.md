@@ -61,4 +61,4 @@ vuelta. Rendimiento objetivo: 10 000 marcadores, búsqueda en menos de 100 ms.
   índice persistente y el presupuesto.
 - **Bug abierto:** guardado repetido sin extracción vacía `content.md`; pendiente de corrección y
   prueba de regresión.
-- `plan-raindrop-local.md`, este charter, los ADR y el modelo v2 siguen sin commit.
+- Checkpoint del trabajo v2 en la rama `fase-2/raindrop-v2`; no hay remoto configurado.
