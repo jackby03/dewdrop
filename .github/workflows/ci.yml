@@ -74,3 +74,8 @@ jobs:
         run: |
           pnpm run build
           pnpm run build:firefox
+
+      - name: Pruebas de la extensión
+        run: |
+          pnpm run build
+          pnpm test

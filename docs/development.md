@@ -36,6 +36,7 @@ cargo run -p pocket-cli -- serve --print-token
 cd extension
 pnpm install
 pnpm run typecheck
+pnpm test
 pnpm run build          # o build:firefox
 
 # Pruebas de extremo a extremo por HTTP
@@ -141,6 +142,6 @@ cargo run -p pocket-app -- --library .dsh-tmp/demo/library --no-api \
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-(cd extension && pnpm run typecheck && pnpm run build)
+(cd extension && pnpm run typecheck && pnpm test && pnpm run build)
 pwsh -NoProfile -File scripts/smoke-api.ps1
 ```

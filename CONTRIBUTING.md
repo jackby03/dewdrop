@@ -18,7 +18,7 @@ parches enormes.
 ```bash
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
-cd extension && pnpm install && pnpm run typecheck && pnpm run build
+cd extension && pnpm install && pnpm run typecheck && pnpm test && pnpm run build
 pwsh -NoProfile -File scripts/smoke-api.ps1
 ```
 
@@ -31,7 +31,7 @@ Las instrucciones detalladas están en [`docs/development.md`](docs/development.
 - [ ] `cargo test --workspace` en verde (y pruebas nuevas para lo que cambie).
 - [ ] Si toca el formato de datos: esquema en `shared/schemas/` y `docs/data-format.md` actualizados.
 - [ ] Si toca la API: `docs/api.md` y una prueba de integración.
-- [ ] Si toca la extensión: `pnpm run typecheck` y `pnpm run build` en verde.
+- [ ] Si toca la extensión: `pnpm run typecheck`, `pnpm test` y `pnpm run build` en verde.
 - [ ] Si cambia la compatibilidad: actualiza `docs/compatibility.md` con lo que hayas probado de
   verdad.
 

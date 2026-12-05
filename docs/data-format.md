@@ -173,4 +173,15 @@ reconstruye (`pocket reindex` o Ajustes → Reconstruir índice).
 
 Las pruebas de `pocket-core` cubren el ida y vuelta de todos estos documentos, la escritura
 atómica, la conservación de campos desconocidos, la normalización de etiquetas y la
-reconstrucción del índice. Los fixtures de ejemplo están en [`shared/fixtures/`](../shared/fixtures/).
+reconstrucción del índice. Los fixtures de ejemplo están en [`shared/fixtures/`](../shared/fixtures/):
+
+- [`article-basico.html`](../shared/fixtures/article-basico.html) — página con cabecera,
+  navegación, barra lateral, comentarios y pie que deben descartarse.
+- [`article-largo.html`](../shared/fixtures/article-largo.html) y
+  [`article-notas.html`](../shared/fixtures/article-notas.html) — artículo largo con listas,
+  citas y código, y artículo técnico.
+- [`bundle-ejemplo.json`](../shared/fixtures/bundle-ejemplo.json) — exportación JSON real de un
+  artículo, válida según [`export.schema.json`](../shared/schemas/export.schema.json).
+
+Los tipos TypeScript equivalentes (para scripts y clientes de la API) están en
+[`shared/types/open-pocket.d.ts`](../shared/types/open-pocket.d.ts).

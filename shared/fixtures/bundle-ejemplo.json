@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-05T01:23:31Z",
+  "generator": "open-pocket/0.1.0",
+  "libraryName": "Open Pocket",
+  "articles": [
+    {
+      "article": {
+        "schemaVersion": 1,
+        "id": "20261205T012331Z-3ca65a",
+        "url": "https://cuaderno.example/como-leer-mejor",
+        "title": "Cómo leer mejor en pantalla",
+        "author": "Ada Lovelace",
+        "siteName": "Cuaderno de notas",
+        "publishedAt": "2026-11-20T09:30:00Z",
+        "savedAt": "2026-12-05T01:23:31Z",
+        "updatedAt": "2026-12-05T01:23:31Z",
+        "status": "unread",
+        "favorite": false,
+        "tags": [
+          "lectura",
+          "diseño"
+        ],
+        "notes": "",
+        "excerpt": "Leer en una pantalla no tiene por qué ser peor que leer en papel, pero hace falta algo de intención: una tipografía cómoda, un ancho de línea razonable y, sobre todo, no tener que pelear con la interfaz. Este es un artículo de ejemplo con…",
+        "wordCount": 268,
+        "readingMinutes": 2,
+        "lang": "es",
+        "contentFile": "content.md",
+        "originalHtmlFile": null,
+        "contentHash": "f4317763f98ec5153754b9bcbc11721ff6ea287ebb0463bb0b580ab6e21c3636",
+        "syncExcluded": false
+      },
+      "content": "Leer en una pantalla no tiene por qué ser peor que leer en papel, pero hace falta algo de intención: una tipografía cómoda, un ancho de línea razonable y, sobre todo, no tener que pelear con la interfaz.\n\nEste es un **artículo de ejemplo** con la estructura típica de un blog. Sirve para comprobar que Open Pocket descarta la cabecera, la navegación, la barra lateral y el pie, y se queda con lo que de verdad se lee.\n\n## Tres decisiones que cambian todo\n\nLa primera es el ancho de la columna de texto. Las líneas muy largas hacen que el ojo pierda el principio de la siguiente. La segunda es el tamaño de la letra: si hay que acercarse a la pantalla, el ajuste está mal. La tercera es el contraste, que debería depender del entorno y no del diseñador.\n\n- Ancho de línea de entre 60 y 75 caracteres.\n- Cuerpo de texto de 18 a 20 píxeles como mínimo.\n- Interlineado de al menos 1,5.\n\n> La mejor interfaz de lectura es la que desaparece.\n\n## Un poco de código\n\nSi el artículo habla de código, el bloque debe conservarse tal cual:\n\n```rust\nfn main() {\n    println!(\"hola, lectura\");\n}\n```\n\n### Enlaces y notas\n\nLos enlaces también sobreviven: por ejemplo, la [guía de accesibilidad de la W3C](https://www.w3.org/WAI/tips/) es un buen punto de partida. Y una imagen con texto alternativo:\n\n![Comparación de dos columnas de texto](https://cuaderno.example/img/columna.png)\n\nUna columna estrecha se lee mejor en pantalla.\n\nPor último, una tabla pequeña para comprobar el conversor:\n\n| Ajuste | Recomendado |\n| --- | --- |\n| Ancho | 60–75 caracteres |\n| Tamaño | 18–20 px |\n",
+      "originalHtml": null
+    }
+  ]
+}
