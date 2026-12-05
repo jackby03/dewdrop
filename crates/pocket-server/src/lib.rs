@@ -140,6 +140,7 @@ pub fn router(state: ApiState) -> Router {
             get(get_article).patch(patch_article).delete(delete_article),
         )
         .route("/v1/tags", get(list_tags))
+        .route("/v1/folders", get(list_folders))
         .route("/v1/sync", get(sync_status).post(sync_now))
         .route("/v1/index", post(reindex))
         .fallback(not_found)
@@ -459,6 +460,7 @@ struct SaveBody {
     tags: Vec<String>,
     notes: String,
     favorite: bool,
+    folder: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -490,7 +492,21 @@ async fn create_article(
         notes: body.notes,
         favorite: body.favorite,
     };
-    let outcome = blocking(state, move |service| service.save(request)).await?;
+    let folder = body.folder;
+    let outcome = blocking(state, move |service| {
+        let outcome = service.save(request)?;
+        if let Some(folder) = folder {
+            service.update(
+                &outcome.article.id,
+                ArticlePatch {
+                    folder: Some(folder),
+                    ..ArticlePatch::default()
+                },
+            )?;
+        }
+        Ok(outcome)
+    })
+    .await?;
     let extraction_failed = outcome.extraction_error.is_some();
     let message = if extraction_failed {
         format!(
@@ -528,6 +544,9 @@ struct ListQuery {
     status: Option<String>,
     favorite: Option<bool>,
     include_archived: Option<bool>,
+    folder: Option<String>,
+    domain: Option<String>,
+    unfiled: Option<bool>,
     limit: Option<usize>,
 }
 
@@ -569,6 +588,9 @@ async fn list_articles(
     let search = SearchQuery {
         text: query.q.unwrap_or_default(),
         tags: query.tag.into_iter().collect(),
+        folder: query.folder,
+        domain: query.domain,
+        unfiled: query.unfiled.unwrap_or(false),
         status,
         favorite: query.favorite,
         hide_archived: !query.include_archived.unwrap_or(false),
@@ -633,6 +655,7 @@ struct PatchBody {
     tags: Option<Vec<String>>,
     notes: Option<String>,
     sync_excluded: Option<bool>,
+    folder: Option<String>,
 }
 
 async fn patch_article(
@@ -654,6 +677,7 @@ async fn patch_article(
         tags: body.tags,
         notes: body.notes,
         sync_excluded: body.sync_excluded,
+        folder: body.folder,
     };
     let article = blocking(state, move |service| service.update(&id, patch)).await?;
     Ok(Json(article))
@@ -686,6 +710,35 @@ async fn list_tags(State(state): State<ApiState>) -> Json<Vec<TagResponse>> {
             })
             .collect(),
     )
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FolderResponse {
+    path: String,
+    count: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FoldersResponse {
+    folders: Vec<FolderResponse>,
+    unfiled: usize,
+}
+
+async fn list_folders(State(state): State<ApiState>) -> Json<FoldersResponse> {
+    let service = state.lock();
+    Json(FoldersResponse {
+        folders: service
+            .folders()
+            .into_iter()
+            .map(|folder| FolderResponse {
+                path: folder.path,
+                count: folder.count,
+            })
+            .collect(),
+        unfiled: service.unfiled_count(),
+    })
 }
 
 #[derive(Debug, Serialize)]

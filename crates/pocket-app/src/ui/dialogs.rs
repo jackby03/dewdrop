@@ -184,6 +184,8 @@ pub fn settings(ctx: &egui::Context, app: &mut PocketApp) {
                             }
                             SettingsTab::Api => api_tab(ui, app, &mut config, &look),
                             SettingsTab::Sync => sync_tab(ui, &mut config, &look, &mut actions),
+                            SettingsTab::Ai => ai_tab(ui, &mut config, &look, app, &mut actions),
+                            SettingsTab::Extension => extension_tab(ui, &look, app, &mut actions),
                             SettingsTab::Reading => reading_tab(ui, &mut config, &look, app),
                             SettingsTab::Data => {
                                 data_tab(ui, &mut data_path, &look, &mut actions, &profiles)
@@ -709,6 +711,639 @@ pub fn delete_dialog(ctx: &egui::Context, app: &mut PocketApp) {
     if cancel || (confirm && app.pending_delete_id().is_none()) {
         app.push(Action::CancelDelete);
     }
+}
+
+/// Library health: duplicate pages and repeated sites.
+pub fn duplicates(ctx: &egui::Context, app: &mut PocketApp) {
+    let look = app.look().clone();
+    let palette = look.palette;
+    let report = app.duplicates().cloned();
+    let mut actions: Vec<Action> = Vec::new();
+
+    let frame = egui::Frame::NONE
+        .fill(palette.card)
+        .corner_radius(CornerRadius::same(16))
+        .inner_margin(Margin::same(22))
+        .stroke(egui::Stroke::new(1.0, palette.line));
+
+    egui::Modal::new(egui::Id::new("duplicates-modal"))
+        .frame(frame)
+        .show(ctx, |ui| {
+            ui.set_width(820.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("Salud de la biblioteca")
+                        .font(look.heading_large.clone())
+                        .strong()
+                        .color(palette.ink),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("Cerrar").clicked() {
+                        actions.push(Action::CloseDuplicates);
+                    }
+                });
+            });
+            ui.add_space(2.0);
+            ui.label(
+                RichText::new(
+                    "Duplicados son enlaces a la misma página guardados más de una vez. \
+                     Los sitios repetidos no son un error: sólo muestran dónde acumulas enlaces.",
+                )
+                .font(look.ui_small.clone())
+                .color(palette.ink_soft),
+            );
+            ui.add_space(10.0);
+
+            match &report {
+                None => {
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Spinner::new());
+                        ui.label("Analizando la biblioteca…");
+                    });
+                }
+                Some(report) => {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 18.0;
+                        stat(ui, "Páginas duplicadas", report.same_url.len(), &look);
+                        stat(ui, "Sitios repetidos", report.same_domain.len(), &look);
+                        stat(ui, "Sin carpeta", report.without_folder, &look);
+                        stat(ui, "Sin etiquetas", report.without_tags, &look);
+                    });
+                    ui.add_space(10.0);
+                    egui::ScrollArea::vertical()
+                        .id_salt("duplicates-scroll")
+                        .max_height(430.0)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.label(RichText::new("MISMA PÁGINA").small().color(palette.ink_faint));
+                            if report.same_url.is_empty() {
+                                ui.label(
+                                    RichText::new("No hay duplicados exactos.")
+                                        .small()
+                                        .color(palette.ink_soft),
+                                );
+                            }
+                            for group in &report.same_url {
+                                egui::Frame::NONE
+                                    .fill(palette.paper_alt)
+                                    .corner_radius(CornerRadius::same(10))
+                                    .inner_margin(Margin::symmetric(12, 8))
+                                    .show(ui, |ui| {
+                                        ui.set_width(ui.available_width());
+                                        ui.label(
+                                            RichText::new(&group.key)
+                                                .font(look.mono.clone())
+                                                .color(palette.ink_faint),
+                                        );
+                                        for article in &group.articles {
+                                            ui.horizontal(|ui| {
+                                                ui.label(
+                                                    RichText::new(article.display_title())
+                                                        .font(look.ui.clone())
+                                                        .color(palette.ink),
+                                                );
+                                                ui.with_layout(
+                                                    Layout::right_to_left(Align::Center),
+                                                    |ui| {
+                                                        if ui.small_button("Abrir").clicked() {
+                                                            actions.push(Action::OpenUrl(
+                                                                article.url.clone(),
+                                                            ));
+                                                        }
+                                                    },
+                                                );
+                                            });
+                                        }
+                                        if group.articles.len() > 1
+                                            && ui
+                                                .button(RichText::new("Eliminar los duplicados").small())
+                                                .clicked()
+                                        {
+                                            let ids = group
+                                                .articles
+                                                .iter()
+                                                .skip(1)
+                                                .map(|article| article.id.clone())
+                                                .collect::<Vec<_>>();
+                                            actions.push(Action::DeleteIds(ids));
+                                        }
+                                    });
+                                ui.add_space(6.0);
+                            }
+
+                            ui.add_space(8.0);
+                            ui.label(
+                                RichText::new("SITIOS CON VARIOS MARCADORES")
+                                    .small()
+                                    .color(palette.ink_faint),
+                            );
+                            if report.same_domain.is_empty() {
+                                ui.label(
+                                    RichText::new("Ningún dominio repetido.")
+                                        .small()
+                                        .color(palette.ink_soft),
+                                );
+                            }
+                            for group in &report.same_domain {
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(&group.domain)
+                                            .font(look.ui.clone())
+                                            .color(palette.ink),
+                                    );
+                                    ui.label(
+                                        RichText::new(format!("{} marcadores", group.articles.len()))
+                                            .small()
+                                            .color(palette.ink_faint),
+                                    );
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        if ui.small_button("Ver").clicked() {
+                                            actions.push(Action::FilterDomain(Some(
+                                                group.domain.clone(),
+                                            )));
+                                            actions.push(Action::CloseDuplicates);
+                                        }
+                                    });
+                                });
+                            }
+                        });
+                }
+            }
+
+            ui.add_space(10.0);
+            ui.separator();
+            ui.horizontal(|ui| {
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new("Organizar con IA").color(egui::Color32::WHITE),
+                        )
+                        .fill(palette.accent)
+                        .corner_radius(CornerRadius::same(16)),
+                    )
+                    .clicked()
+                {
+                    actions.push(Action::CloseDuplicates);
+                    actions.push(Action::OpenAi);
+                }
+                ui.label(
+                    RichText::new("El asistente propone carpetas, etiquetas y duplicados; tú decides qué aplicar.")
+                        .small()
+                        .color(palette.ink_faint),
+                );
+            });
+        });
+
+    for action in actions {
+        app.push(action);
+    }
+}
+
+fn stat(ui: &mut Ui, label: &str, value: usize, look: &crate::theme::Look) {
+    ui.vertical(|ui| {
+        ui.label(
+            RichText::new(value.to_string())
+                .font(egui::FontId::new(20.0, egui::FontFamily::Proportional))
+                .strong()
+                .color(look.palette.ink),
+        );
+        ui.label(RichText::new(label).small().color(look.palette.ink_faint));
+    });
+}
+
+/// Preview and apply an AI organisation plan.
+pub fn ai(ctx: &egui::Context, app: &mut PocketApp) {
+    let look = app.look().clone();
+    let palette = look.palette;
+    let (busy, plan, error, scope_unfiled, enabled, limit) = app.ai_state();
+    let plan = plan.cloned();
+    let error = error.map(str::to_string);
+    let ready = app.config().ai.is_ready();
+    let model = app.config().ai.model.clone();
+    let mut actions: Vec<Action> = Vec::new();
+    let mut limit_value = limit;
+    let mut scope = scope_unfiled;
+
+    let frame = egui::Frame::NONE
+        .fill(palette.card)
+        .corner_radius(CornerRadius::same(16))
+        .inner_margin(Margin::same(22))
+        .stroke(egui::Stroke::new(1.0, palette.line));
+
+    egui::Modal::new(egui::Id::new("ai-modal"))
+        .frame(frame)
+        .show(ctx, |ui| {
+            ui.set_width(780.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("Organizar con IA")
+                        .font(look.heading_large.clone())
+                        .strong()
+                        .color(palette.ink),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("Cerrar").clicked() {
+                        actions.push(Action::CloseAi);
+                    }
+                });
+            });
+
+            if !ready {
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(if enabled {
+                        "El asistente está activado pero falta la clave o el modelo."
+                    } else {
+                        "El asistente está desactivado."
+                    })
+                    .color(palette.ink_soft),
+                );
+                ui.add_space(10.0);
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new("Configurar el asistente").color(egui::Color32::WHITE),
+                        )
+                        .fill(palette.accent)
+                        .corner_radius(CornerRadius::same(16)),
+                    )
+                    .clicked()
+                {
+                    actions.push(Action::OpenAiSettings);
+                }
+                return;
+            }
+
+            ui.label(
+                RichText::new(format!(
+                    "Modelo: {model} · se envían sólo título, URL, carpeta y etiquetas."
+                ))
+                .font(look.ui_small.clone())
+                .color(palette.ink_faint),
+            );
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut scope, false, "Toda la biblioteca");
+                ui.selectable_value(&mut scope, true, "Solo sin carpeta");
+                ui.add_space(12.0);
+                ui.label("Marcadores por petición");
+                if ui
+                    .add(egui::DragValue::new(&mut limit_value).range(5..=200))
+                    .changed()
+                {
+                    actions.push(Action::SetAiLimit(limit_value));
+                }
+                ui.add_space(10.0);
+                let run = ui.add_enabled(
+                    !busy,
+                    egui::Button::new(RichText::new("Analizar").color(egui::Color32::WHITE))
+                        .fill(palette.accent)
+                        .corner_radius(CornerRadius::same(16)),
+                );
+                if run.clicked() {
+                    if scope != scope_unfiled {
+                        actions.push(Action::SetAiScope(scope));
+                    }
+                    actions.push(Action::AiRun);
+                }
+                if busy {
+                    ui.add(egui::Spinner::new());
+                }
+            });
+
+            if let Some(error) = &error {
+                ui.add_space(6.0);
+                ui.label(RichText::new(error).small().color(palette.error));
+            }
+
+            ui.add_space(8.0);
+            ui.separator();
+            match &plan {
+                None => {
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new(
+                            "El modelo devolverá una propuesta. No se escribe nada hasta que pulses Aplicar.",
+                        )
+                        .small()
+                        .color(palette.ink_soft),
+                    );
+                }
+                Some(plan) => {
+                    if !plan.summary.is_empty() {
+                        ui.add_space(6.0);
+                        ui.label(
+                            RichText::new(&plan.summary)
+                                .font(look.ui.clone())
+                                .color(palette.ink_soft),
+                        );
+                    }
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "{} cambios de carpeta/etiquetas · {} grupos de duplicados",
+                            plan.changes.len(),
+                            plan.duplicates.len()
+                        ))
+                        .small()
+                        .color(palette.ink_faint),
+                    );
+                    egui::ScrollArea::vertical()
+                        .id_salt("ai-plan-scroll")
+                        .max_height(320.0)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            for change in plan.changes.iter().take(40) {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(
+                                        RichText::new(app.bookmark_title(&change.id))
+                                            .font(look.ui.clone())
+                                            .color(palette.ink),
+                                    );
+                                    if let Some(folder) = &change.folder {
+                                        ui.label(
+                                            RichText::new(format!("→ {folder}"))
+                                                .small()
+                                                .color(palette.accent),
+                                        );
+                                    }
+                                    if let Some(tags) = &change.tags {
+                                        ui.label(
+                                            RichText::new(format!("#{}", tags.join(" #")))
+                                                .small()
+                                                .color(palette.ink_faint),
+                                        );
+                                    }
+                                });
+                            }
+                            if !plan.duplicates.is_empty() {
+                                ui.add_space(8.0);
+                                ui.label(
+                                    RichText::new("POSIBLES DUPLICADOS")
+                                        .small()
+                                        .color(palette.ink_faint),
+                                );
+                                for group in &plan.duplicates {
+                                    ui.label(
+                                        RichText::new(format!(
+                                            "{} — {}",
+                                            group
+                                                .ids
+                                                .iter()
+                                                .map(|id| app.bookmark_title(id))
+                                                .collect::<Vec<_>>()
+                                                .join(" · "),
+                                            group.reason
+                                        ))
+                                        .small()
+                                        .color(palette.ink_soft),
+                                    );
+                                }
+                            }
+                        });
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        let apply = ui.add_enabled(
+                            !busy && !plan.changes.is_empty(),
+                            egui::Button::new(
+                                RichText::new(format!("Aplicar {} cambios", plan.changes.len()))
+                                    .color(egui::Color32::WHITE),
+                            )
+                            .fill(palette.accent)
+                            .corner_radius(CornerRadius::same(16)),
+                        );
+                        if apply.clicked() {
+                            actions.push(Action::AiApply);
+                        }
+                        if ui.button("Descartar propuesta").clicked() {
+                            actions.push(Action::CloseAi);
+                        }
+                        ui.label(
+                            RichText::new("Los duplicados no se borran solos.")
+                                .small()
+                                .color(palette.ink_faint),
+                        );
+                    });
+                }
+            }
+        });
+
+    for action in actions {
+        app.push(action);
+    }
+}
+
+fn ai_tab(
+    ui: &mut Ui,
+    config: &mut pocket_core::config::AppConfig,
+    look: &crate::theme::Look,
+    app: &PocketApp,
+    actions: &mut Vec<Action>,
+) {
+    let palette = look.palette;
+    ui.label(RichText::new("Asistente para organizar").strong());
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new(
+            "Open Pocket no incluye un modelo: conectas tu propio servicio. Con OpenCode Go basta \
+             una clave; cualquier API compatible con OpenAI (OpenRouter, un servidor local) también \
+             funciona. La clave se guarda en la configuración local, nunca en la biblioteca.",
+        )
+        .small()
+        .color(palette.ink_soft),
+    );
+    ui.add_space(10.0);
+    ui.checkbox(&mut config.ai.enabled, "Activar el asistente");
+
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        ui.label("Proveedor");
+        let previous = config.ai.provider;
+        egui::ComboBox::from_id_salt("ai-provider")
+            .selected_text(config.ai.provider.label())
+            .width(200.0)
+            .show_ui(ui, |ui| {
+                for provider in [
+                    pocket_core::ai::AiProvider::OpenCodeGo,
+                    pocket_core::ai::AiProvider::OpenAiCompatible,
+                ] {
+                    ui.selectable_value(&mut config.ai.provider, provider, provider.label());
+                }
+            });
+        if previous != config.ai.provider {
+            config.ai.base_url = config.ai.provider.default_base_url().to_string();
+        }
+    });
+
+    ui.add_space(6.0);
+    ui.label("Dirección base");
+    ui.add(
+        TextEdit::singleline(&mut config.ai.base_url)
+            .desired_width(f32::INFINITY)
+            .hint_text("https://opencode.ai/inference/go/v1"),
+    );
+
+    ui.add_space(6.0);
+    ui.label("Clave de API");
+    ui.add(
+        TextEdit::singleline(&mut config.ai.api_key)
+            .password(true)
+            .desired_width(f32::INFINITY)
+            .hint_text("se guarda en tu configuración local"),
+    );
+
+    ui.add_space(6.0);
+    ui.label("Modelo");
+    ui.horizontal(|ui| {
+        ui.add(
+            TextEdit::singleline(&mut config.ai.model)
+                .desired_width(260.0)
+                .hint_text("deepseek-v4-flash"),
+        );
+        if ui.button("Listar modelos").clicked() {
+            actions.push(Action::AiSaveAndModels(Box::new(config.ai.clone())));
+        }
+        if !app.ai_models().is_empty() {
+            egui::ComboBox::from_id_salt("ai-model-pick")
+                .selected_text("Elegir de la lista")
+                .width(260.0)
+                .show_ui(ui, |ui| {
+                    for model in app.ai_models() {
+                        if ui.button(&model.id).clicked() {
+                            config.ai.model = model.id.clone();
+                        }
+                    }
+                });
+        }
+    });
+
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        ui.label("Marcadores por petición");
+        ui.add(egui::DragValue::new(&mut config.ai.max_items).range(5..=200));
+        ui.add_space(12.0);
+        ui.label("Temperatura");
+        ui.add(egui::Slider::new(&mut config.ai.temperature, 0.0..=1.0).fixed_decimals(1));
+    });
+
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if ui.button("Probar el modelo").clicked() {
+            actions.push(Action::AiSaveAndTest(Box::new(config.ai.clone())));
+        }
+        ui.label(
+            RichText::new("Guarda los ajustes para usar el asistente desde el botón IA.")
+                .small()
+                .color(palette.ink_faint),
+        );
+    });
+    if let Some(error) = app.ai_state().2 {
+        ui.label(RichText::new(error).small().color(palette.error));
+    }
+}
+
+fn extension_tab(
+    ui: &mut Ui,
+    look: &crate::theme::Look,
+    app: &PocketApp,
+    actions: &mut Vec<Action>,
+) {
+    let palette = look.palette;
+    ui.label(RichText::new("Instalar la extensión en el navegador").strong());
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new(
+            "La extensión guarda la pestaña actual con un clic. Se carga desde la carpeta del \
+             proyecto (modo desarrollador): no hay que publicarla en ninguna tienda.",
+        )
+        .small()
+        .color(palette.ink_soft),
+    );
+
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("1.").strong());
+        ui.label("Compílala una vez:");
+    });
+    ui.label(
+        RichText::new("cd extension && pnpm install && pnpm build")
+            .font(look.mono.clone())
+            .color(palette.ink),
+    );
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("2.").strong());
+        ui.label(
+            "En Chrome, Edge o Brave abre la página de extensiones, activa el modo de \
+             desarrollador y pulsa «Cargar descomprimida».",
+        );
+    });
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("3.").strong());
+        ui.label("Elige esta carpeta:");
+    });
+    ui.horizontal(|ui| {
+        let path = app.extension_dir();
+        ui.label(
+            RichText::new(path.display().to_string())
+                .font(look.mono.clone())
+                .color(palette.ink_soft),
+        );
+        if ui.small_button("Abrir").clicked() {
+            actions.push(Action::OpenFolder(path));
+        }
+    });
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("4.").strong());
+        ui.label("En las opciones de la extensión pega la dirección y el token:");
+    });
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(app.config().api.base_url())
+                .font(look.mono.clone())
+                .color(palette.ink),
+        );
+        if ui.small_button("Copiar dirección").clicked() {
+            actions.push(Action::CopyText(app.config().api.base_url()));
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(mask(&app.config().api.token))
+                .font(look.mono.clone())
+                .color(palette.ink),
+        );
+        if ui.small_button("Copiar token").clicked() {
+            actions.push(Action::CopyText(app.config().api.token.clone()));
+        }
+    });
+    ui.label(
+        RichText::new(
+            "Chrome: chrome://extensions · Edge: edge://extensions · Brave: brave://extensions",
+        )
+        .small()
+        .color(palette.ink_faint),
+    );
+
+    ui.add_space(10.0);
+    ui.separator();
+    ui.add_space(8.0);
+    ui.label(
+        RichText::new(
+            "Firefox: compila con `pnpm build:firefox` y carga el complemento temporal desde \
+             about:debugging → «Cargar complemento temporal».",
+        )
+        .small()
+        .color(palette.ink_soft),
+    );
+    ui.label(
+        RichText::new(
+            "Si el puerto o el token cambian, actualízalos también en las opciones de la extensión.",
+        )
+        .small()
+        .color(palette.ink_faint),
+    );
 }
 
 fn mask(token: &str) -> String {

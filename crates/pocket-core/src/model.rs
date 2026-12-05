@@ -95,6 +95,9 @@ pub struct Article {
     pub favorite: bool,
     #[serde(default)]
     pub tags: Vec<String>,
+    /// Folder path (``"Trabajo/Clientes"``), independent from tags.
+    #[serde(default)]
+    pub folder: Option<String>,
     #[serde(default)]
     pub notes: String,
     /// Short plain-text preview used by the library list.
@@ -147,6 +150,7 @@ impl Article {
             status: Status::Unread,
             favorite: false,
             tags: Vec::new(),
+            folder: None,
             notes: String::new(),
             excerpt: None,
             word_count: None,
@@ -197,6 +201,11 @@ impl Article {
         self.set_tags(tags);
     }
 
+    /// Move the bookmark to a folder path; an empty or unusable path clears it.
+    pub fn set_folder(&mut self, path: &str) {
+        self.folder = text::normalize_folder(path);
+    }
+
     /// Remove a tag (case-insensitive).
     pub fn remove_tag(&mut self, tag: &str) {
         let needle = tag.trim().to_lowercase();
@@ -225,6 +234,13 @@ impl Article {
         ids::validate_id(&self.id)?;
         if self.url.trim().is_empty() {
             return Err(Error::InvalidArgument("la URL no puede estar vacía".into()));
+        }
+        if let Some(folder) = &self.folder
+            && text::normalize_folder(folder).as_deref() != Some(folder.as_str())
+        {
+            return Err(Error::InvalidArgument(format!(
+                "carpeta no normalizada: «{folder}»"
+            )));
         }
         if self.content_file.contains('/') || self.content_file.contains('\\') {
             return Err(Error::InvalidArgument(
@@ -354,6 +370,19 @@ mod tests {
         assert_eq!(article.word_count, Some(8));
         assert_eq!(article.reading_minutes, Some(1));
         assert!(article.excerpt.unwrap().contains("párrafo"));
+    }
+
+    #[test]
+    fn folder_is_normalized_and_validated() {
+        let mut article = Article::new("https://example.com", "t");
+        article.set_folder(" Trabajo // Clientes ");
+        assert_eq!(article.folder.as_deref(), Some("Trabajo/Clientes"));
+        assert!(article.validate().is_ok());
+
+        article.folder = Some("mal/../ruta".into());
+        assert!(article.validate().is_err());
+        article.set_folder("");
+        assert!(article.folder.is_none());
     }
 
     #[test]

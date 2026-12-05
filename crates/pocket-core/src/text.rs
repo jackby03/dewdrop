@@ -109,6 +109,31 @@ pub fn normalize_tags(tags: impl IntoIterator<Item = String>) -> Vec<String> {
     out
 }
 
+/// Normalize a folder path: `" Trabajo // Clientes "` → `"Trabajo/Clientes"`.
+///
+/// Returns `None` for empty paths. `..` and `.` components are dropped so the
+/// value can never escape the library when used as a label.
+#[must_use]
+pub fn normalize_folder(path: &str) -> Option<String> {
+    let parts: Vec<String> = path
+        .split(['/', '\\'])
+        .map(str::trim)
+        .filter(|part| !part.is_empty() && *part != "." && *part != "..")
+        .map(|part| part.chars().take(MAX_FOLDER_PART).collect::<String>())
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.is_empty() {
+        return None;
+    }
+    let joined = parts.join("/");
+    Some(joined.chars().take(MAX_FOLDER_LEN).collect())
+}
+
+/// Maximum length of one folder component.
+pub const MAX_FOLDER_PART: usize = 40;
+/// Maximum length of a whole folder path.
+pub const MAX_FOLDER_LEN: usize = 120;
+
 /// ASCII-ish slug for filenames and URLs (`Añís → anis`).
 #[must_use]
 pub fn slugify(input: &str) -> String {
@@ -387,6 +412,19 @@ mod tests {
         assert_eq!(tags[1], "lectura lenta");
         assert_eq!(tags[2].chars().count(), MAX_TAG_LEN);
         assert_eq!(tags.len(), 3);
+    }
+
+    #[test]
+    fn folders_are_normalized() {
+        assert_eq!(
+            normalize_folder(" Trabajo // Clientes ").as_deref(),
+            Some("Trabajo/Clientes")
+        );
+        assert_eq!(normalize_folder("Dev\\Rust").as_deref(), Some("Dev/Rust"));
+        assert_eq!(normalize_folder("../../etc"), Some("etc".to_string()));
+        assert_eq!(normalize_folder("/"), None);
+        assert_eq!(normalize_folder("   "), None);
+        assert!(normalize_folder(&"a/".repeat(80)).unwrap().chars().count() <= MAX_FOLDER_LEN);
     }
 
     #[test]

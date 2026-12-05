@@ -15,7 +15,7 @@ use egui::{
 use crate::app::{Action, Filter, PocketApp};
 use crate::theme::Look;
 
-pub use dialogs::{add_dialog, delete_dialog, settings};
+pub use dialogs::{add_dialog, ai, delete_dialog, duplicates, settings};
 pub use reader::details;
 
 /// Wordmark and global toolbar.
@@ -39,8 +39,8 @@ pub fn toolbar(ui: &mut Ui, app: &mut PocketApp) {
             });
 
         ui.add_space(18.0);
-        let reserved = 340.0;
-        let search_width = (ui.available_width() - reserved).max(180.0);
+        let reserved = 420.0;
+        let search_width = (ui.available_width() - reserved).max(160.0);
         ui.allocate_ui_with_layout(
             vec2(search_width, 36.0),
             Layout::left_to_right(Align::Center),
@@ -52,6 +52,13 @@ pub fn toolbar(ui: &mut Ui, app: &mut PocketApp) {
             }
             ui.add_space(2.0);
             sync_button(ui, app, &look);
+            ui.add_space(2.0);
+            if ghost_button(ui, "IA", &look)
+                .on_hover_text("Organizar carpetas y etiquetas con un modelo")
+                .clicked()
+            {
+                app.push(Action::OpenAi);
+            }
             ui.add_space(2.0);
             if primary_button(ui, "Añadir", &look).clicked() {
                 app.push(Action::OpenAdd);
@@ -170,13 +177,11 @@ pub fn status_bar(ui: &mut Ui, app: &PocketApp) {
     });
 }
 
-/// Left column: filters and tags.
+/// Left column: library filters, folders, sites and tags.
 pub fn filters(ui: &mut Ui, app: &mut PocketApp) {
     let look = app.look().clone();
     let palette = look.palette;
 
-    // Two explicit regions: the scrollable filters and a pinned footer, so the
-    // tag list can never overlap the synchronization card.
     let panel = ui.max_rect();
     let footer_height = 128.0;
     let content_bottom = (panel.bottom() - footer_height).max(panel.top() + 120.0);
@@ -189,61 +194,107 @@ pub fn filters(ui: &mut Ui, app: &mut PocketApp) {
             .layout(Layout::top_down(Align::Min)),
     );
 
-    content.label(
-        RichText::new("BIBLIOTECA")
-            .font(FontId::new(11.0, FontFamily::Proportional))
-            .color(palette.ink_faint),
-    );
-    content.add_space(8.0);
+    egui::ScrollArea::vertical()
+        .id_salt("sidebar-sections")
+        .auto_shrink([false, false])
+        .show(&mut content, |ui| {
+            let no_extra_filter = app.selected_tag().is_none()
+                && app.selected_folder().is_none()
+                && !app.selected_unfiled()
+                && app.selected_domain().is_none();
 
-    let stats = app.stats().clone();
-    let active = app.filter();
-    for filter in Filter::ALL {
-        let selected = filter == active && app.selected_tag().is_none();
-        let response = filter_row(
-            &mut content,
-            filter.label(),
-            filter.count(&stats),
-            selected,
-            &look,
-        );
-        if response.clicked() {
-            app.set_filter_and_clear_tag(filter);
-        }
-    }
-
-    content.add_space(18.0);
-    content.label(
-        RichText::new("ETIQUETAS")
-            .font(FontId::new(11.0, FontFamily::Proportional))
-            .color(palette.ink_faint),
-    );
-    content.add_space(6.0);
-
-    let tags = app.tags().to_vec();
-    if tags.is_empty() {
-        content.label(
-            RichText::new("Aún no hay etiquetas")
-                .small()
-                .color(palette.ink_faint),
-        );
-    } else {
-        let max_height = content.available_height().max(48.0);
-        egui::ScrollArea::vertical()
-            .id_salt("tag-list")
-            .auto_shrink([false, false])
-            .max_height(max_height)
-            .show(&mut content, |ui| {
-                for tag in tags {
-                    let selected = app.selected_tag() == Some(tag.tag.as_str());
-                    let response =
-                        filter_row(ui, &format!("#{}", tag.tag), tag.count, selected, &look);
-                    if response.clicked() {
-                        app.selected_tag_clicked(&tag.tag);
-                    }
+            section(ui, "BIBLIOTECA", &look);
+            let stats = app.stats().clone();
+            for filter in Filter::ALL {
+                let selected = no_extra_filter && filter == app.filter();
+                if filter_row(ui, filter.label(), filter.count(&stats), selected, &look).clicked() {
+                    app.push(Action::SetFilter(filter));
                 }
-            });
-    }
+            }
+
+            section(ui, "CARPETAS", &look);
+            if filter_row(
+                ui,
+                "Sin carpeta",
+                app.unfiled_count(),
+                app.selected_unfiled(),
+                &look,
+            )
+            .clicked()
+            {
+                app.push(Action::FilterUnfiled);
+            }
+            let folders = app.folders().to_vec();
+            if folders.is_empty() {
+                ui.label(
+                    RichText::new("Ninguna todavía: usa el asistente IA o mueve un marcador.")
+                        .small()
+                        .color(palette.ink_faint),
+                );
+            }
+            for folder in folders {
+                let depth = folder.path.matches('/').count();
+                let name = folder.path.rsplit('/').next().unwrap_or(&folder.path);
+                let label = format!("{}{name}", "  ".repeat(depth));
+                let selected = app.selected_folder() == Some(folder.path.as_str());
+                if filter_row(ui, &label, folder.count, selected, &look).clicked() {
+                    app.push(Action::FilterFolder(Some(folder.path.clone())));
+                }
+            }
+
+            section(ui, "SITIOS", &look);
+            let domains: Vec<_> = app
+                .domains()
+                .iter()
+                .filter(|domain| domain.count > 1)
+                .take(8)
+                .cloned()
+                .collect();
+            if domains.is_empty() {
+                ui.label(
+                    RichText::new("Sin dominios repetidos")
+                        .small()
+                        .color(palette.ink_faint),
+                );
+            }
+            for domain in domains {
+                let selected = app.selected_domain() == Some(domain.domain.as_str());
+                if filter_row(ui, &domain.domain, domain.count, selected, &look).clicked() {
+                    app.push(Action::FilterDomain(Some(domain.domain.clone())));
+                }
+            }
+            if ui
+                .add(
+                    egui::Button::new(
+                        RichText::new(format!("Ver los {} sitios", app.domain_total()))
+                            .small()
+                            .color(palette.accent),
+                    )
+                    .fill(egui::Color32::TRANSPARENT)
+                    .stroke(egui::Stroke::NONE),
+                )
+                .clicked()
+            {
+                app.push(Action::OpenDuplicates);
+            }
+
+            section(ui, "ETIQUETAS", &look);
+            let tags = app.tags().to_vec();
+            if tags.is_empty() {
+                ui.label(
+                    RichText::new("Aún no hay etiquetas")
+                        .small()
+                        .color(palette.ink_faint),
+                );
+            }
+            for tag in tags {
+                let selected = app.selected_tag() == Some(tag.tag.as_str());
+                if filter_row(ui, &format!("#{}", tag.tag), tag.count, selected, &look).clicked() {
+                    app.push(Action::FilterTag(Some(tag.tag.clone())));
+                }
+            }
+            ui.add_space(8.0);
+        });
 
     let footer_rect =
         egui::Rect::from_min_max(egui::pos2(panel.left(), content_bottom + 8.0), panel.max);
@@ -257,7 +308,7 @@ pub fn filters(ui: &mut Ui, app: &mut PocketApp) {
     let card_width = footer.available_width();
     footer.allocate_ui_with_layout(vec2(card_width, 66.0), Layout::top_down(Align::Min), |ui| {
         egui::Frame::NONE
-            .fill(palette.paper)
+            .fill(palette.card)
             .corner_radius(CornerRadius::same(10))
             .inner_margin(Margin::symmetric(12, 9))
             .stroke(egui::Stroke::new(1.0, palette.line))
@@ -292,14 +343,24 @@ pub fn filters(ui: &mut Ui, app: &mut PocketApp) {
     );
 }
 
+fn section(ui: &mut Ui, label: &str, look: &Look) {
+    ui.add_space(12.0);
+    ui.label(
+        RichText::new(label)
+            .font(FontId::new(11.0, FontFamily::Proportional))
+            .color(look.palette.ink_faint),
+    );
+    ui.add_space(4.0);
+}
+
 /// Middle column: the article list.
 pub fn article_list(ui: &mut Ui, app: &mut PocketApp) {
     let look = app.look().clone();
     let palette = look.palette;
 
     ui.add_space(14.0);
-    ui.horizontal(|ui| {
-        ui.add_space(20.0);
+    ui.horizontal_wrapped(|ui| {
+        ui.add_space(18.0);
         let count = app.hits().len();
         ui.label(
             RichText::new(format!(
@@ -309,20 +370,29 @@ pub fn article_list(ui: &mut Ui, app: &mut PocketApp) {
             .small()
             .color(palette.ink_faint),
         );
-        if app.selected_tag().is_some() {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add_space(12.0);
-                if ui
-                    .add(
-                        egui::Button::new(RichText::new("quitar filtro").small())
-                            .fill(palette.paper)
-                            .stroke(egui::Stroke::new(1.0, palette.line)),
-                    )
-                    .clicked()
-                {
-                    app.set_selected_tag(None);
-                }
-            });
+        if let Some(folder) = app.selected_folder() {
+            active_chip(ui, folder, &look);
+            if ui.small_button("×").clicked() {
+                app.push(Action::FilterFolder(None));
+            }
+        }
+        if app.selected_unfiled() {
+            active_chip(ui, "sin carpeta", &look);
+            if ui.small_button("×").clicked() {
+                app.push(Action::FilterFolder(None));
+            }
+        }
+        if let Some(domain) = app.selected_domain() {
+            active_chip(ui, domain, &look);
+            if ui.small_button("×").clicked() {
+                app.push(Action::FilterDomain(None));
+            }
+        }
+        if let Some(tag) = app.selected_tag() {
+            active_chip(ui, &format!("#{tag}"), &look);
+            if ui.small_button("×").clicked() {
+                app.push(Action::FilterTag(None));
+            }
         }
     });
     ui.add_space(8.0);
@@ -425,12 +495,15 @@ fn article_row(
         .wrap_mode(egui::TextWrapMode::Truncate),
     );
 
-    let meta = format!(
-        "{} · {}{}",
-        url_host(&hit.url),
-        pocket_core::time::relative_age(&hit.saved_at),
-        if hit.favorite { " · ★" } else { "" }
-    );
+    let mut parts = vec![url_host(&hit.url)];
+    if let Some(folder) = &hit.folder {
+        parts.push(folder.clone());
+    }
+    parts.push(pocket_core::time::relative_age(&hit.saved_at));
+    if hit.favorite {
+        parts.push("★".to_string());
+    }
+    let meta = parts.join(" · ");
     child.label(RichText::new(meta).small().color(palette.ink_faint));
 
     if !hit.tags.is_empty() {
@@ -445,6 +518,17 @@ fn article_row(
     }
 
     response
+}
+
+fn active_chip(ui: &mut Ui, text: &str, look: &Look) {
+    let palette = look.palette;
+    egui::Frame::NONE
+        .fill(palette.accent_soft)
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(Margin::symmetric(8, 2))
+        .show(ui, |ui| {
+            ui.label(RichText::new(text).small().color(palette.accent));
+        });
 }
 
 fn filter_row(ui: &mut Ui, label: &str, count: usize, selected: bool, look: &Look) -> Response {

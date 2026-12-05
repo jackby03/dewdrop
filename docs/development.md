@@ -42,6 +42,15 @@ pnpm run typecheck
 pnpm test
 pnpm run build          # o build:firefox
 
+# Carpetas y salud de la biblioteca
+cargo run -p pocket-cli -- folders
+cargo run -p pocket-cli -- duplicates
+cargo run -p pocket-cli -- folder <id> "Trabajo/Clientes"
+
+# Asistente de IA (necesita clave)
+cargo run -p pocket-cli -- ai models
+cargo run -p pocket-cli -- ai organize --unorganised
+
 # Importar los marcadores de los navegadores instalados
 cargo run -p pocket-cli -- import-browser --list
 cargo run -p pocket-cli -- import-browser --all
@@ -65,6 +74,7 @@ crates/
     src/library.rs    lectura/escritura atómica de la biblioteca
     src/extract/      descarga y extracción opcional de texto
     src/browser_bookmarks.rs  importación de Chrome/Edge/Brave
+    src/ai.rs         cliente OpenAI-compatible y motor de organización
     src/index.rs      índice en memoria y ranking
     src/sync/         Git: init, commit, fetch, merge, push
     src/import_export.rs

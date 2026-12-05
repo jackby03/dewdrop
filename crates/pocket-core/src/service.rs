@@ -7,6 +7,7 @@
 
 use std::path::Path;
 
+use crate::ai::{self, AiApplyReport, AiClient, AiModel, AiPlan, AiRequest};
 use crate::browser_bookmarks::{self, Profile};
 use crate::config::AppConfig;
 use crate::error::{Error, Result};
@@ -46,6 +47,20 @@ impl SaveRequest {
     }
 }
 
+/// A host with its bookmark count.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DomainCount {
+    pub domain: String,
+    pub count: usize,
+}
+
+/// A folder path with its bookmark count (subtree included).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FolderCount {
+    pub path: String,
+    pub count: usize,
+}
+
 /// What happened when a page was saved.
 #[derive(Debug, Clone)]
 pub struct SaveOutcome {
@@ -69,6 +84,8 @@ pub struct ArticlePatch {
     pub tags: Option<Vec<String>>,
     pub notes: Option<String>,
     pub sync_excluded: Option<bool>,
+    /// Folder path. `Some("")` clears it; `None` leaves it unchanged.
+    pub folder: Option<String>,
 }
 
 impl ArticlePatch {
@@ -303,6 +320,9 @@ impl Service {
         if let Some(excluded) = patch.sync_excluded {
             article.sync_excluded = excluded;
         }
+        if let Some(folder) = patch.folder {
+            article.set_folder(&folder);
+        }
 
         self.library.save_metadata(&mut article)?;
         self.index.upsert(&article, &stored.content);
@@ -361,6 +381,117 @@ impl Service {
     #[must_use]
     pub fn tags(&self) -> Vec<TagCount> {
         self.library.tags()
+    }
+
+    /// Folders in use, with the number of bookmarks in each one (descendants
+    /// included, so a parent folder shows the whole subtree).
+    #[must_use]
+    pub fn folders(&self) -> Vec<FolderCount> {
+        let mut paths: std::collections::BTreeMap<String, usize> =
+            std::collections::BTreeMap::new();
+        for article in self.library.list() {
+            let Some(folder) = article.folder else {
+                continue;
+            };
+            let mut prefix = String::new();
+            for part in folder.split('/') {
+                if !prefix.is_empty() {
+                    prefix.push('/');
+                }
+                prefix.push_str(part);
+                *paths.entry(prefix.clone()).or_insert(0) += 1;
+            }
+        }
+        let mut folders: Vec<FolderCount> = paths
+            .into_iter()
+            .map(|(path, count)| FolderCount { path, count })
+            .collect();
+        folders.sort_by(|a, b| a.path.cmp(&b.path));
+        folders
+    }
+
+    /// Bookmarks without a folder.
+    #[must_use]
+    pub fn unfiled_count(&self) -> usize {
+        self.library
+            .list()
+            .iter()
+            .filter(|article| article.folder.is_none())
+            .count()
+    }
+
+    /// Hosts with more than one bookmark, most frequent first.
+    #[must_use]
+    pub fn domains(&self, limit: usize) -> Vec<DomainCount> {
+        let mut counts: std::collections::BTreeMap<String, usize> =
+            std::collections::BTreeMap::new();
+        for article in self.library.list() {
+            let domain = article.domain();
+            if !domain.is_empty() {
+                *counts.entry(domain).or_insert(0) += 1;
+            }
+        }
+        let mut domains: Vec<DomainCount> = counts
+            .into_iter()
+            .map(|(domain, count)| DomainCount { domain, count })
+            .collect();
+        domains.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.domain.cmp(&b.domain)));
+        domains.truncate(limit);
+        domains
+    }
+
+    /// Number of different hosts in the library.
+    #[must_use]
+    pub fn domain_count(&self) -> usize {
+        let mut hosts = std::collections::BTreeSet::new();
+        for article in self.library.list() {
+            let domain = article.domain();
+            if !domain.is_empty() {
+                hosts.insert(domain);
+            }
+        }
+        hosts.len()
+    }
+
+    /// Duplicate and repeated-site report.
+    #[must_use]
+    pub fn duplicate_report(&self, max_domains: usize) -> ai::DuplicateReport {
+        ai::duplicate_report(&self.library, max_domains)
+    }
+
+    /// Delete several bookmarks; returns how many were removed.
+    pub fn delete_many(&mut self, ids: &[String]) -> Result<usize> {
+        let mut removed = 0usize;
+        for id in ids {
+            if self.delete(id).is_ok() {
+                removed += 1;
+            }
+        }
+        Ok(removed)
+    }
+
+    /// Current AI settings.
+    #[must_use]
+    pub fn ai_settings(&self) -> &crate::ai::AiSettings {
+        &self.settings.ai
+    }
+
+    /// Models offered by the configured AI service.
+    pub fn ai_models(&self) -> Result<Vec<AiModel>> {
+        AiClient::new(self.settings.ai.clone())?.list_models()
+    }
+
+    /// Ask the assistant to organise the library. Nothing is written yet.
+    pub fn ai_organize(&self, limit: usize, only_unorganised: bool) -> Result<AiPlan> {
+        let request = AiRequest::from_library(&self.library, limit, only_unorganised);
+        AiClient::new(self.settings.ai.clone())?.organize(&request.bookmarks)
+    }
+
+    /// Apply a reviewed plan and refresh the index.
+    pub fn ai_apply(&mut self, plan: &AiPlan) -> Result<AiApplyReport> {
+        let report = ai::apply_plan(&self.library, plan)?;
+        self.refresh()?;
+        Ok(report)
     }
 
     /// Find an existing article with the same URL.

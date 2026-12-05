@@ -6,12 +6,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use egui::{Context, Key};
+use pocket_core::ai::{AiApplyReport, AiModel, AiPlan, DuplicateReport};
 use pocket_core::config::{AppConfig, Theme as ThemeChoice};
 use pocket_core::import_export::{ExportSummary, ImportSummary};
 use pocket_core::index::{SearchHit, SearchQuery};
 use pocket_core::library::{LibraryStats, StoredArticle, TagCount};
 use pocket_core::model::Status;
 use pocket_core::service::{ArticlePatch, SaveOutcome, SaveRequest, Service};
+use pocket_core::service::{DomainCount, FolderCount};
 use pocket_core::sync::{SyncOutcome, SyncStatus};
 use pocket_server::{ApiServer, ServerInfo};
 
@@ -67,16 +69,20 @@ pub enum SettingsTab {
     Library,
     Api,
     Sync,
+    Ai,
+    Extension,
     Reading,
     Data,
 }
 
 impl SettingsTab {
     /// Every tab, in display order.
-    pub const ALL: [SettingsTab; 5] = [
+    pub const ALL: [SettingsTab; 7] = [
         SettingsTab::Library,
         SettingsTab::Api,
         SettingsTab::Sync,
+        SettingsTab::Ai,
+        SettingsTab::Extension,
         SettingsTab::Reading,
         SettingsTab::Data,
     ];
@@ -88,7 +94,9 @@ impl SettingsTab {
             SettingsTab::Library => "Biblioteca",
             SettingsTab::Api => "API local",
             SettingsTab::Sync => "Sincronización",
-            SettingsTab::Reading => "Lectura",
+            SettingsTab::Ai => "Asistente IA",
+            SettingsTab::Extension => "Extensión",
+            SettingsTab::Reading => "Apariencia",
             SettingsTab::Data => "Datos",
         }
     }
@@ -101,6 +109,7 @@ pub struct ReaderState {
     pub notes: String,
     pub notes_dirty: bool,
     pub tags_draft: String,
+    pub folder_draft: String,
 }
 
 impl ReaderState {
@@ -109,6 +118,7 @@ impl ReaderState {
         self.notes.clear();
         self.notes_dirty = false;
         self.tags_draft.clear();
+        self.folder_draft.clear();
     }
 }
 
@@ -117,6 +127,24 @@ impl ReaderState {
 pub enum Action {
     Select(String),
     Archive(String),
+    SetFolder(String, String),
+    FilterFolder(Option<String>),
+    FilterDomain(Option<String>),
+    FilterTag(Option<String>),
+    SetFilter(Filter),
+    FilterUnfiled,
+    OpenDuplicates,
+    CloseDuplicates,
+    DeleteIds(Vec<String>),
+    OpenAi,
+    OpenAiSettings,
+    CloseAi,
+    AiRun,
+    AiApply,
+    AiSaveAndModels(Box<pocket_core::ai::AiSettings>),
+    AiSaveAndTest(Box<pocket_core::ai::AiSettings>),
+    SetAiScope(bool),
+    SetAiLimit(usize),
     ToggleFavorite(String),
     AskDelete(String),
     Delete(String),
@@ -156,6 +184,10 @@ enum Message {
     Exported(pocket_core::Result<ExportSummary>),
     Imported(pocket_core::Result<ImportSummary>),
     BrowserImported(pocket_core::Result<ImportSummary>),
+    AiModelsLoaded(pocket_core::Result<Vec<AiModel>>),
+    AiPlanReady(Box<pocket_core::Result<AiPlan>>),
+    AiApplied(pocket_core::Result<AiApplyReport>),
+    AiTested(pocket_core::Result<String>),
 }
 
 /// A screenshot to take once the window has settled (verification aid).
@@ -213,6 +245,22 @@ pub struct PocketApp {
     sync: SyncStatus,
     sync_checked_at: Option<Instant>,
     profiles: Vec<pocket_core::browser_bookmarks::Profile>,
+    folders: Vec<FolderCount>,
+    unfiled: usize,
+    domains: Vec<DomainCount>,
+    domain_total: usize,
+    selected_folder: Option<String>,
+    selected_unfiled: bool,
+    selected_domain: Option<String>,
+    duplicates: Option<DuplicateReport>,
+    show_duplicates: bool,
+    show_ai: bool,
+    ai_models: Vec<AiModel>,
+    ai_plan: Option<AiPlan>,
+    ai_error: Option<String>,
+    ai_busy: bool,
+    ai_scope_unfiled: bool,
+    ai_limit: usize,
 
     jobs: usize,
     sender: Sender<Message>,
@@ -247,15 +295,18 @@ impl PocketApp {
         let (sender, receiver) = channel();
         let service = api_state.handle();
         let data_path = config_data_path(&config);
-        let add_open = initial_dialog.as_deref() == Some("add");
-        let show_settings = initial_dialog
-            .as_deref()
-            .is_some_and(|dialog| dialog.starts_with("settings"));
-        let settings_tab = if initial_dialog.as_deref() == Some("settings-data") {
-            SettingsTab::Data
-        } else {
-            SettingsTab::Library
+        let dialog = initial_dialog.as_deref();
+        let add_open = dialog == Some("add");
+        let settings_tab = match dialog {
+            Some("settings-data") => SettingsTab::Data,
+            Some("settings-ai") => SettingsTab::Ai,
+            Some("settings-extension") => SettingsTab::Extension,
+            _ => SettingsTab::Library,
         };
+        let show_settings = dialog.is_some_and(|value| value.starts_with("settings"));
+        let show_duplicates = dialog == Some("duplicates");
+        let show_ai = dialog == Some("ai");
+        let ai_limit = config.ai.max_items;
         let mut app = Self {
             service,
             api_state,
@@ -288,6 +339,22 @@ impl PocketApp {
             sync: SyncStatus::default(),
             sync_checked_at: None,
             profiles: Vec::new(),
+            folders: Vec::new(),
+            unfiled: 0,
+            domains: Vec::new(),
+            domain_total: 0,
+            selected_folder: None,
+            selected_unfiled: false,
+            selected_domain: None,
+            duplicates: None,
+            show_duplicates,
+            show_ai,
+            ai_models: Vec::new(),
+            ai_plan: None,
+            ai_error: None,
+            ai_busy: false,
+            ai_scope_unfiled: false,
+            ai_limit,
             jobs: 0,
             sender,
             receiver,
@@ -343,6 +410,9 @@ impl PocketApp {
         SearchQuery {
             text: self.query.clone(),
             tags: self.selected_tag.iter().cloned().collect(),
+            folder: self.selected_folder.clone(),
+            domain: self.selected_domain.clone(),
+            unfiled: self.selected_unfiled,
             status: self.filter.status(),
             favorite: (self.filter == Filter::Favorites).then_some(true),
             hide_archived: self.filter != Filter::Archived,
@@ -358,6 +428,10 @@ impl PocketApp {
     fn reload_summary(&mut self) {
         self.tags = self.with_service(|service| service.tags());
         self.stats = self.with_service(|service| service.library_stats());
+        self.folders = self.with_service(|service| service.folders());
+        self.unfiled = self.with_service(|service| service.unfiled_count());
+        self.domains = self.with_service(|service| service.domains(12));
+        self.domain_total = self.with_service(|service| service.domain_count());
     }
 
     fn reload_all(&mut self) {
@@ -387,6 +461,7 @@ impl PocketApp {
             Ok(stored) => {
                 self.reader.notes = stored.meta.notes.clone();
                 self.reader.notes_dirty = false;
+                self.reader.folder_draft = stored.meta.folder.clone().unwrap_or_default();
                 self.reader.article = Some(stored);
             }
             Err(err) => self.note_error(err),
@@ -400,6 +475,16 @@ impl PocketApp {
         if force || stale {
             self.sync = self.with_service(|service| service.sync_status());
             self.sync_checked_at = Some(Instant::now());
+        }
+    }
+
+    fn focus_first_hit(&mut self) {
+        match self.hits.first().map(|hit| hit.id.clone()) {
+            Some(first) => self.select(&first),
+            None => {
+                self.selected = None;
+                self.reader.clear();
+            }
         }
     }
 
@@ -450,6 +535,138 @@ impl PocketApp {
                     }
                     Err(err) => self.note_error(err),
                 }
+            }
+            Action::SetFolder(id, path) => {
+                let patch = ArticlePatch {
+                    folder: Some(path.clone()),
+                    ..ArticlePatch::default()
+                };
+                match self.with_service(|service| service.update(&id, patch)) {
+                    Ok(article) => {
+                        self.note(match article.folder {
+                            Some(folder) => format!("Movido a «{folder}»"),
+                            None => "Movido a «Sin carpeta»".to_string(),
+                        });
+                        self.after_metadata_change(&id);
+                    }
+                    Err(err) => self.note_error(err),
+                }
+            }
+            Action::FilterFolder(folder) => {
+                self.selected_folder = folder;
+                self.selected_unfiled = false;
+                self.selected_domain = None;
+                self.selected_tag = None;
+                self.reload_hits();
+                self.focus_first_hit();
+            }
+            Action::SetFilter(filter) => {
+                self.selected_tag = None;
+                self.selected_folder = None;
+                self.selected_unfiled = false;
+                self.selected_domain = None;
+                self.set_filter(filter);
+            }
+            Action::FilterUnfiled => {
+                self.selected_unfiled = true;
+                self.selected_folder = None;
+                self.selected_domain = None;
+                self.selected_tag = None;
+                self.reload_hits();
+                self.focus_first_hit();
+            }
+            Action::FilterTag(tag) => {
+                self.selected_tag = tag;
+                self.reload_hits();
+                self.focus_first_hit();
+            }
+            Action::FilterDomain(domain) => {
+                self.selected_domain = domain;
+                self.selected_folder = None;
+                self.selected_unfiled = false;
+                self.selected_tag = None;
+                self.reload_hits();
+                self.focus_first_hit();
+            }
+            Action::OpenDuplicates => {
+                self.duplicates = Some(self.with_service(|service| service.duplicate_report(40)));
+                self.show_duplicates = true;
+            }
+            Action::CloseDuplicates => self.show_duplicates = false,
+            Action::DeleteIds(ids) => {
+                match self.with_service(|service| service.delete_many(&ids)) {
+                    Ok(removed) => {
+                        self.note(format!("{removed} marcador(es) eliminados"));
+                        self.reload_all();
+                        self.duplicates =
+                            Some(self.with_service(|service| service.duplicate_report(40)));
+                    }
+                    Err(err) => self.note_error(err),
+                }
+            }
+            Action::OpenAi => {
+                if !self.config.ai.is_ready() {
+                    self.show_settings = true;
+                    self.settings_tab = SettingsTab::Ai;
+                    self.settings_message = Some((
+                        "Configura el proveedor, la clave y el modelo para usar el asistente."
+                            .to_string(),
+                        true,
+                    ));
+                    return;
+                }
+                self.show_ai = true;
+                self.ai_error = None;
+                self.ai_plan = None;
+            }
+            Action::OpenAiSettings => {
+                self.show_ai = false;
+                self.show_settings = true;
+                self.settings_tab = SettingsTab::Ai;
+                self.settings_message = None;
+            }
+            Action::CloseAi => self.show_ai = false,
+            Action::SetAiScope(unfiled) => {
+                self.ai_scope_unfiled = unfiled;
+                self.ai_plan = None;
+            }
+            Action::SetAiLimit(limit) => self.ai_limit = limit.clamp(5, 200),
+            Action::AiSaveAndModels(settings) => {
+                self.config.ai = *settings;
+                self.save_settings();
+                self.ai_busy = true;
+                self.ai_error = None;
+                self.spawn(|service| Message::AiModelsLoaded(service.ai_models()));
+            }
+            Action::AiSaveAndTest(settings) => {
+                self.config.ai = *settings;
+                self.save_settings();
+                self.ai_busy = true;
+                self.ai_error = None;
+                self.spawn(|service| {
+                    Message::AiTested(
+                        pocket_core::ai::AiClient::new(service.settings().ai.clone())
+                            .and_then(|client| client.ping()),
+                    )
+                });
+            }
+            Action::AiRun => {
+                let limit = self.ai_limit;
+                let unfiled = self.ai_scope_unfiled;
+                self.ai_busy = true;
+                self.ai_error = None;
+                self.ai_plan = None;
+                self.spawn(move |service| {
+                    Message::AiPlanReady(Box::new(service.ai_organize(limit, unfiled)))
+                });
+            }
+            Action::AiApply => {
+                let Some(plan) = self.ai_plan.clone() else {
+                    return;
+                };
+                self.ai_busy = true;
+                self.ai_error = None;
+                self.spawn(move |service| Message::AiApplied(service.ai_apply(&plan)));
             }
             Action::ToggleFavorite(id) => {
                 let result = self.with_service(|service| service.toggle_favorite(&id));
@@ -796,6 +1013,51 @@ impl PocketApp {
                     }
                     Err(err) => self.note_error(err),
                 },
+                Message::AiModelsLoaded(result) => {
+                    self.ai_busy = false;
+                    match result {
+                        Ok(models) => {
+                            if self.config.ai.model.is_empty()
+                                && let Some(first) = models.first()
+                            {
+                                self.config.ai.model = first.id.clone();
+                            }
+                            self.ai_models = models;
+                        }
+                        Err(err) => self.ai_error = Some(err.to_string()),
+                    }
+                }
+                Message::AiPlanReady(result) => {
+                    self.ai_busy = false;
+                    match *result {
+                        Ok(plan) => self.ai_plan = Some(plan),
+                        Err(err) => self.ai_error = Some(err.to_string()),
+                    }
+                }
+                Message::AiApplied(result) => {
+                    self.ai_busy = false;
+                    match result {
+                        Ok(report) => {
+                            self.note(format!(
+                                "IA aplicada: {} marcadores ({} carpetas, {} etiquetas)",
+                                report.updated, report.folders, report.tags
+                            ));
+                            self.ai_plan = None;
+                            self.reload_all();
+                        }
+                        Err(err) => self.ai_error = Some(err.to_string()),
+                    }
+                }
+                Message::AiTested(result) => {
+                    self.ai_busy = false;
+                    match result {
+                        Ok(reply) => {
+                            self.settings_message =
+                                Some((format!("El modelo respondió: {reply}"), false));
+                        }
+                        Err(err) => self.ai_error = Some(err.to_string()),
+                    }
+                }
                 Message::BrowserImported(result) => match result {
                     Ok(summary) => {
                         self.note(format!(
@@ -1023,6 +1285,12 @@ impl eframe::App for PocketApp {
         if self.show_settings {
             ui::settings(ctx, self);
         }
+        if self.show_duplicates {
+            ui::duplicates(ctx, self);
+        }
+        if self.show_ai {
+            ui::ai(ctx, self);
+        }
         if self.pending_delete.is_some() {
             ui::delete_dialog(ctx, self);
         }
@@ -1115,6 +1383,85 @@ impl PocketApp {
         &self.profiles
     }
 
+    pub(crate) fn folders(&self) -> &[FolderCount] {
+        &self.folders
+    }
+
+    pub(crate) fn unfiled_count(&self) -> usize {
+        self.unfiled
+    }
+
+    pub(crate) fn domains(&self) -> &[DomainCount] {
+        &self.domains
+    }
+
+    pub(crate) fn domain_total(&self) -> usize {
+        self.domain_total
+    }
+
+    pub(crate) fn selected_folder(&self) -> Option<&str> {
+        self.selected_folder.as_deref()
+    }
+
+    pub(crate) fn selected_domain(&self) -> Option<&str> {
+        self.selected_domain.as_deref()
+    }
+
+    pub(crate) fn selected_unfiled(&self) -> bool {
+        self.selected_unfiled
+    }
+
+    /// Title of one bookmark, for dialogs that only carry ids.
+    pub(crate) fn bookmark_title(&self, id: &str) -> String {
+        self.with_service(|service| {
+            service
+                .get(id)
+                .map(|stored| stored.meta.display_title().to_string())
+        })
+        .unwrap_or_else(|_| id.to_string())
+    }
+
+    /// Best guess for the built extension folder.
+    pub(crate) fn extension_dir(&self) -> std::path::PathBuf {
+        let mut candidates = Vec::new();
+        if let Ok(cwd) = std::env::current_dir() {
+            candidates.push(cwd.join("extension").join("dist"));
+            candidates.push(cwd.join("extension"));
+        }
+        if let Ok(exe) = std::env::current_exe() {
+            let mut dir = exe.parent().map(std::path::Path::to_path_buf);
+            for _ in 0..4 {
+                if let Some(current) = dir.clone() {
+                    candidates.push(current.join("extension").join("dist"));
+                    dir = current.parent().map(std::path::Path::to_path_buf);
+                }
+            }
+        }
+        candidates
+            .into_iter()
+            .find(|path| path.is_dir())
+            .unwrap_or_else(|| std::path::PathBuf::from("extension/dist"))
+    }
+
+    pub(crate) fn duplicates(&self) -> Option<&DuplicateReport> {
+        self.duplicates.as_ref()
+    }
+
+    pub(crate) fn ai_state(&self) -> (bool, Option<&AiPlan>, Option<&str>, bool, bool, usize) {
+        (
+            self.ai_busy,
+            self.ai_plan.as_ref(),
+            self.ai_error.as_deref(),
+            self.ai_scope_unfiled,
+            self.config.ai.enabled,
+            self.ai_limit,
+        )
+    }
+
+    pub(crate) fn ai_models(&self) -> &[AiModel] {
+        &self.ai_models
+    }
+
     pub(crate) fn status_line(&self) -> Option<&(String, Instant)> {
         self.status_line.as_ref()
     }
@@ -1164,26 +1511,6 @@ impl PocketApp {
         }
     }
 
-    pub(crate) fn set_selected_tag(&mut self, tag: Option<String>) {
-        self.selected_tag = tag;
-        self.reload_hits();
-        if let Some(first) = self.hits.first().map(|hit| hit.id.clone()) {
-            self.select(&first);
-        } else {
-            self.selected = None;
-            self.reader.clear();
-        }
-    }
-
-    /// Clicking a tag selects it, clicking it again clears the filter.
-    pub(crate) fn selected_tag_clicked(&mut self, tag: &str) {
-        if self.selected_tag.as_deref() == Some(tag) {
-            self.set_selected_tag(None);
-        } else {
-            self.set_selected_tag(Some(tag.to_string()));
-        }
-    }
-
     pub(crate) fn set_query(&mut self, query: String) {
         self.query = query;
         self.reload_hits();
@@ -1191,11 +1518,6 @@ impl PocketApp {
 
     pub(crate) fn consume_focus_search(&mut self) -> bool {
         std::mem::take(&mut self.focus_search)
-    }
-
-    pub(crate) fn set_filter_and_clear_tag(&mut self, filter: Filter) {
-        self.selected_tag = None;
-        self.set_filter(filter);
     }
 
     pub(crate) fn set_settings_tab(&mut self, tab: SettingsTab) {

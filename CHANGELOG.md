@@ -4,6 +4,29 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 versionado semántico. La versión del *formato de datos* (`schemaVersion`) se documenta aparte en
 [`docs/data-format.md`](docs/data-format.md).
 
+## [0.3.0] — 2026-12-05
+
+### Añadido
+
+- **Carpetas** jerárquicas por marcador (`folder` en `article.json`), con árbol en la barra lateral,
+  filtro por subárbol, editor en el detalle, `pocket folders` y `pocket folder <id> <ruta>`.
+- **Detección de dominios**: sección *Sitios* con los dominios más usados y filtro por dominio.
+- **Salud de la biblioteca**: páginas guardadas varias veces, dominios repetidos y marcadores sin
+  carpeta o sin etiquetas, con acciones para abrir o eliminar duplicados.
+- **Asistente de IA opcional** para organizar: proveedor **OpenCode Go** y cualquier API compatible
+  con OpenAI; listado de modelos, propuesta revisable de carpetas/etiquetas/duplicados y aplicación
+  explícita. Ajustes → Asistente IA, botón **IA**, y `pocket ai config|models|organize`.
+- **Ajustes → Extensión** con instrucciones para Chrome, Edge y Brave, copia de la dirección y el
+  token, y apertura de la carpeta `extension/dist`.
+- API: parámetros `folder`, `domain` y `unfiled` en la búsqueda, campo `folder` al guardar/editar y
+  ruta `GET /v1/folders`.
+- Pruebas del cliente de IA contra un servidor HTTP local (modelos, plan y error 403).
+
+### Cambiado
+
+- El detalle muestra la carpeta y el dominio del marcador.
+- La barra lateral agrupa biblioteca, carpetas, sitios y etiquetas con desplazamiento propio.
+
 ## [0.2.0] — 2026-12-05
 
 Cambio de producto: Open Pocket pasa a ser un **gestor de marcadores**. El lector de artículos se

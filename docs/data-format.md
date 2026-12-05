@@ -100,6 +100,7 @@ nunca queda un `article.json` que apunte a un `content.md` inexistente.
 | `status`           | `unread` \| `read` \| `archived` | `unread` | Estado de lectura.                              |
 | `favorite`         | booleano        | `false`            | Marcado como favorito.                                          |
 | `tags`             | array de string | `[]`               | Etiquetas normalizadas en minúsculas, sin `#`, sin duplicados.   |
+| `folder`           | string \| null  | `null`             | Ruta de carpeta con `/`, máximo 3 niveles (p. ej. `Trabajo/Clientes`). |
 | `notes`            | string          | `""`               | Notas libres del usuario. Admite Markdown.                       |
 | `excerpt`          | string \| null  | `null`             | Extracto del texto para la lista. Derivado.                      |
 | `wordCount`        | entero \| null  | `null`             | Palabras del texto plano. Derivado.                              |

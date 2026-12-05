@@ -19,7 +19,7 @@ pub const CONFIG_FILE: &str = "config.json";
 /// Minimum accepted API token length.
 pub const MIN_TOKEN_LEN: usize = 32;
 /// Current configuration schema version.
-pub const CONFIG_SCHEMA_VERSION: u32 = 2;
+pub const CONFIG_SCHEMA_VERSION: u32 = 3;
 
 /// Where the user's library lives by default.
 #[must_use]
@@ -265,6 +265,7 @@ pub struct AppConfig {
     pub reading: ReadingConfig,
     pub storage: StorageConfig,
     pub network: NetworkConfig,
+    pub ai: crate::ai::AiSettings,
 }
 
 impl Default for AppConfig {
@@ -277,6 +278,7 @@ impl Default for AppConfig {
             reading: ReadingConfig::default(),
             storage: StorageConfig::default(),
             network: NetworkConfig::default(),
+            ai: crate::ai::AiSettings::default(),
         }
     }
 }
@@ -366,6 +368,7 @@ impl AppConfig {
         if self.sync.interval_minutes == 0 {
             self.sync.interval_minutes = 30;
         }
+        self.ai.normalize();
         if let Some(remote) = self.sync.remote.as_deref() {
             self.sync.remote = Some(normalize_remote(remote));
             if let Some(remote) = self.sync.remote.as_deref() {
@@ -407,6 +410,15 @@ impl AppConfig {
         }
         for id in &self.sync.exclude_ids {
             crate::ids::validate_id(id)?;
+        }
+        if !self.ai.base_url.is_empty() {
+            let parsed = url::Url::parse(&self.ai.base_url)
+                .map_err(|err| Error::Config(format!("dirección de IA inválida: {err}")))?;
+            if !matches!(parsed.scheme(), "http" | "https") {
+                return Err(Error::Config(
+                    "la dirección de IA debe ser http o https".into(),
+                ));
+            }
         }
         if !(12.0..=32.0).contains(&self.reading.font_size) {
             return Err(Error::Config(

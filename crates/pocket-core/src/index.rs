@@ -30,6 +30,10 @@ pub struct SearchHit {
     pub status: Status,
     pub tags: Vec<String>,
     pub favorite: bool,
+    /// Host of the URL, without `www.`.
+    pub domain: String,
+    /// Folder path, when set.
+    pub folder: Option<String>,
     pub word_count: u32,
     pub reading_minutes: u32,
 }
@@ -45,6 +49,12 @@ pub struct SearchQuery {
     pub status: Option<Status>,
     /// Restrict to favorites (`Some(true)`) or non-favorites (`Some(false)`).
     pub favorite: Option<bool>,
+    /// Restrict to a folder and its descendants.
+    pub folder: Option<String>,
+    /// Restrict to one host.
+    pub domain: Option<String>,
+    /// Restrict to bookmarks without a folder.
+    pub unfiled: bool,
     /// Exclude archived articles when set.
     pub hide_archived: bool,
     /// Maximum number of results (defaults to 100).
@@ -86,6 +96,8 @@ struct Document {
     status: Status,
     favorite: bool,
     tags: Vec<String>,
+    folder: Option<String>,
+    domain: String,
     word_count: u32,
     body: String,
     title_lc: String,
@@ -100,12 +112,15 @@ impl Document {
     fn from_article(article: &Article, markdown: &str) -> Self {
         let body = text::markdown_to_plain(markdown);
         let tags_lc = article.tags.join(" ").to_lowercase();
+        let folder = article.folder.clone();
+        let domain = article.domain();
         let notes_lc = article.notes.to_lowercase();
         let title_lc = article.title.to_lowercase();
         let url_lc = article.url.to_lowercase();
         let body_lc = body.to_lowercase();
+        let folder_lc = folder.clone().unwrap_or_default().to_lowercase();
         let haystack = format!(
-            "{title_lc} {url_lc} {tags_lc} {notes_lc} {body_lc} {}",
+            "{title_lc} {url_lc} {tags_lc} {folder_lc} {domain} {notes_lc} {body_lc} {}",
             article
                 .site_name
                 .as_deref()
@@ -121,6 +136,8 @@ impl Document {
             status: article.status,
             favorite: article.favorite,
             tags: article.tags.clone(),
+            folder,
+            domain,
             word_count: article.word_count.unwrap_or(0),
             body,
             title_lc,
@@ -241,6 +258,18 @@ impl SearchIndex {
                     .favorite
                     .is_none_or(|favorite| doc.favorite == favorite)
             })
+            .filter(|doc| match (&query.folder, &doc.folder) {
+                (None, _) => true,
+                (Some(wanted), Some(folder)) => {
+                    folder == wanted || folder.starts_with(&format!("{wanted}/"))
+                }
+                (Some(_), None) => false,
+            })
+            .filter(|doc| !query.unfiled || doc.folder.is_none())
+            .filter(|doc| match &query.domain {
+                Some(domain) => &doc.domain == domain,
+                None => true,
+            })
             .filter(|doc| !(query.hide_archived && doc.status == Status::Archived))
             .map(|doc| SearchHit {
                 id: doc.id.clone(),
@@ -256,6 +285,8 @@ impl SearchIndex {
                 status: doc.status,
                 tags: doc.tags.clone(),
                 favorite: doc.favorite,
+                domain: doc.domain.clone(),
+                folder: doc.folder.clone(),
                 word_count: doc.word_count,
                 reading_minutes: text::reading_minutes(doc.word_count),
             })

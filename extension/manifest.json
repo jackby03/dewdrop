@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Open Pocket",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Guarda la página actual en tu biblioteca local de Open Pocket. Sin cuentas y sin servidores.",
   "homepage_url": "https://github.com/open-pocket/open-pocket",
   "minimum_chrome_version": "114",

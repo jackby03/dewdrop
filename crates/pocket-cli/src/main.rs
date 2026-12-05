@@ -50,6 +50,9 @@ enum Command {
         /// Nota personal.
         #[arg(long)]
         notes: Option<String>,
+        /// Carpeta (por ejemplo "Trabajo/Clientes").
+        #[arg(long)]
+        folder: Option<String>,
         /// Fichero HTML local en lugar de descargar (útil sin conexión).
         #[arg(long)]
         html: Option<PathBuf>,
@@ -73,6 +76,15 @@ enum Command {
         query: Option<String>,
         #[arg(long)]
         tag: Option<String>,
+        /// Carpeta (incluye subcarpetas).
+        #[arg(long)]
+        folder: Option<String>,
+        /// Dominio exacto (por ejemplo github.com).
+        #[arg(long)]
+        domain: Option<String>,
+        /// Sólo marcadores sin carpeta.
+        #[arg(long)]
+        unfiled: bool,
         #[arg(long, value_enum)]
         status: Option<StatusArg>,
         /// Incluye archivados.
@@ -129,6 +141,29 @@ enum Command {
         id: String,
         #[arg(long)]
         force: bool,
+    },
+
+    /// Lista las carpetas con su número de marcadores.
+    Folders {
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Mueve un marcador a una carpeta (ruta vacía = sin carpeta).
+    Folder { id: String, path: String },
+
+    /// Informe de duplicados y de sitios repetidos.
+    Duplicates {
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Asistente de IA para organizar los marcadores.
+    Ai {
+        #[command(subcommand)]
+        command: AiCommand,
     },
 
     /// Lista las etiquetas en uso.
@@ -220,6 +255,46 @@ enum Command {
         /// Rama a seguir.
         #[arg(long)]
         branch: Option<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum AiCommand {
+    /// Muestra o cambia la configuración de la IA.
+    Config {
+        #[arg(long)]
+        provider: Option<String>,
+        #[arg(long)]
+        base_url: Option<String>,
+        #[arg(long)]
+        key: Option<String>,
+        #[arg(long)]
+        model: Option<String>,
+        #[arg(long)]
+        enable: bool,
+        #[arg(long)]
+        disable: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Lista los modelos disponibles en el servicio configurado.
+    Models {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Pide al modelo que proponga carpetas, etiquetas y duplicados.
+    Organize {
+        /// Cuántos marcadores enviar como máximo.
+        #[arg(long, default_value_t = 40)]
+        limit: usize,
+        /// Solo marcadores que aún no tienen carpeta.
+        #[arg(long)]
+        unorganised: bool,
+        /// Aplica el plan sin pedir confirmación (pensado para scripts).
+        #[arg(long)]
+        apply: bool,
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -335,6 +410,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             title,
             tag,
             notes,
+            folder,
             html,
             favorite,
             offline,
@@ -363,6 +439,15 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 notes: notes.unwrap_or_default(),
                 favorite,
             })?;
+            if let Some(folder) = folder.clone() {
+                service.update(
+                    &outcome.article.id,
+                    ArticlePatch {
+                        folder: Some(folder),
+                        ..ArticlePatch::default()
+                    },
+                )?;
+            }
             if json {
                 println!(
                     "{}",
@@ -396,6 +481,9 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
         Command::List {
             query,
             tag,
+            folder,
+            domain,
+            unfiled,
             status,
             include_archived,
             limit,
@@ -404,6 +492,9 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             let hits = service.search(&SearchQuery {
                 text: query.unwrap_or_default(),
                 tags: tag.into_iter().collect(),
+                folder,
+                domain,
+                unfiled,
                 status: status.map(Status::from),
                 favorite: None,
                 hide_archived: !include_archived,
@@ -421,6 +512,9 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             let hits = service.search(&SearchQuery {
                 text: query,
                 tags: tag.into_iter().collect(),
+                folder: None,
+                domain: None,
+                unfiled: false,
                 status: None,
                 favorite: None,
                 hide_archived: false,
@@ -529,6 +623,105 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             println!("Borrado {id}");
             Ok(())
         }
+
+        Command::Folders { json } => {
+            let folders = service.folders();
+            let unfiled = service.unfiled_count();
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "folders": folders
+                            .iter()
+                            .map(|folder| serde_json::json!({ "path": folder.path, "count": folder.count }))
+                            .collect::<Vec<_>>(),
+                        "unfiled": unfiled,
+                    }))?
+                );
+            } else {
+                if folders.is_empty() {
+                    println!("Todavía no hay carpetas.");
+                }
+                for folder in &folders {
+                    let depth = folder.path.matches('/').count();
+                    println!(
+                        "{:width$}{}  ({})",
+                        "",
+                        folder.path.rsplit('/').next().unwrap_or(&folder.path),
+                        folder.count,
+                        width = depth * 2
+                    );
+                }
+                println!("Sin carpeta: {unfiled}");
+            }
+            Ok(())
+        }
+
+        Command::Folder { id, path } => {
+            let article = service.update(
+                &id,
+                ArticlePatch {
+                    folder: Some(path.clone()),
+                    ..ArticlePatch::default()
+                },
+            )?;
+            let title = article.display_title().to_string();
+            match article.folder {
+                Some(folder) => println!("{title} → {folder}"),
+                None => println!("{title} → sin carpeta"),
+            }
+            Ok(())
+        }
+
+        Command::Duplicates { limit, json } => {
+            let report = service.duplicate_report(limit);
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "sameUrl": report.same_url
+                            .iter()
+                            .map(|group| serde_json::json!({
+                                "key": group.key,
+                                "ids": group.articles.iter().map(|article| &article.id).collect::<Vec<_>>(),
+                                "titles": group.articles.iter().map(|article| article.display_title()).collect::<Vec<_>>(),
+                            }))
+                            .collect::<Vec<_>>(),
+                        "sameDomain": report.same_domain
+                            .iter()
+                            .map(|group| serde_json::json!({
+                                "domain": group.domain,
+                                "count": group.articles.len(),
+                            }))
+                            .collect::<Vec<_>>(),
+                        "withoutFolder": report.without_folder,
+                        "withoutTags": report.without_tags,
+                    }))?
+                );
+            } else {
+                println!(
+                    "Misma página guardada varias veces: {}",
+                    report.same_url.len()
+                );
+                for group in &report.same_url {
+                    println!("  {}", group.key);
+                    for article in &group.articles {
+                        println!("    {}  {}", article.id, article.display_title());
+                    }
+                }
+                println!("Dominios repetidos: {}", report.same_domain.len());
+                for group in report.same_domain.iter().take(10) {
+                    println!("  {:<28} {} marcadores", group.domain, group.articles.len());
+                }
+                println!(
+                    "Sin carpeta: {} · sin etiquetas: {}",
+                    report.without_folder, report.without_tags
+                );
+            }
+            Ok(())
+        }
+
+        Command::Ai { command } => run_ai(service, command, config_path),
 
         Command::Tags { json } => {
             let tags = service.tags();
@@ -772,6 +965,208 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             unreachable!("estos comandos se resuelven en run()")
         }
     }
+}
+
+fn run_ai(service: &mut Service, command: AiCommand, config_path: &Path) -> anyhow::Result<()> {
+    use pocket_core::ai::AiProvider;
+
+    match command {
+        AiCommand::Config {
+            provider,
+            base_url,
+            key,
+            model,
+            enable,
+            disable,
+            json,
+        } => {
+            let mut settings = service.settings().ai.clone();
+            if let Some(provider) = provider {
+                settings.provider = match provider.to_ascii_lowercase().as_str() {
+                    "opencode-go" | "opencode" | "go" => AiProvider::OpenCodeGo,
+                    "openai" | "compatible" => AiProvider::OpenAiCompatible,
+                    other => {
+                        return Err(anyhow!(
+                            "proveedor desconocido «{other}»: usa opencode-go u openai"
+                        ));
+                    }
+                };
+                if base_url.is_none() {
+                    settings.base_url = settings.provider.default_base_url().to_string();
+                }
+            }
+            if let Some(base_url) = base_url {
+                settings.base_url = base_url;
+            }
+            if let Some(key) = key {
+                settings.api_key = key;
+            }
+            if let Some(model) = model {
+                settings.model = model;
+            }
+            if enable {
+                settings.enabled = true;
+            }
+            if disable {
+                settings.enabled = false;
+            }
+            settings.normalize();
+            service.replace_settings({
+                let mut config = service.settings().clone();
+                config.ai = settings.clone();
+                config
+            });
+            service.persist_settings(config_path)?;
+
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "enabled": settings.enabled,
+                        "provider": settings.provider,
+                        "baseUrl": settings.base_url,
+                        "model": settings.model,
+                        "apiKey": mask_key(&settings.api_key),
+                        "maxItems": settings.max_items,
+                    }))?
+                );
+            } else {
+                println!(
+                    "IA {}",
+                    if settings.enabled {
+                        "activada"
+                    } else {
+                        "desactivada"
+                    }
+                );
+                println!("  proveedor: {}", settings.provider.label());
+                println!("  dirección: {}", settings.base_url);
+                println!(
+                    "  modelo:    {}",
+                    if settings.model.is_empty() {
+                        "(sin elegir)"
+                    } else {
+                        &settings.model
+                    }
+                );
+                println!("  clave:     {}", mask_key(&settings.api_key));
+                println!("  config:    {}", config_path.display());
+            }
+            Ok(())
+        }
+
+        AiCommand::Models { json } => {
+            let models = service.ai_models()?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(
+                        &models
+                            .iter()
+                            .map(|model| serde_json::json!({ "id": model.id, "name": model.name }))
+                            .collect::<Vec<_>>()
+                    )?
+                );
+            } else if models.is_empty() {
+                println!("El servicio no devolvió modelos.");
+            } else {
+                for model in models {
+                    if model.name == model.id {
+                        println!("{}", model.id);
+                    } else {
+                        println!("{:<32} {}", model.id, model.name);
+                    }
+                }
+            }
+            Ok(())
+        }
+
+        AiCommand::Organize {
+            limit,
+            unorganised,
+            apply,
+            json,
+        } => {
+            let plan = service.ai_organize(limit, unorganised)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "summary": plan.summary,
+                        "changes": plan.changes
+                            .iter()
+                            .map(|change| serde_json::json!({
+                                "id": change.id,
+                                "folder": change.folder,
+                                "tags": change.tags,
+                            }))
+                            .collect::<Vec<_>>(),
+                        "duplicates": plan.duplicates
+                            .iter()
+                            .map(|group| serde_json::json!({
+                                "ids": group.ids,
+                                "reason": group.reason,
+                            }))
+                            .collect::<Vec<_>>(),
+                    }))?
+                );
+            } else {
+                if !plan.summary.is_empty() {
+                    println!("{}", plan.summary);
+                }
+                println!(
+                    "Propuestas: {} · duplicados: {}",
+                    plan.changes.len(),
+                    plan.duplicates.len()
+                );
+                for change in &plan.changes {
+                    let folder = change.folder.as_deref().unwrap_or("—");
+                    let tags = change
+                        .tags
+                        .as_ref()
+                        .map(|tags| tags.join(", "))
+                        .unwrap_or_default();
+                    println!("  {} → {folder}  [{tags}]", change.id);
+                }
+                for group in &plan.duplicates {
+                    println!("  duplicados: {} ({})", group.ids.join(", "), group.reason);
+                }
+            }
+
+            if apply {
+                let report = service.ai_apply(&plan)?;
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "applied": report.updated,
+                            "folders": report.folders,
+                            "tags": report.tags,
+                            "skipped": report.skipped,
+                        }))?
+                    );
+                } else {
+                    println!(
+                        "Aplicado: {} marcadores ({} carpetas, {} etiquetas, {} omitidos)",
+                        report.updated, report.folders, report.tags, report.skipped
+                    );
+                }
+            } else if !json {
+                println!("Nada aplicado. Repite con --apply para guardar los cambios.");
+            }
+            Ok(())
+        }
+    }
+}
+
+fn mask_key(key: &str) -> String {
+    if key.is_empty() {
+        return "(vacía)".to_string();
+    }
+    if key.len() <= 8 {
+        return "…".to_string();
+    }
+    format!("{}…{}", &key[..4], &key[key.len() - 4..])
 }
 
 fn print_import(

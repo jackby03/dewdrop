@@ -29,10 +29,11 @@ en primer plano; `Ctrl+C` la detiene.
 | -------- | ------------------- | ------------------------------------------------------------ |
 | `GET`    | `/`                 | Índice de la API (nombre, versión, rutas).                    |
 | `GET`    | `/v1/health`        | Estado, versión, número de artículos y ruta de la biblioteca. |
-| `GET`    | `/v1/articles`      | Lista/busca artículos. Parámetros: `q`, `tag`, `status`, `favorite`, `includeArchived`, `limit`. |
+| `GET`    | `/v1/articles`      | Lista/busca marcadores. Parámetros: `q`, `tag`, `folder`, `domain`, `unfiled`, `status`, `favorite`, `includeArchived`, `limit`. |
+| `GET`    | `/v1/folders`       | Carpetas con su número de marcadores (subárbol incluido).     |
 | `POST`   | `/v1/articles`      | Guarda un marcador (por defecto sin descargar la página).     |
 | `GET`    | `/v1/articles/{id}` | Metadatos + Markdown del artículo.                            |
-| `PATCH`  | `/v1/articles/{id}` | Cambia título, estado, favorito, etiquetas, notas o exclusión de sync. |
+| `PATCH`  | `/v1/articles/{id}` | Cambia título, estado, favorito, etiquetas, carpeta, notas o exclusión de sync. |
 | `DELETE` | `/v1/articles/{id}` | Borra el artículo de la biblioteca.                           |
 | `GET`    | `/v1/tags`          | Etiquetas en uso con su recuento.                             |
 | `GET`    | `/v1/sync`          | Estado de Git (nunca toca la red).                            |
@@ -50,6 +51,7 @@ Content-Type: application/json
   "url": "https://example.com/articulo",
   "title": "Título de la pestaña",      // opcional
   "tags": ["lectura", "diseño"],        // opcional
+  "folder": "Diseño/Referencias",       // opcional
   "html": "<!doctype html>…",           // opcional: evita la descarga
   "selection": "texto seleccionado",    // opcional: se usa si no hay extracción
   "notes": "",                          // opcional

@@ -14,7 +14,9 @@ versionar con Git o abrir dentro de veinte años.
 ## Qué hace
 
 - **Guarda** un enlace desde la app o desde la extensión del navegador.
-- **Organiza** con etiquetas, favoritos, notas y archivo.
+- **Organiza** con carpetas (`Trabajo/Clientes`), etiquetas, favoritos y archivo.
+- **Detecta** dominios repetidos y páginas guardadas dos veces.
+- **Ordena con IA** (opcional): un modelo propone carpetas y etiquetas, tú aplicas.
 - **Busca** al instante en título, URL, notas y etiquetas.
 - **Abre** el sitio en tu navegador con un clic (o doble clic en la lista).
 - **Importa** los marcadores de **Chrome, Edge y Brave** directamente de su perfil, o desde un
@@ -26,9 +28,10 @@ versionar con Git o abrir dentro de veinte años.
 
 ## Estado
 
-Versión **0.2.0**. Probado en Windows 11: 118 pruebas de núcleo, 15 de integración de la API,
-3 de la app y un smoke test HTTP que reproduce las peticiones de la extensión, además de una
-importación real de perfiles de Chrome y Brave (121 y 126 marcadores).
+Versión **0.3.0**. Probado en Windows 11: 132 pruebas de núcleo (incluido el cliente de IA contra
+un servidor local), 15 de integración de la API, 3 de la app y un smoke test HTTP que reproduce
+las peticiones de la extensión, además de una importación real de perfiles de Chrome, Brave y Edge
+(126, 117 y 32 marcadores nuevos).
 
 | Parte             | Estado                                                              |
 | ----------------- | ------------------------------------------------------------------- |
@@ -80,6 +83,17 @@ por etiqueta. En el navegador: *Marcadores → Importar marcadores → Archivo H
 pocket export bookmarks.html
 ```
 
+### Carpetas, sitios y asistente IA
+
+- **Carpetas** en la barra lateral, con jerarquía (`Desarrollo/Rust`). Se asignan con el campo
+  *Carpeta* del detalle o con `pocket folder <id> "Desarrollo/Rust"`.
+- **Sitios**: los dominios con más marcadores aparecen en la barra lateral; el botón **Salud**
+  muestra duplicados exactos, dominios repetidos y cuántos marcadores no tienen carpeta ni etiquetas.
+- **IA**: botón **IA** → el modelo propone carpetas/etiquetas y duplicados; nada se escribe hasta
+  pulsar *Aplicar*. Se configura en **Ajustes → Asistente IA** con tu clave de
+  [OpenCode Go](https://opencode.ai/docs/console/go/) o cualquier API compatible con OpenAI.
+  Detalles: [`docs/ai.md`](docs/ai.md).
+
 ### Extensión (Chrome, Edge, Brave)
 
 ```bash
@@ -88,8 +102,9 @@ pnpm install
 pnpm build
 ```
 
-`chrome://extensions` → modo desarrollador → **Cargar descomprimida** → `extension/dist`. Copia la
-dirección y el token de **Ajustes → API local** en las opciones de la extensión.
+`chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`) → modo
+desarrollador → **Cargar descomprimida** → `extension/dist`. Copia la dirección y el token de
+**Ajustes → Extensión** en las opciones de la extensión.
 
 Guía completa, permisos y Firefox: [`docs/extension-dev-mode.md`](docs/extension-dev-mode.md).
 

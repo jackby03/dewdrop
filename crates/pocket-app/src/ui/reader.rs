@@ -93,6 +93,43 @@ pub fn details(ui: &mut Ui, app: &mut PocketApp) {
                             .color(palette.ink_faint),
                     );
 
+                    ui.add_space(2.0);
+                    // Folder.
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new("CARPETA")
+                                .font(look.ui_small.clone())
+                                .color(palette.ink_faint),
+                        );
+                        let draft = app.reader().folder_draft.trim().to_string();
+                        let field = ui.add(
+                            TextEdit::singleline(&mut app.reader().folder_draft)
+                                .hint_text("Trabajo/Clientes")
+                                .desired_width(220.0)
+                                .frame(false),
+                        );
+                        let submitted =
+                            field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+                        if ui.small_button("Mover").clicked() || submitted {
+                            actions.push(Action::SetFolder(id.clone(), draft.clone()));
+                        }
+                        if meta.folder.is_some() {
+                            ui.menu_button(RichText::new("Elegir…").small(), |ui| {
+                                for folder in app.folders() {
+                                    if ui.button(&folder.path).clicked() {
+                                        actions.push(Action::SetFolder(
+                                            id.clone(),
+                                            folder.path.clone(),
+                                        ));
+                                    }
+                                }
+                                if ui.button("Sin carpeta").clicked() {
+                                    actions.push(Action::SetFolder(id.clone(), String::new()));
+                                }
+                            });
+                        }
+                    });
+
                     ui.add_space(4.0);
                     // Primary action + quick toggles.
                     ui.horizontal_wrapped(|ui| {

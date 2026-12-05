@@ -17,7 +17,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$root = (Get-Location).Path
+# Resolve the repository root from the script location so it works from any cwd.
+$root = Split-Path -Parent $PSScriptRoot
 $pocket = Join-Path $root "target/debug/pocket.exe"
 
 if (-not (Test-Path $pocket)) {
