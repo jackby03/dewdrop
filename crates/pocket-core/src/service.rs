@@ -453,6 +453,38 @@ impl Service {
         hosts.len()
     }
 
+    /// Bookmarks without a folder whose first tag can become one.
+    #[must_use]
+    pub fn tag_folder_candidates(&self) -> Vec<(String, String)> {
+        self.library
+            .list()
+            .into_iter()
+            .filter(|article| article.folder.is_none())
+            .filter_map(|article| {
+                let tag = article.tags.first()?;
+                let folder = crate::text::normalize_folder(tag)?;
+                Some((article.id, folder))
+            })
+            .collect()
+    }
+
+    /// Turn the first tag of every unfiled bookmark into its folder.
+    /// Returns how many bookmarks were moved.
+    pub fn folder_from_tags(&mut self) -> Result<usize> {
+        let candidates = self.tag_folder_candidates();
+        let mut moved = 0usize;
+        for (id, folder) in candidates {
+            let patch = ArticlePatch {
+                folder: Some(folder),
+                ..ArticlePatch::default()
+            };
+            if self.update(&id, patch).is_ok() {
+                moved += 1;
+            }
+        }
+        Ok(moved)
+    }
+
     /// Duplicate and repeated-site report.
     #[must_use]
     pub fn duplicate_report(&self, max_domains: usize) -> ai::DuplicateReport {
@@ -860,6 +892,41 @@ mod tests {
     }
 
     #[test]
+    fn moving_a_bookmark_between_folders_persists() {
+        let (_dir, mut service) = service_with_page("https://example.com/mover", PAGE);
+        let saved = service
+            .save(SaveRequest::new("https://example.com/mover"))
+            .unwrap();
+        let id = saved.article.id.clone();
+
+        let moved = service
+            .update(
+                &id,
+                ArticlePatch {
+                    folder: Some("Trabajo/Clientes".into()),
+                    ..ArticlePatch::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(moved.folder.as_deref(), Some("Trabajo/Clientes"));
+        assert_eq!(service.folders().len(), 2);
+        assert_eq!(service.unfiled_count(), 0);
+
+        let cleared = service
+            .update(
+                &id,
+                ArticlePatch {
+                    folder: Some(String::new()),
+                    ..ArticlePatch::default()
+                },
+            )
+            .unwrap();
+        assert!(cleared.folder.is_none());
+        assert_eq!(service.unfiled_count(), 1);
+        assert!(service.folders().is_empty());
+    }
+
+    #[test]
     fn updates_patch_metadata_and_index() {
         let (_dir, mut service) = service_with_page("https://example.com/hola", PAGE);
         let saved = service
@@ -888,6 +955,38 @@ mod tests {
         service.delete(&saved.article.id).unwrap();
         assert!(service.search(&SearchQuery::text("notas")).is_empty());
         assert_eq!(service.list().len(), 0);
+    }
+
+    #[test]
+    fn folders_can_be_created_from_tags() {
+        let (_dir, mut service) = service_with_page("https://example.com/a", PAGE);
+        let first = service
+            .save(SaveRequest::new("https://example.com/a"))
+            .unwrap();
+        service
+            .update(
+                &first.article.id,
+                ArticlePatch {
+                    tags: Some(vec!["rust".into(), "lectura".into()]),
+                    ..ArticlePatch::default()
+                },
+            )
+            .unwrap();
+
+        assert_eq!(service.tag_folder_candidates().len(), 1);
+        let moved = service.folder_from_tags().unwrap();
+        assert_eq!(moved, 1);
+        assert!(service.tag_folder_candidates().is_empty());
+        assert_eq!(
+            service
+                .get(&first.article.id)
+                .unwrap()
+                .meta
+                .folder
+                .as_deref(),
+            Some("rust")
+        );
+        assert_eq!(service.unfiled_count(), 0);
     }
 
     #[test]

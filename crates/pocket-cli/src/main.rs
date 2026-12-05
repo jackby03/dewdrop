@@ -152,6 +152,15 @@ enum Command {
     /// Mueve un marcador a una carpeta (ruta vacía = sin carpeta).
     Folder { id: String, path: String },
 
+    /// Crea carpetas a partir de la primera etiqueta de los marcadores sin carpeta.
+    Autofolder {
+        /// Aplica los cambios (sin esto sólo muestra la propuesta).
+        #[arg(long)]
+        apply: bool,
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Informe de duplicados y de sitios repetidos.
     Duplicates {
         #[arg(long, default_value_t = 20)]
@@ -669,6 +678,44 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             match article.folder {
                 Some(folder) => println!("{title} → {folder}"),
                 None => println!("{title} → sin carpeta"),
+            }
+            Ok(())
+        }
+
+        Command::Autofolder { apply, json } => {
+            let candidates = service.tag_folder_candidates();
+            let mut counts: std::collections::BTreeMap<String, usize> =
+                std::collections::BTreeMap::new();
+            for (_, folder) in &candidates {
+                *counts.entry(folder.clone()).or_insert(0) += 1;
+            }
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "candidates": candidates.len(),
+                        "folders": counts,
+                        "applied": 0,
+                    }))?
+                );
+            } else {
+                println!("Marcadores sin carpeta con etiqueta: {}", candidates.len());
+                for (folder, count) in &counts {
+                    println!("  {folder:<32} {count}");
+                }
+            }
+            if apply {
+                let moved = service.folder_from_tags()?;
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({ "applied": moved }))?
+                    );
+                } else {
+                    println!("Organizados {moved} marcadores.");
+                }
+            } else if !json {
+                println!("Nada aplicado. Repite con --apply.");
             }
             Ok(())
         }

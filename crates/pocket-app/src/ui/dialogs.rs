@@ -886,6 +886,19 @@ pub fn duplicates(ctx: &egui::Context, app: &mut PocketApp) {
                     actions.push(Action::CloseDuplicates);
                     actions.push(Action::OpenAi);
                 }
+                let ready = app.tag_folders_ready();
+                if ready > 0
+                    && ui
+                        .button(RichText::new(format!(
+                            "Crear carpetas desde etiquetas ({ready})"
+                        )))
+                        .on_hover_text(
+                            "Usa la primera etiqueta de cada marcador sin carpeta como carpeta",
+                        )
+                        .clicked()
+                {
+                    actions.push(Action::FolderFromTags);
+                }
                 ui.label(
                     RichText::new("El asistente propone carpetas, etiquetas y duplicados; tú decides qué aplicar.")
                         .small()

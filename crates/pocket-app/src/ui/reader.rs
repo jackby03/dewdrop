@@ -93,42 +93,73 @@ pub fn details(ui: &mut Ui, app: &mut PocketApp) {
                             .color(palette.ink_faint),
                     );
 
-                    ui.add_space(2.0);
-                    // Folder.
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(
-                            RichText::new("CARPETA")
-                                .font(look.ui_small.clone())
-                                .color(palette.ink_faint),
-                        );
+                    ui.add_space(4.0);
+                    // Folder: always a visible input, always a picker, always a button.
+                    ui.label(
+                        RichText::new("CARPETA")
+                            .font(look.ui_small.clone())
+                            .color(palette.ink_faint),
+                    );
+                    let mut move_to: Option<String> = None;
+                    ui.horizontal(|ui| {
                         let draft = app.reader().folder_draft.trim().to_string();
                         let field = ui.add(
                             TextEdit::singleline(&mut app.reader().folder_draft)
-                                .hint_text("Trabajo/Clientes")
-                                .desired_width(220.0)
-                                .frame(false),
+                                .hint_text("Nueva carpeta (p. ej. Trabajo/Clientes)")
+                                .desired_width(260.0)
+                                .margin(Margin::symmetric(8, 5)),
                         );
+                        if app.reader().focus_folder {
+                            field.request_focus();
+                            app.reader().focus_folder = false;
+                        }
                         let submitted =
                             field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
-                        if ui.small_button("Mover").clicked() || submitted {
-                            actions.push(Action::SetFolder(id.clone(), draft.clone()));
+                        let exists = app
+                            .folders()
+                            .iter()
+                            .any(|folder| folder.path == draft.as_str());
+                        let action = if draft.is_empty() {
+                            if meta.folder.is_some() {
+                                "Quitar carpeta"
+                            } else {
+                                "Crear carpeta"
+                            }
+                        } else if exists {
+                            "Mover"
+                        } else {
+                            "Crear carpeta"
+                        };
+                        let enabled = !draft.is_empty() || meta.folder.is_some();
+                        if ui.add_enabled(enabled, egui::Button::new(action)).clicked() || submitted
+                        {
+                            move_to = Some(draft.clone());
                         }
-                        if meta.folder.is_some() {
-                            ui.menu_button(RichText::new("Elegir…").small(), |ui| {
-                                for folder in app.folders() {
-                                    if ui.button(&folder.path).clicked() {
-                                        actions.push(Action::SetFolder(
-                                            id.clone(),
-                                            folder.path.clone(),
-                                        ));
-                                    }
+                        ui.menu_button("Elegir…", |ui| {
+                            ui.label(RichText::new("Mover a").small().color(palette.ink_faint));
+                            if ui.button("Sin carpeta").clicked() {
+                                move_to = Some(String::new());
+                                ui.close();
+                            }
+                            let folders = app.folders().to_vec();
+                            if folders.is_empty() {
+                                ui.label(
+                                    RichText::new("Aún no hay carpetas")
+                                        .small()
+                                        .color(palette.ink_faint),
+                                );
+                            }
+                            for folder in folders {
+                                if ui.button(&folder.path).clicked() {
+                                    move_to = Some(folder.path.clone());
+                                    ui.close();
                                 }
-                                if ui.button("Sin carpeta").clicked() {
-                                    actions.push(Action::SetFolder(id.clone(), String::new()));
-                                }
-                            });
-                        }
+                            }
+                        });
                     });
+                    if let Some(path) = move_to {
+                        actions.push(Action::SetFolder(id.clone(), path));
+                    }
 
                     ui.add_space(4.0);
                     // Primary action + quick toggles.

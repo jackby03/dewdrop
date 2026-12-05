@@ -110,6 +110,8 @@ pub struct ReaderState {
     pub notes_dirty: bool,
     pub tags_draft: String,
     pub folder_draft: String,
+    /// Request keyboard focus for the folder field on the next frame.
+    pub focus_folder: bool,
 }
 
 impl ReaderState {
@@ -119,6 +121,7 @@ impl ReaderState {
         self.notes_dirty = false;
         self.tags_draft.clear();
         self.folder_draft.clear();
+        self.focus_folder = false;
     }
 }
 
@@ -129,6 +132,8 @@ pub enum Action {
     Archive(String),
     SetFolder(String, String),
     FilterFolder(Option<String>),
+    FocusFolder,
+    FolderFromTags,
     FilterDomain(Option<String>),
     FilterTag(Option<String>),
     SetFilter(Filter),
@@ -247,6 +252,7 @@ pub struct PocketApp {
     profiles: Vec<pocket_core::browser_bookmarks::Profile>,
     folders: Vec<FolderCount>,
     unfiled: usize,
+    tag_folders_ready: usize,
     domains: Vec<DomainCount>,
     domain_total: usize,
     selected_folder: Option<String>,
@@ -341,6 +347,7 @@ impl PocketApp {
             profiles: Vec::new(),
             folders: Vec::new(),
             unfiled: 0,
+            tag_folders_ready: 0,
             domains: Vec::new(),
             domain_total: 0,
             selected_folder: None,
@@ -430,6 +437,7 @@ impl PocketApp {
         self.stats = self.with_service(|service| service.library_stats());
         self.folders = self.with_service(|service| service.folders());
         self.unfiled = self.with_service(|service| service.unfiled_count());
+        self.tag_folders_ready = self.with_service(|service| service.tag_folder_candidates().len());
         self.domains = self.with_service(|service| service.domains(12));
         self.domain_total = self.with_service(|service| service.domain_count());
     }
@@ -550,6 +558,26 @@ impl PocketApp {
                         self.after_metadata_change(&id);
                     }
                     Err(err) => self.note_error(err),
+                }
+            }
+            Action::FolderFromTags => {
+                match self.with_service(|service| service.folder_from_tags()) {
+                    Ok(moved) => {
+                        self.note(format!(
+                            "{moved} marcadores organizados con su primera etiqueta"
+                        ));
+                        self.reload_all();
+                        self.duplicates =
+                            Some(self.with_service(|service| service.duplicate_report(40)));
+                    }
+                    Err(err) => self.note_error(err),
+                }
+            }
+            Action::FocusFolder => {
+                if self.selected.is_some() {
+                    self.reader.focus_folder = true;
+                } else {
+                    self.note("Selecciona un marcador y escribe el nombre de la carpeta");
                 }
             }
             Action::FilterFolder(folder) => {
@@ -1389,6 +1417,10 @@ impl PocketApp {
 
     pub(crate) fn unfiled_count(&self) -> usize {
         self.unfiled
+    }
+
+    pub(crate) fn tag_folders_ready(&self) -> usize {
+        self.tag_folders_ready
     }
 
     pub(crate) fn domains(&self) -> &[DomainCount] {

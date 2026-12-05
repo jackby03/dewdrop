@@ -4,6 +4,24 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 versionado semántico. La versión del *formato de datos* (`schemaVersion`) se documenta aparte en
 [`docs/data-format.md`](docs/data-format.md).
 
+## [0.3.1] — 2026-12-05
+
+### Corregido
+
+- **Crear y mover carpetas desde la interfaz**: el campo de carpeta se veía como una etiqueta, no
+  había selector cuando el marcador no tenía carpeta y «Mover» con el campo vacío no hacía nada.
+  Ahora es un campo visible con marcador de posición, botón «Crear carpeta»/«Mover»/«Quitar carpeta»
+  y un menú «Elegir…» siempre disponible.
+- Menú contextual en la lista (clic derecho): abrir, mover a carpeta, nueva carpeta, favorito,
+  archivar y eliminar.
+- «＋ Nueva carpeta» en la barra lateral: enfoca el campo del marcador seleccionado.
+
+### Añadido
+
+- **Carpetas desde etiquetas**: botón en *Salud* y comando `pocket autofolder [--apply]` que usa la
+  primera etiqueta de cada marcador sin carpeta para crear la carpeta (útil tras importar de un
+  navegador).
+
 ## [0.3.0] — 2026-12-05
 
 ### Añadido

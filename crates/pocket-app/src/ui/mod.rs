@@ -213,6 +213,20 @@ pub fn filters(ui: &mut Ui, app: &mut PocketApp) {
             }
 
             section(ui, "CARPETAS", &look);
+            if ui
+                .add(
+                    egui::Button::new(
+                        RichText::new("＋ Nueva carpeta")
+                            .small()
+                            .color(palette.accent),
+                    )
+                    .fill(egui::Color32::TRANSPARENT)
+                    .stroke(egui::Stroke::NONE),
+                )
+                .clicked()
+            {
+                app.push(Action::FocusFolder);
+            }
             if filter_row(
                 ui,
                 "Sin carpeta",
@@ -429,7 +443,7 @@ pub fn article_list(ui: &mut Ui, app: &mut PocketApp) {
         .show(ui, |ui| {
             for hit in hits {
                 let is_selected = selected.as_deref() == Some(hit.id.as_str());
-                let response = article_row(ui, &hit, is_selected, &look);
+                let response = article_row(ui, &hit, is_selected, &look, app);
                 if response.double_clicked() {
                     app.push(Action::OpenUrl(hit.url.clone()));
                 } else if response.clicked() {
@@ -448,6 +462,7 @@ fn article_row(
     hit: &pocket_core::index::SearchHit,
     selected: bool,
     look: &Look,
+    app: &mut PocketApp,
 ) -> Response {
     let palette = look.palette;
     let width = ui.available_width();
@@ -517,6 +532,44 @@ fn article_row(
         child.label(RichText::new(tags).small().color(palette.accent));
     }
 
+    response.context_menu(|ui| {
+        if ui.button("Abrir en el navegador").clicked() {
+            app.push(Action::OpenUrl(hit.url.clone()));
+        }
+        let folders = app.folders().to_vec();
+        ui.menu_button("Mover a carpeta", |ui| {
+            if ui.button("Sin carpeta").clicked() {
+                app.push(Action::SetFolder(hit.id.clone(), String::new()));
+            }
+            if folders.is_empty() {
+                ui.label(
+                    RichText::new("Aún no hay carpetas")
+                        .small()
+                        .color(look.palette.ink_faint),
+                );
+            }
+            for folder in &folders {
+                if ui.button(&folder.path).clicked() {
+                    app.push(Action::SetFolder(hit.id.clone(), folder.path.clone()));
+                }
+            }
+            ui.separator();
+            if ui.button("Nueva carpeta…").clicked() {
+                app.push(Action::Select(hit.id.clone()));
+                app.push(Action::FocusFolder);
+            }
+        });
+        if ui.button("Favorito").clicked() {
+            app.push(Action::ToggleFavorite(hit.id.clone()));
+        }
+        if ui.button("Archivar").clicked() {
+            app.push(Action::Archive(hit.id.clone()));
+        }
+        ui.separator();
+        if ui.button("Eliminar").clicked() {
+            app.push(Action::AskDelete(hit.id.clone()));
+        }
+    });
     response
 }
 

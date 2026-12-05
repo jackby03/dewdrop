@@ -28,7 +28,7 @@ versionar con Git o abrir dentro de veinte años.
 
 ## Estado
 
-Versión **0.3.0**. Probado en Windows 11: 132 pruebas de núcleo (incluido el cliente de IA contra
+Versión **0.3.1**. Probado en Windows 11: 132 pruebas de núcleo (incluido el cliente de IA contra
 un servidor local), 15 de integración de la API, 3 de la app y un smoke test HTTP que reproduce
 las peticiones de la extensión, además de una importación real de perfiles de Chrome, Brave y Edge
 (126, 117 y 32 marcadores nuevos).
@@ -85,8 +85,11 @@ pocket export bookmarks.html
 
 ### Carpetas, sitios y asistente IA
 
-- **Carpetas** en la barra lateral, con jerarquía (`Desarrollo/Rust`). Se asignan con el campo
-  *Carpeta* del detalle o con `pocket folder <id> "Desarrollo/Rust"`.
+- **Carpetas** en la barra lateral, con jerarquía (`Desarrollo/Rust`). Se crean escribiendo el
+  nombre en el campo *Carpeta* del detalle y pulsando **Crear carpeta**, o con clic derecho sobre un
+  marcador → *Mover a carpeta*. También `pocket folder <id> "Desarrollo/Rust"` y, para convertir las
+  etiquetas importadas en carpetas, **Salud → Crear carpetas desde etiquetas** o
+  `pocket autofolder --apply`.
 - **Sitios**: los dominios con más marcadores aparecen en la barra lateral; el botón **Salud**
   muestra duplicados exactos, dominios repetidos y cuántos marcadores no tienen carpeta ni etiquetas.
 - **IA**: botón **IA** → el modelo propone carpetas/etiquetas y duplicados; nada se escribe hasta
