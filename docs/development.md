@@ -85,7 +85,12 @@ crates/
   pocket-server/    API axum (loopback, token, CORS) + pruebas de integración
   pocket-app/       ventana eframe/egui
     src/app.rs        estado, acciones y trabajos en segundo plano
-    src/ui/           toolbar, lista, lector, ajustes, diálogos
+    src/ui/sidebar.rs barra lateral: vistas, colecciones anidadas y etiquetas
+    src/ui/content.rs vistas lista, simple y cuadrícula; selección y orden
+    src/ui/details.rs detalle editable, portada, colección, etiquetas e highlights
+    src/ui/highlights.rs página global de highlights
+    src/ui/dialogs.rs ajustes, duplicados e IA
+    src/ui/modals.rs  nuevo marcador, colecciones, confirmaciones y atajos
     src/theme.rs      paleta y tipografía
   pocket-cli/       `pocket`
 shared/

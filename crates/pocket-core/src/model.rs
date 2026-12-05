@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
+use crate::highlights::Highlight;
 use crate::ids;
 use crate::text;
 use crate::time;
@@ -61,6 +62,107 @@ impl Status {
     }
 }
 
+/// Kind of resource behind a bookmark, mirroring Raindrop's `type` field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum ArticleKind {
+    /// A plain link (default when nothing else is known).
+    #[default]
+    Link,
+    /// A page whose readable content is worth archiving.
+    Article,
+    Image,
+    Video,
+    Document,
+    Audio,
+}
+
+impl ArticleKind {
+    /// Every kind, in the order used by the filters.
+    pub const ALL: [ArticleKind; 6] = [
+        ArticleKind::Link,
+        ArticleKind::Article,
+        ArticleKind::Image,
+        ArticleKind::Video,
+        ArticleKind::Document,
+        ArticleKind::Audio,
+    ];
+
+    /// Stable token written to `article.json` and accepted by the search
+    /// grammar (`type:video`).
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ArticleKind::Link => "link",
+            ArticleKind::Article => "article",
+            ArticleKind::Image => "image",
+            ArticleKind::Video => "video",
+            ArticleKind::Document => "document",
+            ArticleKind::Audio => "audio",
+        }
+    }
+
+    /// Spanish label for the UI.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            ArticleKind::Link => "Enlace",
+            ArticleKind::Article => "Artículo",
+            ArticleKind::Image => "Imagen",
+            ArticleKind::Video => "Vídeo",
+            ArticleKind::Document => "Documento",
+            ArticleKind::Audio => "Audio",
+        }
+    }
+
+    /// Parse a token from the API, an import or the search grammar.
+    #[must_use]
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "link" | "enlace" => Some(ArticleKind::Link),
+            "article" | "articulo" | "artículo" => Some(ArticleKind::Article),
+            "image" | "imagen" | "photo" | "foto" => Some(ArticleKind::Image),
+            "video" | "vídeo" => Some(ArticleKind::Video),
+            "document" | "documento" | "pdf" => Some(ArticleKind::Document),
+            "audio" => Some(ArticleKind::Audio),
+            _ => None,
+        }
+    }
+
+    /// Best guess from the URL alone. Content extraction may refine it later.
+    #[must_use]
+    pub fn infer(url: &str) -> Self {
+        let Ok(parsed) = url::Url::parse(url) else {
+            return ArticleKind::Link;
+        };
+        let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+        let path = parsed.path().to_ascii_lowercase();
+        let extension = path
+            .rsplit_once('.')
+            .map(|(_, ext)| ext)
+            .unwrap_or_default();
+        match extension {
+            "jpg" | "jpeg" | "png" | "gif" | "webp" | "svg" | "avif" | "bmp" => {
+                return ArticleKind::Image;
+            }
+            "mp4" | "webm" | "mov" | "mkv" | "avi" | "m3u8" => return ArticleKind::Video,
+            "mp3" | "wav" | "ogg" | "m4a" | "flac" | "opus" => return ArticleKind::Audio,
+            "pdf" | "doc" | "docx" | "ppt" | "pptx" | "xls" | "xlsx" | "epub" => {
+                return ArticleKind::Document;
+            }
+            _ => {}
+        }
+        if host.contains("youtube.")
+            || host == "youtu.be"
+            || host.contains("vimeo.")
+            || host.contains("twitch.")
+        {
+            return ArticleKind::Video;
+        }
+        ArticleKind::Link
+    }
+}
+
 /// Metadata stored in `articles/<id>/article.json`.
 ///
 /// Field names are camelCase on disk to match the documented format. Unknown
@@ -93,16 +195,46 @@ pub struct Article {
     pub status: Status,
     #[serde(default)]
     pub favorite: bool,
+    /// Identifier of the collection; `None` means Unsorted.
+    #[serde(default)]
+    pub collection_id: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
-    /// Folder path (``"Trabajo/Clientes"``), independent from tags.
+    /// Folder path (``"Trabajo/Clientes"``), kept as a read-only mirror of the
+    /// collection path during the 1.x series so v1 clients keep working.
     #[serde(default)]
     pub folder: Option<String>,
     #[serde(default)]
     pub notes: String,
-    /// Short plain-text preview used by the library list.
+    /// Description written by the user. Independent from the automatic
+    /// `excerpt`; the API and the editor write this field.
+    #[serde(default)]
+    pub description: String,
+    /// Description or short plain-text preview used by the library list.
     #[serde(default)]
     pub excerpt: Option<String>,
+    /// Kind of resource (`link`, `article`, `image`, `video`, `document`, `audio`).
+    #[serde(rename = "type", default)]
+    pub kind: ArticleKind,
+    /// Relative path of the cover inside the library (`assets/covers/…`).
+    #[serde(default)]
+    pub cover: Option<String>,
+    /// Relative path of the cached favicon (`assets/favicons/…`).
+    #[serde(default)]
+    pub favicon: Option<String>,
+    /// Highlights embedded in the bookmark, newest last.
+    #[serde(default)]
+    pub highlights: Vec<Highlight>,
+    /// When the bookmark was moved to the trash; `None` when active.
+    #[serde(default)]
+    pub trashed_at: Option<String>,
+    /// Set when the last check found the link broken.
+    #[serde(default)]
+    pub broken: bool,
+    /// Optional local reminder, RFC 3339 (future feature; accepted now so it is
+    /// preserved across versions).
+    #[serde(default)]
+    pub reminder: Option<String>,
     #[serde(default)]
     pub word_count: Option<u32>,
     #[serde(default)]
@@ -131,12 +263,22 @@ fn default_content_file() -> String {
     "content.md".to_string()
 }
 
+fn valid_asset_path(path: &str) -> bool {
+    let path = path.trim();
+    path.starts_with("assets/")
+        && !path.contains("..")
+        && !path.contains('\\')
+        && !path.starts_with('/')
+        && path.len() <= 240
+}
+
 impl Article {
     /// Build a minimal article for a freshly saved URL.
     #[must_use]
     pub fn new(url: impl Into<String>, title: impl Into<String>) -> Self {
         let now = time::now_rfc3339();
         let url = url.into();
+        let kind = ArticleKind::infer(&url);
         Self {
             schema_version: ARTICLE_SCHEMA_VERSION,
             id: ids::new_id(&url),
@@ -149,10 +291,19 @@ impl Article {
             updated_at: now,
             status: Status::Unread,
             favorite: false,
+            collection_id: None,
             tags: Vec::new(),
             folder: None,
             notes: String::new(),
+            description: String::new(),
             excerpt: None,
+            kind,
+            cover: None,
+            favicon: None,
+            highlights: Vec::new(),
+            trashed_at: None,
+            broken: false,
+            reminder: None,
             word_count: None,
             reading_minutes: None,
             lang: None,
@@ -167,6 +318,24 @@ impl Article {
     /// Mark the article as modified now.
     pub fn touch(&mut self) {
         self.updated_at = time::now_rfc3339();
+    }
+
+    /// Whether the bookmark is in the trash.
+    #[must_use]
+    pub fn is_trashed(&self) -> bool {
+        self.trashed_at.is_some()
+    }
+
+    /// Whether the bookmark lives in Unsorted.
+    #[must_use]
+    pub fn is_unsorted(&self) -> bool {
+        self.collection_id.is_none() && self.trashed_at.is_none()
+    }
+
+    /// Move to a collection by id; `None` moves it to Unsorted. The folder
+    /// mirror is updated by the service once it knows the collection path.
+    pub fn set_collection(&mut self, collection_id: Option<String>) {
+        self.collection_id = collection_id.filter(|id| !id.trim().is_empty());
     }
 
     /// Title to show, never empty.
@@ -220,7 +389,7 @@ impl Article {
     }
 
     /// Recompute derived fields (excerpt, word count, reading time) from the
-    /// readable Markdown copy.
+    /// readable Markdown copy. `description` is user text and is never touched.
     pub fn recompute_derived(&mut self, markdown: &str) {
         let plain = text::markdown_to_plain(markdown);
         let words = text::word_count(&plain);
@@ -241,6 +410,37 @@ impl Article {
             return Err(Error::InvalidArgument(format!(
                 "carpeta no normalizada: «{folder}»"
             )));
+        }
+        if let Some(collection_id) = &self.collection_id
+            && !ids::is_short_id("c_", collection_id)
+        {
+            return Err(Error::InvalidArgument(format!(
+                "identificador de colección inválido: «{collection_id}» (formato c_ + 8 hex)"
+            )));
+        }
+        if self.description.chars().count() > 10_000 {
+            return Err(Error::InvalidArgument(
+                "la descripción supera los 10 000 caracteres".into(),
+            ));
+        }
+        for (label, path) in [("portada", &self.cover), ("favicon", &self.favicon)] {
+            if let Some(path) = path
+                && !valid_asset_path(path)
+            {
+                return Err(Error::InvalidArgument(format!(
+                    "ruta de {label} inválida: «{path}»"
+                )));
+            }
+        }
+        let mut highlight_ids = std::collections::BTreeSet::new();
+        for highlight in &self.highlights {
+            highlight.validate()?;
+            if !highlight_ids.insert(highlight.id.as_str()) {
+                return Err(Error::InvalidArgument(format!(
+                    "highlight duplicado: «{}»",
+                    highlight.id
+                )));
+            }
         }
         if self.content_file.contains('/') || self.content_file.contains('\\') {
             return Err(Error::InvalidArgument(

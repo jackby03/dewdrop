@@ -27,6 +27,15 @@ pub enum Error {
     #[error("el artículo «{id}» no existe en la biblioteca")]
     ArticleNotFound { id: String },
 
+    #[error("la colección «{id}» no existe")]
+    CollectionNotFound { id: String },
+
+    #[error("la colección «{id}» no puede ser su propia antecesora")]
+    CollectionCycle { id: String },
+
+    #[error("el highlight «{id}» no existe")]
+    HighlightNotFound { id: String },
+
     #[error("la ruta {path} no es una biblioteca de Open Pocket")]
     NotALibrary { path: PathBuf },
 
@@ -76,6 +85,9 @@ impl Error {
             Error::Io { .. } => "io",
             Error::Json { .. } => "invalid_json",
             Error::ArticleNotFound { .. } => "not_found",
+            Error::CollectionNotFound { .. } => "collection_not_found",
+            Error::CollectionCycle { .. } => "collection_cycle",
+            Error::HighlightNotFound { .. } => "highlight_not_found",
             Error::NotALibrary { .. } => "not_a_library",
             Error::InvalidId { .. } => "invalid_id",
             Error::InvalidUrl { .. } => "invalid_url",

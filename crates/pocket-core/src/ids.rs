@@ -6,10 +6,13 @@
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::error::{Error, Result};
 use crate::time;
+
+static TOKEN_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Generate a fresh identifier. `seed` (usually the URL) only adds entropy; it
 /// is not stored and does not need to be stable.
@@ -26,6 +29,63 @@ pub fn new_id(seed: &str) -> String {
     seed.hash(&mut hasher);
     let suffix = hasher.finish() & 0x00ff_ffff;
     format!("{}-{suffix:06x}", time::compact_stamp(now))
+}
+
+/// Generate a short opaque identifier with a caller supplied prefix, used for
+/// collections (`c_…`) and highlights (`h_…`).
+#[must_use]
+pub fn new_prefixed(prefix: &str, seed: &str) -> String {
+    let mut hasher = DefaultHasher::new();
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default()
+        .hash(&mut hasher);
+    std::process::id().hash(&mut hasher);
+    TOKEN_COUNTER
+        .fetch_add(1, Ordering::Relaxed)
+        .hash(&mut hasher);
+    seed.hash(&mut hasher);
+    let suffix = hasher.finish() as u32;
+    format!("{prefix}{suffix:08x}")
+}
+
+/// Check the canonical `prefix` + 8 lowercase hex shape used by collections and
+/// highlights (`c_1b9e04da`, `h_a1b2c3d4`).
+#[must_use]
+pub fn is_short_id(prefix: &str, id: &str) -> bool {
+    let Some(hex) = id.strip_prefix(prefix) else {
+        return false;
+    };
+    hex.len() == 8
+        && hex
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+}
+
+/// Check an identifier that is stored in JSON but never used as a path.
+///
+/// It is stricter than [`validate_id`] about separators because a collection or
+/// highlight identifier is also accepted from the API.
+pub fn validate_token(kind: &str, id: &str, max_len: usize) -> Result<()> {
+    let invalid = |reason: &str| {
+        Error::InvalidArgument(format!(
+            "identificador de {kind} inválido: «{id}» ({reason})"
+        ))
+    };
+    if id.is_empty() || id.len() > max_len {
+        return Err(invalid("longitud fuera de rango"));
+    }
+    if id.starts_with('.') || id.contains("..") {
+        return Err(invalid("no puede empezar por punto ni contener «..»"));
+    }
+    if !id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    {
+        return Err(invalid("sólo se admiten letras, dígitos, «-», «_» y «.»"));
+    }
+    Ok(())
 }
 
 /// Check that `id` is usable as a single path component.

@@ -9,6 +9,11 @@ cualquier navegador.
 Sin cuentas. Sin servidores. Sin telemetría. La biblioteca son ficheros que puedes copiar,
 versionar con Git o abrir dentro de veinte años.
 
+**Objetivo:** ser una copia local y open source de [Raindrop.io](https://raindrop.io): la misma
+ergonomía (colecciones anidadas, vistas, highlights, búsqueda con filtros) con los datos en tu
+disco, sin cuenta ni nube. El plan y las fases de esa migración están en
+[`docs/plan-raindrop-local.md`](docs/plan-raindrop-local.md).
+
 ---
 
 ## Qué hace

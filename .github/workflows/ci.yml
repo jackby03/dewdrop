@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -79,3 +80,19 @@ jobs:
         run: |
           pnpm run build
           pnpm test
+
+  performance:
+    name: Rendimiento 10k
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Caché de Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Arranque y búsqueda con 10 000 marcadores
+        run: cargo test -p pocket-core --release --test performance -- --ignored --nocapture

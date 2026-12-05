@@ -3,7 +3,7 @@
 Matriz de un gestor de marcadores local-first. Este documento dice **qué se ha probado de verdad**. «No probado» no significa «no funciona»:
 significa que nadie lo ha verificado en este repositorio y que no debe anunciarse como soportado.
 
-Última actualización: 2026-12-04 (versión 0.1.0).
+Última actualización: 2026-12-05 (extensión 0.4.0).
 
 ## Sistemas operativos
 
@@ -21,7 +21,7 @@ OpenGL 3.3 o superior para la ventana (cualquier equipo de la última década).
 
 | Navegador        | Versión mínima | Estado                                                        |
 | ---------------- | -------------- | ------------------------------------------------------------- |
-| Chrome           | 114            | 🟡 contrato verificado, carga real pendiente                   |
+| Chrome           | 114            | 🟡 cargado en Chrome 146 headless (popup y API simulada); falta prueba manual con la app |
 | Microsoft Edge   | 114            | 🟡 mismo motor que Chrome; carga real pendiente                |
 | Brave / Vivaldi  | basados en Chromium 114+ | 🟡 mismo manifiesto, sin probar                     |
 | Firefox          | 121            | 🟡 manifiesto alternativo incluido (`manifest.firefox.json`), sin probar |
@@ -31,8 +31,16 @@ Leyenda: ✅ probado · 🟡 parcialmente verificado o pendiente de prueba manua
 
 Qué significa «contrato verificado»: las peticiones exactas que hace la extensión (incluido el
 `Origin: chrome-extension://…` y el preflight de red privada) se prueban contra una API real con
-`scripts/smoke-api.ps1`. Lo que falta es cargar la extensión en un navegador y completar la lista
-de comprobación de [`extension-dev-mode.md`](extension-dev-mode.md#lista-de-comprobación-manual).
+`scripts/smoke-api.ps1`. Lo que falta es completar la lista de comprobación de
+[`extension-dev-mode.md`](extension-dev-mode.md#lista-de-comprobación-manual) en cada navegador con
+la app real.
+
+En la revisión de la extensión 0.4.0 (5 dic 2026) se añadieron 35 pruebas automáticas de contrato,
+modelo y empaquetado, y se ejecutó una prueba end-to-end del popup en Chrome 146 headless mediante
+CDP: la extensión se cargó sin excepciones, leyó colecciones, etiquetas y la selección de una página
+local, guardó con colección/etiquetas/nota, creó un highlight y reutilizó `PATCH` al guardar de nuevo
+contra una API simulada. La app real y la lista manual en Chrome, Edge, Brave y Firefox siguen
+pendientes.
 
 ## Cómo actualizar esta tabla
 

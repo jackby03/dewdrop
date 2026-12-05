@@ -1,8 +1,9 @@
 # Arquitectura
 
-Open Pocket gestiona **marcadores**: enlaces con título, etiquetas, notas y favorito. No incluye
-lector de artículos; el sitio se abre en el navegador del sistema. La extracción de texto existe,
-pero es opcional y está desactivada por defecto.
+Open Pocket es una **copia local de Raindrop.io**: marcadores con colecciones anidadas, etiquetas,
+descripción, highlights, portada y papelera. No incluye lector de artículos; el sitio se abre en el
+navegador del sistema. La extracción de texto y el archivo de la página existen, pero son opcionales
+y están desactivados por defecto.
 
 ## Principios
 
@@ -44,7 +45,7 @@ pero es opcional y está desactivada por defecto.
 
 | Crate           | Responsabilidad                                                                 |
 | --------------- | ------------------------------------------------------------------------------- |
-| `pocket-core`   | Modelo, lectura/escritura de la biblioteca, extracción, índice, Git, import/export. Sin interfaz ni red saliente salvo la descarga de artículos. |
+| `pocket-core`   | Modelo, lectura/escritura de la biblioteca, colecciones, highlights, extracción, índice, Git, assets, migración, import/export. Sin interfaz ni red saliente salvo descargas explícitas. |
 | `pocket-server` | API HTTP local: enrutado, token, CORS, ciclo de vida del servidor.               |
 | `pocket-app`    | Ventana nativa (eframe/egui), lector Markdown, ajustes, trabajos en segundo plano. |
 | `pocket-cli`    | Todo lo anterior sin ventana: añadir, buscar, exportar, sincronizar, servir.     |
@@ -52,6 +53,27 @@ pero es opcional y está desactivada por defecto.
 La especificación original hablaba de `desktop/` y `shared/`. En este repositorio el escritorio
 son cuatro crates (`crates/pocket-*`) porque el código se comparte entre la ventana, la API y la
 CLI; `shared/` mantiene lo que no es Rust (esquemas y fixtures).
+
+## Modelo v2
+
+El formato está especificado en [`data-format.md`](data-format.md) y congelado en el
+[ADR 0001](adr/0001-formato-v2.md). En resumen:
+
+- **`collections.json`** guarda el árbol completo (id, padre, orden, icono, color, vista). El
+  estado de la interfaz (expandido, scroll) vive en `.open-pocket/ui-state.json`.
+- **`article.json`** gana campos opcionales: `collectionId`, `description`, `type`, `cover`,
+  `favicon`, `highlights`, `trashedAt`, `broken` y `reminder`. `article.json` sigue en
+  `schemaVersion: 1`; `library.json` pasa a `2`, que es la barrera de versión.
+- **Unsorted y Trash son vistas**, no colecciones: `collectionId: null` y `trashedAt`. Así no hay
+  entidades del sistema que borrar o mover.
+- **`description` no es `excerpt`**: la primera la escribe el usuario; el segundo es el extracto
+  automático de `content.md` y se reconstruye.
+- **Assets** (`assets/covers`, `assets/favicons`) se descargan sólo por acción explícita y se
+  excluyen de Git por defecto. La biblioteca sigue siendo portable sin ellos.
+- **Migración v1 → v2** aditiva, con copia en `.open-pocket/backups/`, rutas `folder` convertidas
+  en colecciones sin reinterpretarlas y `folder` conservado como campo heredado.
+- **Índice**: memoria al arrancar; caché `redb` opcional (reconstruible) a partir de ~5 000
+  marcadores. Nunca es la fuente de verdad.
 
 ## Por qué Rust + egui
 
@@ -62,9 +84,9 @@ CLI; `shared/` mantiene lo que no es Rust (esquemas y fixtures).
 | Electron                        | Ecosistema enorme.                                          | 100+ MB, Node y Chromium embebidos para leer texto.          |
 | Servidor local + navegador      | Cero toolchain adicional.                                   | No es una aplicación de escritorio; pestañas y permisos del navegador. |
 
-La interfaz sigue el lenguaje visual de Pocket: superficie neutra, un único acento rojo, tarjetas
-redondeadas y tipografía del sistema. Como no hay lector, el panel derecho muestra los metadatos
-del marcador y un botón para abrirlo en el navegador.
+La interfaz parte del lenguaje visual actual (superficie neutra, un único acento, tarjetas
+redondeadas y tipografía del sistema) pero adopta el layout de tres paneles de Raindrop: sidebar de
+colecciones, lista o tarjetas y detalle con descripción, colección, etiquetas, highlights y notas.
 
 ## Por qué una API HTTP local y no *native messaging*
 
@@ -144,16 +166,33 @@ Chromium, Vivaldi u Opera:
 
 Firefox usa SQLite (`places.sqlite`), así que su vía es exportar a HTML e importarlo.
 
+## Importación y exportación de Raindrop
+
+`import/raindrop.rs` lee el HTML de export, el CSV y el JSON de la API de Raindrop. Conserva el
+árbol de colecciones, la descripción (el `excerpt` de Raindrop se mapea a `description`), notas,
+etiquetas, favorito, fechas, portada y highlights cuando vienen. Previsualiza los recuentos antes
+de escribir e importa de forma idempotente por URL normalizada.
+
+El export de vuelta ofrece HTML, CSV y JSON con las mismas reglas; la ida y vuelta se prueba con
+fixtures reales. Los navegadores siguen importando el HTML por su menú habitual.
+
 ## Búsqueda e índice
 
 El índice es una caché en memoria: una lista de documentos con los campos aplanados y su texto
-plano. Se construye al abrir la biblioteca y se refresca con una huella (SHA-256 de
-`id + updatedAt + status + contentHash`).
+plano. Con 10 000 marcadores, reconstruirlo en cada arranque no cumple el presupuesto
+([ADR 0002](adr/0002-indice-persistente.md)): se persiste en `.open-pocket/index.redb`, se carga
+primero para que la ventana responda y después se reconcilia en segundo plano por `(mtime, tamaño)`
+leyendo sólo lo cambiado. La caché es reconstruible y nunca la fuente de verdad.
 
-- Consulta: todos los términos deben aparecer (AND), insensible a mayúsculas y acentos tal como
-  estén escritos.
-- Ranking: peso 6 para el título, 4 etiquetas, 3 notas, 2 URL, 1 cuerpo; desempate por fecha.
-- Filtros: etiqueta, estado, favoritos, ocultar archivados.
+- Consulta libre: todos los términos deben aparecer (AND), insensible a mayúsculas y acentos tal
+  como estén escritos.
+- Sintaxis v2 (`search/query.rs`): `#etiqueta`, `"frase exacta"`, `collection:`, `domain:`,
+  `type:`, `created:>=YYYY-MM-DD`, `updated:`, `is:favorite|unsorted|trash`,
+  `has:highlight`, `highlight:"texto"` y `-palabra` para excluir.
+- Ranking: título 6, etiquetas 4, descripción y notas 3, URL 2, highlight 2, cuerpo 1; desempate
+  por fecha.
+- Filtros: etiqueta, colección (incluido su subárbol), estado, favoritos, archivados y papelera.
+- Objetivo: menos de 100 ms con 10 000 marcadores y debounce de 150 ms.
 - Reconstruible: `pocket reindex`, Ajustes → Reconstruir índice, o borrar `.open-pocket/`.
 
 **Decisión: sin SQLite.** El MVP compila sin dependencias en C (ver más abajo), y a esta escala
@@ -177,8 +216,11 @@ Consecuencia práctica: en Linux hace falta OpenSSL instalado (habitual) y no ha
 ## Consistencia y errores
 
 - Escritura atómica: temporal en el mismo directorio + `rename`; `article.json` al final.
+- `collections.json` se escribe entero de forma atómica: mover o reordenar es una sola escritura.
+- La migración v1 → v2 hace copia previa, es idempotente y actualiza `library.json` al final.
 - Los errores se modelan en un enum con `code()` estable (`invalid_url`, `not_found`,
-  `sync_conflict`, `git_unavailable`…), que la API traduce a códigos HTTP y la CLI a mensajes.
+  `sync_conflict`, `git_unavailable`, `collection_not_found`, `collection_cycle`,
+  `highlight_not_found`…), que la API traduce a códigos HTTP y la CLI a mensajes.
 - La sincronización nunca fuerza: ante conflictos hace `merge --abort` y devuelve los ficheros en
   conflicto, dejando la copia local intacta.
 

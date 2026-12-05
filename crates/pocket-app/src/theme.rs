@@ -83,8 +83,6 @@ pub struct Look {
     pub palette: Palette,
     /// Big titles (details pane, dialogs).
     pub heading_large: FontId,
-    /// Row title in the library list.
-    pub list_title: FontId,
     pub mono: FontId,
     /// Interface text.
     pub ui: FontId,
@@ -182,7 +180,6 @@ pub fn apply(ctx: &Context, preference: ThemePreference) -> Look {
     Look {
         palette,
         heading_large: FontId::new(23.0, sans.clone()),
-        list_title: FontId::new(16.0, sans.clone()),
         mono: FontId::new(13.0, mono),
         ui: FontId::new(14.0, sans.clone()),
         ui_small: FontId::new(12.5, sans),

@@ -1,110 +1,11 @@
 //! Modal dialogs: add a URL, settings and delete confirmation.
 
-use egui::{Align, CornerRadius, Key, Layout, Margin, RichText, ScrollArea, TextEdit, Ui, vec2};
+use egui::{Align, CornerRadius, Layout, Margin, RichText, ScrollArea, TextEdit, Ui, vec2};
 use pocket_core::VERSION;
 use pocket_core::config::{SyncProvider, Theme as ThemeChoice, is_loopback_host};
 
 use crate::app::{Action, PocketApp, SettingsTab};
 use crate::ui::hairline;
-
-/// Dialog to save a new URL.
-pub fn add_dialog(ctx: &egui::Context, app: &mut PocketApp) {
-    let look = app.look().clone();
-    let palette = look.palette;
-    let mut url = std::mem::take(app.add_url_mut());
-    let mut tags = std::mem::take(app.add_tags_mut());
-    let message = app.add_state().2.cloned();
-    let mut submit = false;
-    let mut cancel = false;
-
-    let frame = egui::Frame::NONE
-        .fill(palette.card)
-        .corner_radius(CornerRadius::same(16))
-        .inner_margin(Margin::same(24))
-        .stroke(egui::Stroke::new(1.0, palette.line));
-
-    egui::Modal::new(egui::Id::new("add-modal"))
-        .frame(frame)
-        .show(ctx, |ui| {
-            ui.set_width(470.0);
-            ui.spacing_mut().item_spacing.y = 12.0;
-            ui.label(
-                RichText::new("Guardar un marcador")
-                    .font(look.heading_large.clone())
-                    .color(palette.ink),
-            );
-            ui.label(
-                RichText::new(
-                    "Pega la dirección y, si quieres, etiquétala. Se guarda el enlace en tu \
-                     biblioteca; se abre en el navegador con un clic.",
-                )
-                .font(look.ui_small.clone())
-                .color(palette.ink_soft),
-            );
-
-            let url_id = egui::Id::new("add-url");
-            let response = ui.add(
-                TextEdit::singleline(&mut url)
-                    .id(url_id)
-                    .hint_text("https://ejemplo.com/articulo")
-                    .desired_width(f32::INFINITY)
-                    .margin(Margin::symmetric(10, 8)),
-            );
-            if ui.memory(|memory| memory.focused().is_none()) {
-                response.request_focus();
-            }
-            if response.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
-                submit = true;
-            }
-
-            ui.add(
-                TextEdit::singleline(&mut tags)
-                    .hint_text("etiquetas separadas por comas (opcional)")
-                    .desired_width(f32::INFINITY)
-                    .margin(Margin::symmetric(10, 8)),
-            );
-
-            if let Some((text, is_error)) = &message {
-                ui.label(RichText::new(text).small().color(if *is_error {
-                    palette.error
-                } else {
-                    palette.ink_soft
-                }));
-            }
-
-            ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let save = ui.add_enabled(
-                        !url.trim().is_empty(),
-                        egui::Button::new(RichText::new("Guardar").color(palette.paper))
-                            .fill(palette.accent)
-                            .corner_radius(CornerRadius::same(9))
-                            .min_size(vec2(96.0, 32.0)),
-                    );
-                    if save.clicked() || (submit && !url.trim().is_empty()) {
-                        submit = true;
-                    }
-                    if ui.button("Cancelar").clicked() {
-                        cancel = true;
-                    }
-                });
-            });
-        });
-
-    *app.add_url_mut() = url.clone();
-    *app.add_tags_mut() = tags.clone();
-
-    if submit {
-        app.push(Action::AddArticle {
-            url: url.trim().to_string(),
-            tags: pocket_core::service::parse_tag_input(&tags),
-        });
-    }
-    if cancel {
-        app.push(Action::CloseAdd);
-    }
-}
 
 /// Settings modal.
 pub fn settings(ctx: &egui::Context, app: &mut PocketApp) {
@@ -176,7 +77,10 @@ pub fn settings(ctx: &egui::Context, app: &mut PocketApp) {
                     ui.set_width(540.0);
                     ScrollArea::vertical()
                         .id_salt("settings-scroll")
-                        .max_height(420.0)
+                        .max_height(520.0)
+                        .scroll_bar_visibility(
+                            egui::scroll_area::ScrollBarVisibility::AlwaysVisible,
+                        )
                         .auto_shrink([false, false])
                         .show(ui, |ui| match tab {
                             SettingsTab::Library => {
@@ -610,6 +514,51 @@ fn data_tab(
             .desired_width(f32::INFINITY)
             .hint_text("ruta del fichero o carpeta"),
     );
+    ui.add_space(10.0);
+    ui.label(RichText::new("Raindrop").strong());
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new(
+            "Importa el HTML, CSV o JSON que exporta Raindrop.io (Ajustes → Exportar) y vuelve a \
+             exportar en los mismos formatos. Se conservan colecciones, etiquetas, notas y highlights.",
+        )
+        .small()
+        .color(palette.ink_soft),
+    );
+    ui.add_space(6.0);
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("Importar de Raindrop…").clicked() {
+            actions.push(Action::ImportRaindrop(std::path::PathBuf::from(
+                data_path.clone(),
+            )));
+        }
+        if ui.button("Exportar JSON de Raindrop").clicked() {
+            let mut path = std::path::PathBuf::from(data_path.as_str());
+            path.set_extension("json");
+            actions.push(Action::ExportRaindropJson(path));
+        }
+        if ui.button("Exportar CSV de Raindrop").clicked() {
+            let mut path = std::path::PathBuf::from(data_path.as_str());
+            path.set_extension("csv");
+            actions.push(Action::ExportRaindropCsv(path));
+        }
+        if ui.button("Exportar TXT de Raindrop").clicked() {
+            let mut path = std::path::PathBuf::from(data_path.as_str());
+            path.set_extension("txt");
+            actions.push(Action::ExportRaindropTxt(path));
+        }
+    });
+    ui.add_space(12.0);
+    ui.label(RichText::new("Exportar a cualquier navegador").strong());
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new(
+            "El HTML de marcadores lo importan Chrome, Edge, Brave y Firefox desde «Importar \
+             marcadores → Archivo HTML». Se agrupa por etiqueta.",
+        )
+        .small()
+        .color(palette.ink_soft),
+    );
     ui.add_space(8.0);
     ui.horizontal_wrapped(|ui| {
         if ui.button("Exportar para navegadores (HTML)").clicked() {
@@ -644,73 +593,12 @@ fn data_tab(
     ui.add_space(10.0);
     ui.label(
         RichText::new(
-            "Qué se guarda: título, URL, etiquetas, notas, favorito y fechas. Nada más. \
-             La configuración (token incluido) vive fuera de la biblioteca.",
+            "Qué se guarda: título, URL, descripción, notas, colección, etiquetas, highlights, \
+             portada y fechas. Nada más. La configuración (token incluido) vive fuera de la biblioteca.",
         )
         .small()
         .color(palette.ink_faint),
     );
-}
-
-/// Confirmation dialog for deletion.
-pub fn delete_dialog(ctx: &egui::Context, app: &mut PocketApp) {
-    let look = app.look().clone();
-    let palette = look.palette;
-    let title = app.pending_delete_title().unwrap_or_default();
-    let id = app.pending_delete_id();
-    let mut confirm = false;
-    let mut cancel = false;
-
-    let frame = egui::Frame::NONE
-        .fill(palette.card)
-        .corner_radius(CornerRadius::same(14))
-        .inner_margin(Margin::same(22))
-        .stroke(egui::Stroke::new(1.0, palette.line));
-
-    egui::Modal::new(egui::Id::new("delete-modal"))
-        .frame(frame)
-        .show(ctx, |ui| {
-            ui.set_width(420.0);
-            ui.label(
-                RichText::new("¿Eliminar el artículo?")
-                    .font(look.heading_large.clone())
-                    .color(palette.ink),
-            );
-            ui.add_space(6.0);
-            ui.label(
-                RichText::new(format!(
-                    "«{title}» se borrará de la biblioteca (article.json y content.md). \
-                     Esta acción no se puede deshacer."
-                ))
-                .font(look.ui_small.clone())
-                .color(palette.ink_soft),
-            );
-            ui.add_space(14.0);
-            ui.horizontal(|ui| {
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui
-                        .add(
-                            egui::Button::new(RichText::new("Eliminar").color(palette.paper))
-                                .fill(palette.error)
-                                .corner_radius(CornerRadius::same(8)),
-                        )
-                        .clicked()
-                    {
-                        confirm = true;
-                    }
-                    if ui.button("Cancelar").clicked() {
-                        cancel = true;
-                    }
-                });
-            });
-        });
-
-    if confirm && let Some(id) = id {
-        app.push(Action::Delete(id));
-    }
-    if cancel || (confirm && app.pending_delete_id().is_none()) {
-        app.push(Action::CancelDelete);
-    }
 }
 
 /// Library health: duplicate pages and repeated sites.

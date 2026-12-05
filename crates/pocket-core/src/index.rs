@@ -14,8 +14,40 @@ use serde::Serialize;
 
 use crate::error::Result;
 use crate::library::Library;
-use crate::model::{Article, Status};
+use crate::model::{Article, ArticleKind, Status};
 use crate::text;
+
+/// A date boundary in a search query.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DateBound {
+    /// RFC 3339 timestamp in UTC.
+    pub value: String,
+    /// Whether the boundary itself matches.
+    pub inclusive: bool,
+}
+
+impl DateBound {
+    /// Whether `candidate` (RFC 3339) satisfies this lower bound.
+    #[must_use]
+    pub fn accepts_after(&self, candidate: &str) -> bool {
+        if self.inclusive {
+            candidate >= self.value.as_str()
+        } else {
+            candidate > self.value.as_str()
+        }
+    }
+
+    /// Whether `candidate` (RFC 3339) satisfies this upper bound.
+    #[must_use]
+    pub fn accepts_before(&self, candidate: &str) -> bool {
+        if self.inclusive {
+            candidate <= self.value.as_str()
+        } else {
+            candidate < self.value.as_str()
+        }
+    }
+}
+
 /// One search result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,6 +57,8 @@ pub struct SearchHit {
     pub url: String,
     pub score: i64,
     pub snippet: String,
+    /// Description written by the user (not the automatic excerpt).
+    pub description: String,
     /// `savedAt` of the article, used as a stable chronological tiebreaker.
     pub saved_at: String,
     pub status: Status,
@@ -32,8 +66,23 @@ pub struct SearchHit {
     pub favorite: bool,
     /// Host of the URL, without `www.`.
     pub domain: String,
-    /// Folder path, when set.
+    /// Folder path, when set (v1 compatibility mirror).
     pub folder: Option<String>,
+    /// Collection identifier; `None` means Unsorted.
+    pub collection_id: Option<String>,
+    /// Resolved collection path (`Seguridad/Hacking`), when known.
+    pub collection_path: Option<String>,
+    /// Kind of resource, serialized as `type`.
+    #[serde(rename = "type")]
+    pub kind: ArticleKind,
+    /// Whether the bookmark is in the trash.
+    pub trashed: bool,
+    /// Number of highlights.
+    pub highlight_count: usize,
+    /// Relative cover path, when stored.
+    pub cover: Option<String>,
+    /// Relative favicon path, when stored.
+    pub favicon: Option<String>,
     pub word_count: u32,
     pub reading_minutes: u32,
 }
@@ -43,20 +92,44 @@ pub struct SearchHit {
 pub struct SearchQuery {
     /// Free text; every term must appear somewhere in the article.
     pub text: String,
+    /// Exact phrases that must appear verbatim.
+    pub phrases: Vec<String>,
+    /// Terms that must not appear anywhere.
+    pub exclude: Vec<String>,
     /// All these tags must be present.
     pub tags: Vec<String>,
+    /// None of these tags may be present.
+    pub exclude_tags: Vec<String>,
     /// Restrict to one status.
     pub status: Option<Status>,
     /// Restrict to favorites (`Some(true)`) or non-favorites (`Some(false)`).
     pub favorite: Option<bool>,
-    /// Restrict to a folder and its descendants.
+    /// Restrict to a folder path, collection name or id, with descendants.
+    pub collection: Option<String>,
+    /// Restrict to a folder and its descendants (v1 alias of `collection`).
     pub folder: Option<String>,
     /// Restrict to one host.
     pub domain: Option<String>,
-    /// Restrict to bookmarks without a folder.
+    /// Restrict to one resource kind.
+    pub kind: Option<ArticleKind>,
+    /// Restrict to bookmarks without a collection.
     pub unfiled: bool,
     /// Exclude archived articles when set.
     pub hide_archived: bool,
+    /// Lower and upper bounds on `savedAt` (`created:` in the grammar).
+    pub created_after: Option<DateBound>,
+    pub created_before: Option<DateBound>,
+    /// Lower and upper bounds on `updatedAt`.
+    pub updated_after: Option<DateBound>,
+    pub updated_before: Option<DateBound>,
+    /// `Some(true)` shows only trash, `Some(false)` hides it; `None` hides it.
+    pub trash: Option<bool>,
+    /// Only bookmarks with at least one highlight.
+    pub has_highlight: bool,
+    /// Only bookmarks with a highlight containing this text.
+    pub highlight_text: Option<String>,
+    /// Only broken links.
+    pub broken: Option<bool>,
     /// Maximum number of results (defaults to 100).
     pub limit: usize,
 }
@@ -97,6 +170,13 @@ struct Document {
     favorite: bool,
     tags: Vec<String>,
     folder: Option<String>,
+    collection_id: Option<String>,
+    kind: ArticleKind,
+    trashed: bool,
+    broken: bool,
+    highlight_count: usize,
+    cover: Option<String>,
+    favicon: Option<String>,
     domain: String,
     word_count: u32,
     body: String,
@@ -104,6 +184,9 @@ struct Document {
     url_lc: String,
     tags_lc: String,
     notes_lc: String,
+    description_lc: String,
+    highlights_lc: String,
+    description: String,
     body_lc: String,
     haystack: String,
 }
@@ -113,14 +196,22 @@ impl Document {
         let body = text::markdown_to_plain(markdown);
         let tags_lc = article.tags.join(" ").to_lowercase();
         let folder = article.folder.clone();
+        let collection_id = article.collection_id.clone();
         let domain = article.domain();
         let notes_lc = article.notes.to_lowercase();
+        let description_lc = article.description.to_lowercase();
         let title_lc = article.title.to_lowercase();
         let url_lc = article.url.to_lowercase();
         let body_lc = body.to_lowercase();
+        let highlights_lc = article.highlights_text().to_lowercase();
         let folder_lc = folder.clone().unwrap_or_default().to_lowercase();
+        let excerpt_lc = article
+            .excerpt
+            .as_deref()
+            .unwrap_or_default()
+            .to_lowercase();
         let haystack = format!(
-            "{title_lc} {url_lc} {tags_lc} {folder_lc} {domain} {notes_lc} {body_lc} {}",
+            "{title_lc} {url_lc} {tags_lc} {folder_lc} {domain} {notes_lc} {description_lc} {excerpt_lc} {highlights_lc} {body_lc} {}",
             article
                 .site_name
                 .as_deref()
@@ -137,6 +228,13 @@ impl Document {
             favorite: article.favorite,
             tags: article.tags.clone(),
             folder,
+            collection_id,
+            kind: article.kind,
+            trashed: article.is_trashed(),
+            broken: article.broken,
+            highlight_count: article.highlight_count(),
+            cover: article.cover.clone(),
+            favicon: article.favicon.clone(),
             domain,
             word_count: article.word_count.unwrap_or(0),
             body,
@@ -144,6 +242,9 @@ impl Document {
             url_lc,
             tags_lc,
             notes_lc,
+            description_lc,
+            highlights_lc,
+            description: article.description.clone(),
             body_lc,
             haystack,
         }
@@ -156,6 +257,7 @@ pub struct SearchIndex {
     docs: Vec<Document>,
     fingerprint: Option<String>,
     rebuilt_at: Option<String>,
+    collections: crate::collections::CollectionTree,
 }
 
 impl SearchIndex {
@@ -186,8 +288,15 @@ impl SearchIndex {
         }
     }
 
+    /// Replace the collection tree used to resolve paths, without touching the
+    /// documents. Called after a collection rename or a refresh.
+    pub fn set_collections(&mut self, collections: crate::collections::CollectionTree) {
+        self.collections = collections;
+    }
+
     /// Drop the index and rebuild it from the library files.
     pub fn rebuild(&mut self, library: &Library) -> Result<usize> {
+        self.collections = crate::collections::CollectionTree::load(library).unwrap_or_default();
         let (stored, warnings) = library.read_all();
         for warning in &warnings {
             log::warn!("índice: {warning}");
@@ -245,54 +354,133 @@ impl SearchIndex {
             .iter()
             .filter_map(|tag| text::normalize_tag(tag))
             .collect();
+        let excluded_tags: Vec<String> = query
+            .exclude_tags
+            .iter()
+            .filter_map(|tag| text::normalize_tag(tag))
+            .collect();
+        let phrases_lc: Vec<String> = query
+            .phrases
+            .iter()
+            .map(|phrase| phrase.trim().to_lowercase())
+            .filter(|phrase| !phrase.is_empty())
+            .collect();
+        let excluded_lc: Vec<String> = query
+            .exclude
+            .iter()
+            .map(|term| term.trim().to_lowercase())
+            .filter(|term| !term.is_empty())
+            .collect();
+        let collection = query
+            .collection
+            .as_deref()
+            .or(query.folder.as_deref())
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
         let limit = if query.limit == 0 { 100 } else { query.limit };
 
         let mut hits: Vec<SearchHit> = self
             .docs
             .iter()
             .filter(|doc| terms.iter().all(|term| doc.haystack.contains(term)))
+            .filter(|doc| {
+                phrases_lc
+                    .iter()
+                    .all(|phrase| doc.haystack.contains(phrase))
+            })
+            .filter(|doc| excluded_lc.iter().all(|term| !doc.haystack.contains(term)))
             .filter(|doc| wanted_tags.iter().all(|tag| doc.tags.contains(tag)))
+            .filter(|doc| excluded_tags.iter().all(|tag| !doc.tags.contains(tag)))
             .filter(|doc| query.status.is_none_or(|status| doc.status == status))
             .filter(|doc| {
                 query
                     .favorite
                     .is_none_or(|favorite| doc.favorite == favorite)
             })
-            .filter(|doc| match (&query.folder, &doc.folder) {
-                (None, _) => true,
-                (Some(wanted), Some(folder)) => {
-                    folder == wanted || folder.starts_with(&format!("{wanted}/"))
-                }
-                (Some(_), None) => false,
+            .filter(|doc| collection.is_none_or(|wanted| self.collection_matches(doc, wanted)))
+            .filter(|doc| {
+                !query.unfiled
+                    || doc.collection_id.is_none()
+                    || !self
+                        .collections
+                        .contains(doc.collection_id.as_deref().unwrap_or_default())
             })
-            .filter(|doc| !query.unfiled || doc.folder.is_none())
             .filter(|doc| match &query.domain {
-                Some(domain) => &doc.domain == domain,
+                Some(domain) => doc.domain.eq_ignore_ascii_case(domain),
                 None => true,
             })
+            .filter(|doc| query.kind.is_none_or(|kind| doc.kind == kind))
+            .filter(|doc| match query.trash {
+                Some(true) => doc.trashed,
+                Some(false) | None => !doc.trashed,
+            })
+            .filter(|doc| !query.has_highlight || doc.highlight_count > 0)
+            .filter(|doc| {
+                query
+                    .highlight_text
+                    .as_deref()
+                    .is_none_or(|needle| doc.highlights_lc.contains(&needle.to_lowercase()))
+            })
+            .filter(|doc| query.broken.is_none_or(|broken| doc.broken == broken))
+            .filter(|doc| {
+                query
+                    .created_after
+                    .as_ref()
+                    .is_none_or(|bound| bound.accepts_after(&doc.saved_at))
+            })
+            .filter(|doc| {
+                query
+                    .created_before
+                    .as_ref()
+                    .is_none_or(|bound| bound.accepts_before(&doc.saved_at))
+            })
+            .filter(|doc| {
+                query
+                    .updated_after
+                    .as_ref()
+                    .is_none_or(|bound| bound.accepts_after(&doc.updated_at))
+            })
+            .filter(|doc| {
+                query
+                    .updated_before
+                    .as_ref()
+                    .is_none_or(|bound| bound.accepts_before(&doc.updated_at))
+            })
             .filter(|doc| !(query.hide_archived && doc.status == Status::Archived))
-            .map(|doc| SearchHit {
-                id: doc.id.clone(),
-                title: doc.title.clone(),
-                url: doc.url.clone(),
-                score: score(&terms, doc),
-                snippet: if terms.is_empty() {
-                    text::excerpt(&doc.body, 220)
-                } else {
-                    text::snippet(&doc.body, &terms, 120)
-                },
-                saved_at: doc.saved_at.clone(),
-                status: doc.status,
-                tags: doc.tags.clone(),
-                favorite: doc.favorite,
-                domain: doc.domain.clone(),
-                folder: doc.folder.clone(),
-                word_count: doc.word_count,
-                reading_minutes: text::reading_minutes(doc.word_count),
+            .map(|doc| {
+                let snippet_terms: Vec<String> =
+                    terms.iter().chain(phrases_lc.iter()).cloned().collect();
+                SearchHit {
+                    id: doc.id.clone(),
+                    title: doc.title.clone(),
+                    url: doc.url.clone(),
+                    score: score(&snippet_terms, doc),
+                    snippet: if snippet_terms.is_empty() {
+                        text::excerpt(&doc.body, 220)
+                    } else {
+                        text::snippet(&doc.body, &snippet_terms, 120)
+                    },
+                    description: doc.description.clone(),
+                    saved_at: doc.saved_at.clone(),
+                    status: doc.status,
+                    tags: doc.tags.clone(),
+                    favorite: doc.favorite,
+                    domain: doc.domain.clone(),
+                    folder: doc.folder.clone(),
+                    collection_id: self.effective_collection_id(doc),
+                    collection_path: self.document_collection_path(doc),
+                    kind: doc.kind,
+                    trashed: doc.trashed,
+                    highlight_count: doc.highlight_count,
+                    cover: doc.cover.clone(),
+                    favicon: doc.favicon.clone(),
+                    word_count: doc.word_count,
+                    reading_minutes: text::reading_minutes(doc.word_count),
+                }
             })
             .collect();
 
-        if terms.is_empty() {
+        if terms.is_empty() && phrases_lc.is_empty() {
             hits.sort_by(|a, b| b.saved_at.cmp(&a.saved_at));
         } else {
             hits.sort_by(|a, b| {
@@ -303,6 +491,44 @@ impl SearchIndex {
         }
         hits.truncate(limit);
         hits
+    }
+
+    /// Resolve the collection path for a document, falling back to the v1
+    /// `folder` mirror when the collection file is stale or missing.
+    fn document_collection_path(&self, doc: &Document) -> Option<String> {
+        match doc.collection_id.as_deref() {
+            Some(id) => self.collections.path(id).ok(),
+            None => doc.folder.clone(),
+        }
+    }
+
+    fn effective_collection_id(&self, doc: &Document) -> Option<String> {
+        doc.collection_id
+            .as_deref()
+            .filter(|id| self.collections.contains(id))
+            .map(str::to_string)
+    }
+
+    fn collection_matches(&self, doc: &Document, wanted: &str) -> bool {
+        let wanted = wanted.trim().trim_matches('/').to_lowercase();
+        if wanted.is_empty() {
+            return true;
+        }
+        if doc
+            .collection_id
+            .as_deref()
+            .is_some_and(|id| self.collections.contains(id) && id.eq_ignore_ascii_case(&wanted))
+        {
+            return true;
+        }
+        let Some(folder) = self.document_collection_path(doc) else {
+            return false;
+        };
+        let folder = folder.to_lowercase();
+        folder == wanted
+            || folder.starts_with(&format!("{wanted}/"))
+            || folder.ends_with(&format!("/{wanted}"))
+            || folder.contains(&format!("/{wanted}/"))
     }
 
     /// Total words across the index, used by the statistics footer.
@@ -328,6 +554,8 @@ fn score(terms: &[String], doc: &Document) -> i64 {
         total += count_occurrences(&doc.title_lc, term) * 6;
         total += count_occurrences(&doc.tags_lc, term) * 4;
         total += count_occurrences(&doc.notes_lc, term) * 3;
+        total += count_occurrences(&doc.description_lc, term) * 3;
+        total += count_occurrences(&doc.highlights_lc, term) * 3;
         total += count_occurrences(&doc.url_lc, term) * 2;
         total += count_occurrences(&doc.body_lc, term);
     }
@@ -349,6 +577,10 @@ pub fn fingerprint(library: &Library) -> String {
 
     let scan = library.scan();
     let mut hasher = Sha256::new();
+    if let Ok(collections) = std::fs::read(library.collections_path()) {
+        hasher.update(collections);
+        hasher.update(b"\n");
+    }
     for article in &scan.articles {
         hasher.update(article.id.as_bytes());
         hasher.update(b"\0");
@@ -583,6 +815,30 @@ mod tests {
         let hits = index.search(&SearchQuery::all());
         assert_eq!(hits[0].title, "Nuevo");
         assert_eq!(hits[1].title, "Viejo");
+    }
+
+    #[test]
+    fn an_unknown_collection_is_treated_as_unsorted() {
+        let (_tmp, library, mut index) = fixture();
+        let mut article = save(
+            &library,
+            "Huérfano",
+            "cuerpo",
+            &[],
+            "https://example.com/orphan",
+        );
+        article.collection_id = Some("c_deadbeef".into());
+        library.save_metadata(&mut article).unwrap();
+        index.rebuild(&library).unwrap();
+
+        let query = SearchQuery {
+            unfiled: true,
+            ..SearchQuery::default()
+        };
+        let hits = index.search(&query);
+        assert_eq!(hits.len(), 1);
+        assert!(hits[0].collection_id.is_none());
+        assert!(hits[0].collection_path.is_none());
     }
 
     #[test]

@@ -1,0 +1,5 @@
+id,title,note,excerpt,url,folder,tags,created,cover,highlights
+101,"Rust, el lenguaje de sistemas",nota personal,Una guía completa de Rust,https://example.com/rust,Desarrollo/Rust,"rust,sistemas,memoria",2025-01-02T03:04:05Z,https://cdn.example.com/rust.jpg,"[{""id"":""h_101"",""text"":""sin recolector de basura"",""note"":""clave del modelo"",""color"":""green"",""created"":""2025-01-02T03:10:00Z""}]"
+102,Hack The Box,,"Plataforma de práctica",https://example.com/htb,Seguridad/Hacking,"ctf,pentest",2025-02-03T00:00:00Z,,
+103,Café de especialidad,Probar el de Etiopía,,https://example.com/cafe,Comida/Café,lectura,2025-03-04T12:30:00Z,,
+104,Enlace suelto,,,https://example.com/suelto,,,2025-04-05T00:00:00Z,,

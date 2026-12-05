@@ -49,7 +49,13 @@ artículo y no descarte el candidato por falta de texto.</p>
 </body></html>"#;
 
 fn app() -> (tempfile::TempDir, Router) {
-    let dir = tempfile::tempdir().expect("temp dir");
+    // Keep fixtures under Cargo's target directory: the system TEMP may be
+    // restricted for the test process.
+    let base = option_env!("CARGO_TARGET_TMPDIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    std::fs::create_dir_all(&base).expect("target tmp");
+    let dir = tempfile::tempdir_in(base).expect("temp dir");
     let mut settings = AppConfig {
         library_dir: dir.path().join("library"),
         ..AppConfig::default()

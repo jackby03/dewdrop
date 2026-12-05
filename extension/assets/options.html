@@ -61,9 +61,19 @@
           <span class="hint">Separadas por comas. Se añaden a cada artículo guardado.</span>
         </label>
         <label class="field">
+          <span class="label">Color de resaltado por defecto</span>
+          <select id="default-highlight-color"></select>
+          <span class="hint">Se usa al guardar una selección desde el menú contextual o con el atajo.</span>
+        </label>
+        <label class="field">
           <span class="label">Tiempo máximo de espera (segundos)</span>
           <input id="timeout" type="number" min="5" max="120" step="1" />
         </label>
+        <p class="hint">
+          Atajos: <strong>Alt+Shift+S</strong> guarda la página y <strong>Alt+Shift+H</strong>
+          guarda y resalta la selección. La colección se elige en la ventana de la extensión;
+          el menú contextual guarda en «Sin clasificar».
+        </p>
       </section>
 
       <footer class="sheet-footer">

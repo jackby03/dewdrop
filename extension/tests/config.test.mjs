@@ -5,7 +5,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DEFAULT_SETTINGS, normalize, parseTags } from "../dist/config.js";
+import {
+  DEFAULT_SETTINGS,
+  isHighlightColor,
+  mergeTags,
+  normalize,
+  parseTags,
+} from "../dist/config.js";
 
 test("normalize trims the base URL and removes trailing slashes", () => {
   const settings = normalize({ ...DEFAULT_SETTINGS, baseUrl: "  http://127.0.0.1:47821///  " });
@@ -47,4 +53,23 @@ test("default settings point at loopback", () => {
   assert.match(DEFAULT_SETTINGS.baseUrl, /^http:\/\/127\.0\.0\.1:\d+$/);
   assert.equal(DEFAULT_SETTINGS.token, "");
   assert.equal(DEFAULT_SETTINGS.sendHtml, false);
+});
+
+test("default tags come before the ones typed in the popup", () => {
+  assert.deepEqual(mergeTags(["#Lectura"], ["rust", "lectura "]), ["lectura", "rust"]);
+});
+
+test("the highlight colour is validated and falls back to yellow", () => {
+  assert.equal(DEFAULT_SETTINGS.defaultHighlightColor, "yellow");
+  assert.equal(
+    normalize({ ...DEFAULT_SETTINGS, defaultHighlightColor: "blue" }).defaultHighlightColor,
+    "blue",
+  );
+  assert.equal(
+    normalize({ ...DEFAULT_SETTINGS, defaultHighlightColor: "chartreuse" })
+      .defaultHighlightColor,
+    "yellow",
+  );
+  assert.equal(isHighlightColor("purple"), true);
+  assert.equal(isHighlightColor("violet"), false);
 });

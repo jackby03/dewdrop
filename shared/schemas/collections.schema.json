@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-pocket.local/schemas/collections.schema.json",
+  "title": "collections.json",
+  "description": "Árbol de colecciones de una biblioteca Open Pocket v2. Unsorted y Trash son vistas y no se guardan aquí.",
+  "type": "object",
+  "required": ["schemaVersion", "collections"],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "collections": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/collection" }
+    }
+  },
+  "$defs": {
+    "collection": {
+      "type": "object",
+      "required": ["id", "title", "parentId", "sort", "createdAt", "updatedAt"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^c_[0-9a-f]{8}$",
+          "description": "Identificador inmutable."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "parentId": {
+          "type": ["string", "null"],
+          "pattern": "^c_[0-9a-f]{8}$",
+          "description": "Colección padre; null = raíz."
+        },
+        "sort": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Orden entre hermanas; se renumera al mover."
+        },
+        "icon": {
+          "type": ["string", "null"],
+          "maxLength": 32
+        },
+        "color": {
+          "type": ["string", "null"],
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "view": {
+          "type": ["string", "null"],
+          "enum": ["list", "simple", "grid", "masonry", null]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Open Pocket",
-  "version": "0.3.2",
-  "description": "Guarda la página actual en tu biblioteca local de Open Pocket. Sin cuentas y sin servidores.",
+  "version": "0.4.0",
+  "description": "Guarda la página actual, elige colección, añade etiquetas y nota, y resalta la selección. Todo en tu Open Pocket local.",
   "homepage_url": "https://github.com/open-pocket/open-pocket",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["activeTab", "scripting", "storage", "menus"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
   "background": {
     "scripts": ["background.js"],
@@ -14,6 +14,20 @@
     "gecko": {
       "id": "open-pocket@local",
       "strict_min_version": "121.0"
+    }
+  },
+  "commands": {
+    "save-page": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Guardar la página actual en Open Pocket"
+    },
+    "highlight-selection": {
+      "suggested_key": {
+        "default": "Alt+Shift+H"
+      },
+      "description": "Guardar y resaltar la selección"
     }
   },
   "action": {

@@ -5,11 +5,17 @@
  * is sent only to the loopback API.
  */
 
-import { health } from "./api.js";
+import { asFailure, health, isUnsupported, listCollections } from "./api.js";
 import type { ApiFailure } from "./api.js";
-import { asFailure } from "./api.js";
-import { loadSettings, normalize, parseTags, saveSettings } from "./config.js";
-import type { Settings } from "./config.js";
+import {
+  HIGHLIGHT_COLORS,
+  HIGHLIGHT_COLOR_LABELS,
+  loadSettings,
+  normalize,
+  parseTags,
+  saveSettings,
+} from "./config.js";
+import type { HighlightColorName, Settings } from "./config.js";
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -25,16 +31,25 @@ async function main(): Promise<void> {
   const reveal = element<HTMLInputElement>("reveal");
   const sendHtml = element<HTMLInputElement>("send-html");
   const defaultTags = element<HTMLInputElement>("default-tags");
+  const defaultColor = element<HTMLSelectElement>("default-highlight-color");
   const timeout = element<HTMLInputElement>("timeout");
   const saveButton = element<HTMLButtonElement>("save");
   const testButton = element<HTMLButtonElement>("test");
   const status = element("status");
+
+  for (const color of HIGHLIGHT_COLORS) {
+    const option = document.createElement("option");
+    option.value = color;
+    option.textContent = HIGHLIGHT_COLOR_LABELS[color];
+    defaultColor.append(option);
+  }
 
   const settings = await loadSettings();
   baseUrl.value = settings.baseUrl;
   token.value = settings.token;
   sendHtml.checked = settings.sendHtml;
   defaultTags.value = settings.defaultTags.join(", ");
+  defaultColor.value = settings.defaultHighlightColor;
   timeout.value = String(settings.timeoutSeconds);
 
   reveal.addEventListener("change", () => {
@@ -47,6 +62,7 @@ async function main(): Promise<void> {
       token: token.value,
       sendHtml: sendHtml.checked,
       defaultTags: parseTags(defaultTags.value),
+      defaultHighlightColor: defaultColor.value as HighlightColorName,
       timeoutSeconds: Number.parseInt(timeout.value, 10) || settings.timeoutSeconds,
     });
 
@@ -72,11 +88,16 @@ async function main(): Promise<void> {
       setStatus(status, "Probando…", "");
       try {
         const result = await health(value);
-        setStatus(
-          status,
-          `Conectado con Open Pocket ${result.version}: ${result.articles} artículos en la biblioteca.`,
-          "ok",
-        );
+        let detail = `Conectado con Open Pocket ${result.version}: ${result.articles} artículos.`;
+        try {
+          const collections = await listCollections(value);
+          detail += ` ${collections.count} colecciones.`;
+        } catch (error) {
+          if (isUnsupported(asFailure(error))) {
+            detail += " API v1: sin colecciones ni resaltados.";
+          }
+        }
+        setStatus(status, detail, "ok");
       } catch (error) {
         const failure: ApiFailure = asFailure(error);
         setStatus(status, failure.message, "error");

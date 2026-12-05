@@ -363,21 +363,31 @@ fn is_tracking(key: &str) -> bool {
 #[must_use]
 pub fn plan(library: &Library) -> OrganizePlan {
     let articles = library.list();
+    let tree = crate::collections::CollectionTree::load(library).unwrap_or_default();
     let mut moves = Vec::new();
     let mut by_folder: BTreeMap<String, usize> = BTreeMap::new();
     let mut changed = 0;
     let mut unchanged = 0;
 
     for article in &articles {
-        let target = target_folder(article);
+        // The collection is the source of truth in v2; the folder field is only
+        // the v1 mirror and may be missing on imported bookmarks.
+        let current_folder = article
+            .collection_id
+            .as_deref()
+            .and_then(|id| tree.path(id).ok())
+            .or_else(|| article.folder.clone());
+        let mut effective = article.clone();
+        effective.folder = current_folder.clone();
+        let target = target_folder(&effective);
         *by_folder.entry(target.clone()).or_insert(0) += 1;
-        if article.folder.as_deref() != Some(target.as_str()) {
+        if current_folder.as_deref() != Some(target.as_str()) {
             changed += 1;
             moves.push(Move {
                 id: article.id.clone(),
                 title: article.display_title().to_string(),
                 url: article.url.clone(),
-                from: article.folder.clone(),
+                from: current_folder,
                 to: target,
             });
         } else {
@@ -434,17 +444,25 @@ pub fn apply(
     delete_duplicates: bool,
 ) -> Result<OrganizeApplied> {
     let mut applied = OrganizeApplied::default();
+    let mut tree = crate::collections::CollectionTree::load(library).unwrap_or_default();
     for change in &plan.moves {
         let mut article = match library.load_meta(&change.id) {
             Ok(article) => article,
             Err(_) => continue,
         };
-        article.folder = Some(change.to.clone());
+        // v2 stores organisation only as collectionId; `folder` is legacy and
+        // must not be rewritten as a mirror.
+        if let Ok(collection) = tree.ensure_path(&change.to) {
+            article.set_collection(Some(collection.id));
+        }
         if library.save_metadata(&mut article).is_err() {
             // A bookmark that disappeared between plan and apply is skipped.
             continue;
         }
         applied.moved += 1;
+    }
+    if applied.moved > 0 {
+        tree.save(library)?;
     }
     if delete_duplicates {
         for group in &plan.duplicates {
@@ -612,9 +630,18 @@ mod tests {
         assert_eq!(library.list().len(), 2);
 
         let keeper = library.load_meta(&plan.duplicates[0].keep).unwrap();
-        assert_eq!(keeper.folder.as_deref(), Some("Seguridad/Hacking"));
+        let tree = crate::collections::CollectionTree::load(&library).unwrap();
+        assert_eq!(
+            tree.path(keeper.collection_id.as_deref().unwrap()).unwrap(),
+            "Seguridad/Hacking"
+        );
+        assert!(keeper.folder.is_none());
         let repo = library.load_meta(&c.id).unwrap();
-        assert_eq!(repo.folder.as_deref(), Some("Desarrollo/Repositorios"));
+        assert_eq!(
+            tree.path(repo.collection_id.as_deref().unwrap()).unwrap(),
+            "Desarrollo/Repositorios"
+        );
+        assert!(repo.folder.is_none());
     }
 
     #[test]

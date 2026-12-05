@@ -473,6 +473,7 @@ fn extract_json(content: &str) -> Option<String> {
 /// Apply a reviewed plan to the library.
 pub fn apply_plan(library: &Library, plan: &AiPlan) -> Result<AiApplyReport> {
     let mut report = AiApplyReport::default();
+    let mut tree = crate::collections::CollectionTree::load(library).unwrap_or_default();
     for change in &plan.changes {
         let Ok(mut article) = library.load_meta(&change.id) else {
             report.skipped += 1;
@@ -480,9 +481,10 @@ pub fn apply_plan(library: &Library, plan: &AiPlan) -> Result<AiApplyReport> {
         };
         let mut touched = false;
         if let Some(folder) = &change.folder
-            && article.folder.as_deref() != Some(folder.as_str())
+            && let Ok(collection) = tree.ensure_path(folder)
+            && article.collection_id.as_deref() != Some(collection.id.as_str())
         {
-            article.folder = Some(folder.clone());
+            article.set_collection(Some(collection.id));
             report.folders += 1;
             touched = true;
         }
@@ -506,6 +508,9 @@ pub fn apply_plan(library: &Library, plan: &AiPlan) -> Result<AiApplyReport> {
             library.save_metadata(&mut article)?;
             report.updated += 1;
         }
+    }
+    if report.folders > 0 {
+        tree.save(library)?;
     }
     Ok(report)
 }
@@ -549,7 +554,7 @@ pub fn duplicate_report(library: &Library, max_groups: usize) -> DuplicateReport
     let mut report = DuplicateReport::default();
 
     for article in articles {
-        if article.folder.is_none() {
+        if article.collection_id.is_none() && article.folder.is_none() {
             report.without_folder += 1;
         }
         if article.tags.is_empty() {
@@ -657,11 +662,26 @@ impl AiRequest {
     pub fn from_library(library: &Library, limit: usize, only_unorganised: bool) -> Self {
         let mut articles = library.list();
         if only_unorganised {
-            articles.retain(|article| article.folder.is_none());
+            articles.retain(|article| article.collection_id.is_none() && article.folder.is_none());
         }
         articles.truncate(limit);
+        let tree = crate::collections::CollectionTree::load(library).unwrap_or_default();
         Self {
-            bookmarks: articles.iter().map(AiBookmark::from_article).collect(),
+            bookmarks: articles
+                .iter()
+                .map(|article| {
+                    let mut bookmark = AiBookmark::from_article(article);
+                    if bookmark.folder.is_none()
+                        && let Some(path) = article
+                            .collection_id
+                            .as_deref()
+                            .and_then(|id| tree.path(id).ok())
+                    {
+                        bookmark.folder = Some(path);
+                    }
+                    bookmark
+                })
+                .collect(),
         }
     }
 }
@@ -774,7 +794,12 @@ mod tests {
         assert_eq!(report.skipped, 1);
 
         let stored = library.load_meta(&a.id).unwrap();
-        assert_eq!(stored.folder.as_deref(), Some("Desarrollo/Rust"));
+        let tree = crate::collections::CollectionTree::load(&library).unwrap();
+        assert_eq!(
+            tree.path(stored.collection_id.as_deref().unwrap()).unwrap(),
+            "Desarrollo/Rust"
+        );
+        assert!(stored.folder.is_none());
         assert_eq!(stored.tags, vec!["rust"]);
     }
 

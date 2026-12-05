@@ -1,0 +1,78 @@
+{
+  "collections": [
+    {
+      "_id": 10,
+      "title": "Desarrollo",
+      "parent": null,
+      "color": "#3b82f6",
+      "view": "list"
+    },
+    {
+      "_id": 11,
+      "title": "Rust",
+      "parent": { "$id": 10 },
+      "color": "#f97316",
+      "view": "grid"
+    },
+    {
+      "_id": 20,
+      "title": "Seguridad",
+      "parent": null
+    },
+    {
+      "_id": 21,
+      "title": "Hacking",
+      "parent": { "$id": 20 }
+    }
+  ],
+  "items": [
+    {
+      "_id": 101,
+      "link": "https://example.com/rust",
+      "title": "Rust, el lenguaje de sistemas",
+      "excerpt": "Una guía completa de Rust",
+      "note": "nota personal",
+      "tags": ["rust", "sistemas", "memoria"],
+      "collection": { "$id": 11 },
+      "created": "2025-01-02T03:04:05Z",
+      "lastUpdate": "2025-01-02T03:10:00Z",
+      "type": "article",
+      "cover": "https://cdn.example.com/rust.jpg",
+      "favorite": true,
+      "highlights": [
+        {
+          "_id": "h_101",
+          "text": "sin recolector de basura",
+          "note": "clave del modelo",
+          "color": "green",
+          "created": "2025-01-02T03:10:00Z",
+          "position": { "start": 120, "end": 143 }
+        }
+      ]
+    },
+    {
+      "_id": 102,
+      "link": "https://example.com/htb",
+      "title": "Hack The Box",
+      "excerpt": "Plataforma de práctica",
+      "tags": ["ctf", "pentest"],
+      "collection": { "$id": 21 },
+      "created": "2025-02-03T00:00:00Z",
+      "type": "link"
+    },
+    {
+      "_id": 103,
+      "link": "https://example.com/suelto",
+      "title": "Enlace suelto",
+      "collection": { "$id": -1 },
+      "created": "2025-04-05T00:00:00Z"
+    },
+    {
+      "_id": 104,
+      "link": "https://example.com/viejo",
+      "title": "Enlace antiguo",
+      "collection": { "$id": -99 },
+      "created": "2024-12-01T00:00:00Z"
+    }
+  ]
+}

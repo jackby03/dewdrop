@@ -6,6 +6,41 @@
  * Ajustes → API local.
  */
 
+/** Highlight colours accepted by the local API. */
+export const HIGHLIGHT_COLORS = [
+  "yellow",
+  "red",
+  "orange",
+  "green",
+  "teal",
+  "blue",
+  "indigo",
+  "purple",
+  "pink",
+  "brown",
+  "gray",
+  "cyan",
+] as const;
+
+/** Stable colour token used by the API and `article.json`. */
+export type HighlightColorName = (typeof HIGHLIGHT_COLORS)[number];
+
+/** Spanish labels for the colour picker. */
+export const HIGHLIGHT_COLOR_LABELS: Record<HighlightColorName, string> = {
+  yellow: "Amarillo",
+  red: "Rojo",
+  orange: "Naranja",
+  green: "Verde",
+  teal: "Turquesa",
+  blue: "Azul",
+  indigo: "Índigo",
+  purple: "Morado",
+  pink: "Rosa",
+  brown: "Marrón",
+  gray: "Gris",
+  cyan: "Cian",
+};
+
 /** Settings as stored in the browser profile. */
 export interface Settings {
   /** Base URL of the local API, e.g. `http://127.0.0.1:47821`. */
@@ -16,6 +51,8 @@ export interface Settings {
   sendHtml: boolean;
   /** Tags added to every article saved from this browser. */
   defaultTags: string[];
+  /** Colour used by "save and highlight" when the popup is not shown. */
+  defaultHighlightColor: HighlightColorName;
   /** Timeout for one save request, in seconds. */
   timeoutSeconds: number;
 }
@@ -28,6 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
   token: "",
   sendHtml: false,
   defaultTags: [],
+  defaultHighlightColor: "yellow",
   timeoutSeconds: 25,
 };
 
@@ -54,6 +92,7 @@ export function normalize(settings: Settings): Settings {
     token: (settings.token || "").trim(),
     sendHtml: Boolean(settings.sendHtml),
     defaultTags: uniqueTags(settings.defaultTags ?? []),
+    defaultHighlightColor: colorOrDefault(settings.defaultHighlightColor),
     timeoutSeconds: timeout,
   };
 }
@@ -61,6 +100,20 @@ export function normalize(settings: Settings): Settings {
 /** Normalize a comma separated list typed by the user. */
 export function parseTags(input: string): string[] {
   return uniqueTags(input.split(","));
+}
+
+/** Merge default tags with the ones typed in the popup, keeping order. */
+export function mergeTags(defaults: string[], extra: string[]): string[] {
+  return uniqueTags([...defaults, ...extra]);
+}
+
+/** Whether a stored value is a known highlight colour. */
+export function isHighlightColor(value: unknown): value is HighlightColorName {
+  return typeof value === "string" && (HIGHLIGHT_COLORS as readonly string[]).includes(value);
+}
+
+function colorOrDefault(value: unknown): HighlightColorName {
+  return isHighlightColor(value) ? value : DEFAULT_SETTINGS.defaultHighlightColor;
 }
 
 function uniqueTags(values: string[]): string[] {

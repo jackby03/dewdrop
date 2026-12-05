@@ -29,6 +29,8 @@ $work = Join-Path $root $WorkDir
 $config = Join-Path $work "config.json"
 $library = Join-Path $work "library"
 New-Item -ItemType Directory -Force $work | Out-Null
+# Start from an empty library so counts and searches are deterministic.
+Remove-Item $library -Recurse -Force -ErrorAction SilentlyContinue
 
 $results = [System.Collections.Generic.List[object]]::new()
 
@@ -175,6 +177,149 @@ try {
             return "400 invalid_url"
         }
         throw "la URL inválida fue aceptada"
+    }
+
+    Check "crear colecciones anidadas (v2)" {
+        $parentBody = @{ title = "QA smoke"; color = "#3b82f6"; view = "grid" } | ConvertTo-Json
+        $parent = Invoke-RestMethod -Uri "$base/v1/collections" -Method Post -Headers $auth `
+            -ContentType "application/json" -Body $parentBody -TimeoutSec 10
+        if (-not $parent.id) { throw "la colección padre no tiene id" }
+        if ($parent.path -ne "QA smoke") { throw "ruta inesperada: $($parent.path)" }
+        $childBody = @{ title = "Rust smoke"; parentId = $parent.id; view = "list" } | ConvertTo-Json
+        $child = Invoke-RestMethod -Uri "$base/v1/collections" -Method Post -Headers $auth `
+            -ContentType "application/json" -Body $childBody -TimeoutSec 10
+        if ($child.parentId -ne $parent.id) { throw "parentId inesperado: $($child.parentId)" }
+        if ($child.path -ne "QA smoke/Rust smoke") { throw "ruta inesperada: $($child.path)" }
+        $script:parentCollection = $parent.id
+        $script:childCollection = $child.id
+        "padre $($parent.id), hija $($child.path)"
+    }
+
+    Check "guardar marcador v2 en la colección" {
+        $html = Get-Content (Join-Path $root $Fixture) -Raw
+        $body = @{
+            url          = "https://cuaderno.example/raindrop-smoke"
+            title        = "Marcador v2 del smoke test"
+            description  = "Descripción escrita por el usuario"
+            html         = $html
+            tags         = @("v2-smoke", "rapidez")
+            collectionId = $script:childCollection
+            type         = "article"
+            favorite     = $true
+        } | ConvertTo-Json -Depth 5
+        $saved = Invoke-RestMethod -Uri "$base/v1/bookmarks" -Method Post -Headers $extensionHeaders `
+            -ContentType "application/json" -Body $body -TimeoutSec 30
+        if (-not $saved.id) { throw "sin id en la respuesta" }
+        if ($saved.collectionId -ne $script:childCollection) { throw "colección inesperada: $($saved.collectionId)" }
+        if ($saved.description -ne "Descripción escrita por el usuario") { throw "descripción perdida" }
+        $script:smokeBookmark = $saved.id
+        "id $($script:smokeBookmark) en $($script:childCollection)"
+    }
+
+    Check "la colección lista el marcador con sus hijas" {
+        $list = Invoke-RestMethod -Uri "$base/v1/collections/$($script:parentCollection)/bookmarks?includeChildren=true" `
+            -Headers $auth -TimeoutSec 10
+        if ($list.total -lt 1) { throw "la colección padre no ve el marcador de la hija" }
+        if (-not ($list.items | Where-Object { $_.id -eq $script:smokeBookmark })) {
+            throw "el marcador no está en la lista"
+        }
+        "$($list.total) marcador(es) en el subárbol"
+    }
+
+    Check "búsqueda v2 con etiqueta y favorito" {
+        $q = [uri]::EscapeDataString("#v2-smoke is:favorite")
+        $found = Invoke-RestMethod -Uri "$base/v1/search?q=$q" -Headers $auth -TimeoutSec 10
+        if (-not ($found.items | Where-Object { $_.id -eq $script:smokeBookmark })) {
+            throw "la búsqueda no devolvió el marcador"
+        }
+        "$($found.total) resultado(s)"
+    }
+
+    Check "highlight creado, listado y editado" {
+        $body = @{
+            text     = "texto resaltado del smoke"
+            note     = "nota del highlight"
+            color    = "blue"
+            position = @{ start = 3; end = 20 }
+        } | ConvertTo-Json -Depth 4
+        $highlight = Invoke-RestMethod -Uri "$base/v1/bookmarks/$($script:smokeBookmark)/highlights" `
+            -Method Post -Headers $auth -ContentType "application/json" -Body $body -TimeoutSec 10
+        if (-not $highlight.id) { throw "el highlight no tiene id" }
+        if ($highlight.color -ne "blue") { throw "color inesperado: $($highlight.color)" }
+        $global = Invoke-RestMethod -Uri "$base/v1/highlights?q=resaltado" -Headers $auth -TimeoutSec 10
+        if ($global.total -lt 1) { throw "el highlight no aparece en la página global" }
+        $patch = @{ note = "nota editada" } | ConvertTo-Json
+        $edited = Invoke-RestMethod -Uri "$base/v1/highlights/$($highlight.id)" -Method Patch -Headers $auth `
+            -ContentType "application/json" -Body $patch -TimeoutSec 10
+        if ($edited.note -ne "nota editada") { throw "la nota no se actualizó" }
+        $script:smokeHighlight = $highlight.id
+        "$($global.total) highlight(s) en la página global"
+    }
+
+    Check "papelera: mover, listar y restaurar" {
+        $deleted = Invoke-RestMethod -Uri "$base/v1/bookmarks/$($script:smokeBookmark)" -Method Delete `
+            -Headers $auth -TimeoutSec 10
+        if (-not $deleted.trashed) { throw "el marcador no se marcó como trashed" }
+        $trash = Invoke-RestMethod -Uri "$base/v1/trash" -Headers $auth -TimeoutSec 10
+        if (-not (@($trash) | Where-Object { $_.id -eq $script:smokeBookmark })) {
+            throw "el marcador no está en la papelera"
+        }
+        $normal = Invoke-RestMethod -Uri "$base/v1/search?q=$([uri]::EscapeDataString('#v2-smoke'))" -Headers $auth -TimeoutSec 10
+        if ($normal.items | Where-Object { $_.id -eq $script:smokeBookmark }) {
+            throw "el marcador en papelera aparece en la búsqueda normal"
+        }
+        $restored = Invoke-RestMethod -Uri "$base/v1/trash/$($script:smokeBookmark)/restore" -Method Post `
+            -Headers $auth -TimeoutSec 10
+        if ($restored.trashedAt) { throw "el marcador sigue en papelera" }
+        "restaurado a $($restored.collectionId)"
+    }
+
+    Check "borrar colección mueve sus marcadores a Unsorted" {
+        $body = @{ title = "QA temporal" } | ConvertTo-Json
+        $temporary = Invoke-RestMethod -Uri "$base/v1/collections" -Method Post -Headers $auth `
+            -ContentType "application/json" -Body $body -TimeoutSec 10
+        $saveBody = @{
+            url          = "https://cuaderno.example/temporal-smoke"
+            title        = "Marcador temporal"
+            collectionId = $temporary.id
+        } | ConvertTo-Json
+        $temporaryBookmark = Invoke-RestMethod -Uri "$base/v1/bookmarks" -Method Post -Headers $auth `
+            -ContentType "application/json" -Body $saveBody -TimeoutSec 30
+        $removed = Invoke-RestMethod -Uri "$base/v1/collections/$($temporary.id)?strategy=unsorted" `
+            -Method Delete -Headers $auth -TimeoutSec 10
+        if ($removed.removed -lt 1) { throw "la colección no se borró" }
+        if ($removed.movedToUnsorted -lt 1) { throw "no se movió ningún marcador a Unsorted" }
+        $moved = Invoke-RestMethod -Uri "$base/v1/bookmarks/$($temporaryBookmark.id)" -Headers $auth -TimeoutSec 10
+        if ($null -ne $moved.collectionId) { throw "el marcador sigue en $($moved.collectionId)" }
+        "marcador en Unsorted"
+    }
+
+    Check "vaciar la papelera borra de verdad" {
+        $saveBody = @{
+            url   = "https://cuaderno.example/borrado-smoke"
+            title = "Marcador para vaciar"
+        } | ConvertTo-Json
+        $doomed = Invoke-RestMethod -Uri "$base/v1/bookmarks" -Method Post -Headers $auth `
+            -ContentType "application/json" -Body $saveBody -TimeoutSec 30
+        Invoke-RestMethod -Uri "$base/v1/bookmarks/$($doomed.id)" -Method Delete -Headers $auth -TimeoutSec 10 | Out-Null
+        $emptied = Invoke-RestMethod -Uri "$base/v1/trash/empty" -Method Post -Headers $auth -TimeoutSec 20
+        if ($emptied.removed -lt 1) { throw "no se borró ningún marcador" }
+        try {
+            Invoke-RestMethod -Uri "$base/v1/bookmarks/$($doomed.id)" -Headers $auth -TimeoutSec 10 | Out-Null
+            throw "el marcador borrado todavía existe"
+        } catch {
+            if ($_.Exception.Message -eq "el marcador borrado todavía existe") { throw }
+        }
+        "$($emptied.removed) marcador(es) borrados"
+    }
+
+    Check "el alias v1 sigue funcionando" {
+        $v1 = Invoke-RestMethod -Uri "$base/v1/articles?q=Marcador" -Headers $auth -TimeoutSec 10
+        if ($v1.count -lt 1) { throw "el alias v1 no encuentra el marcador v2" }
+        if (-not ($v1.items | Where-Object { $_.id -eq $script:smokeBookmark })) {
+            throw "el alias v1 no devuelve los campos v2"
+        }
+        "$($v1.count) resultado(s) por /v1/articles"
     }
 } finally {
     if (-not $process.HasExited) {

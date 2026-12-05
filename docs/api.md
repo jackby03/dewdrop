@@ -40,6 +40,128 @@ en primer plano; `Ctrl+C` la detiene.
 | `POST`   | `/v1/sync`          | Ejecuta una sincronización (puede tardar).                    |
 | `POST`   | `/v1/index`         | Reconstruye el índice desde los ficheros.                     |
 
+### Rutas v2 (Raindrop local)
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/v1/collections` | Árbol plano de colecciones con `parentId`, `path` y recuentos, más Unsorted y Papelera. |
+| `POST` | `/v1/collections` | Crea una colección (`title`, `parentId?`, `icon?`, `color?`, `view?`). |
+| `PATCH` | `/v1/collections/{id}` | Renombra, mueve (`parentId`), reordena (`sort`) o cambia icono, color y vista. |
+| `DELETE` | `/v1/collections/{id}?strategy=unsorted\|trash` | Borra la colección y sus descendientes; los marcadores van a Unsorted (por defecto) o a la papelera. |
+| `GET` | `/v1/collections/{id}/bookmarks` | Marcadores de la colección, con `includeChildren`, `limit` y `offset`; incluye las subcolecciones. |
+| `GET` | `/v1/bookmarks` | Lista y busca. Parámetros: `q`, `collectionId`, `tag`, `domain`, `type`, `status`, `favorite`, `trash`, `includeArchived`, `limit`, `offset`. |
+| `POST` | `/v1/bookmarks` | Guarda un marcador; acepta `collectionId`, `description` y `type` además de los campos v1. |
+| `GET` | `/v1/bookmarks/{id}` | Metadatos + Markdown + highlights. |
+| `PATCH` | `/v1/bookmarks/{id}` | Edita título, descripción, nota, etiquetas, colección (`collectionId: null` = Unsorted), tipo, favorito, estado, exclusión de sync o `trashed`. |
+| `DELETE` | `/v1/bookmarks/{id}` | Mueve a la papelera. Con `?permanent=true` borra de verdad. |
+| `GET` / `POST` | `/v1/bookmarks/{id}/highlights` | Lista o crea highlights del marcador. |
+| `GET` | `/v1/highlights` | Página global; filtros `q`, `articleId`, `collectionId`, `limit`, `offset`. |
+| `PATCH` / `DELETE` | `/v1/highlights/{id}` | Edita o borra un highlight por su id global. |
+| `GET` | `/v1/trash` | Marcadores en la papelera. |
+| `POST` | `/v1/trash/empty` | Vacía la papelera y sus portadas; devuelve `{ "removed": n }`. |
+| `POST` | `/v1/trash/{id}/restore` | Restaura un marcador a su colección original (o Unsorted si ya no existe). |
+| `GET` | `/v1/search?q=` | Búsqueda con la gramática de Raindrop (`#tag`, `collection:`, `is:trash`…); `includeArchived` opcional. |
+
+`/v1/articles` sigue siendo el alias v1 de `/v1/bookmarks` para leer, guardar y editar. Su
+`DELETE` conserva el comportamiento antiguo (**borrado permanente**); el borrado suave vive en
+`DELETE /v1/bookmarks/{id}`.
+
+### Colecciones
+
+```http
+POST /v1/collections
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{ "title": "Seguridad", "parentId": null, "icon": "shield", "color": "#e5484d", "view": "grid" }
+```
+
+```json
+{
+  "id": "c_7f3a2b91",
+  "title": "Seguridad",
+  "parentId": null,
+  "sort": 0,
+  "icon": "shield",
+  "color": "#e5484d",
+  "view": "grid",
+  "path": "Seguridad",
+  "directCount": 12,
+  "totalCount": 37,
+  "createdAt": "2026-12-05T04:00:00Z",
+  "updatedAt": "2026-12-05T04:00:00Z"
+}
+```
+
+`GET /v1/collections` devuelve `{ "collections": [...], "unsorted": {"id":"-1","count":n}, "trash": {"id":"-99","count":n}, "count": n }`.
+La lista es plana: el cliente arma el árbol con `parentId` y `sort`. `GET /v1/collections/{id}/bookmarks`
+añade `children` con las subcolecciones directas. `DELETE` nunca borra marcadores: los mueve.
+
+### Highlights
+
+```http
+POST /v1/bookmarks/{id}/highlights
+{ "text": "…", "note": "…", "color": "blue", "position": { "start": 120, "end": 180 } }
+```
+
+`color` acepta `yellow`, `red`, `green`, `blue`, `purple`, `pink` y `orange`; un valor desconocido
+cae en `yellow` para no perder el highlight. `position` es opcional. En `PATCH`, `"position": null`
+quita el selector y omitirlo lo deja igual.
+
+### Papelera
+
+- Un marcador con `trashedAt` no aparece en listas ni búsquedas normales; `?trash=true` o
+  `is:trash` lo muestran.
+- Al restaurar se conserva `collectionId`; si la colección ya no existe, cae en Unsorted.
+- Vaciar la papelera borra la carpeta del marcador, su portada y su entrada del índice.
+
+### Búsqueda v2
+
+```text
+texto libre      "frase exacta"     #etiqueta      -excluir
+collection:Seguridad   domain:github.com   type:video
+created:>=2026-01-01  created:<2025-01-01  updated:>2026-06-01
+is:favorite   is:unsorted   is:trash   has:highlight   highlight:"texto"
+```
+
+`GET /v1/search?q=` devuelve el mismo objeto que `/v1/bookmarks` (`items`, `count`, `total`,
+`offset`, `limit`, `query`). Los resultados incluyen `collectionId`, `type`, `trashed`,
+`highlightCount`, `cover` y `favicon`.
+
+
+### Lo que usa la extensión (0.4)
+
+- `GET /v1/collections` y `GET /v1/tags` al abrir el popup.
+- `GET /v1/bookmarks?q=<url>` para detectar si el marcador ya existe (comparando la URL
+  normalizada).
+- `PATCH /v1/bookmarks/{id}` para actualizar título, etiquetas, nota o colección de un marcador
+  existente **sin reescribir `content.md`**.
+- `POST /v1/bookmarks` sólo para marcadores nuevos, con `collectionId`, `notes`, `tags`, `title` y,
+  opcionalmente, `html`. La extensión no envía `selection` al guardar: ese texto va sólo al
+  highlight, para no sustituir el contenido.
+- `POST /v1/bookmarks/{id}/highlights` con `text` y `color`; el popup omite `position` porque los
+  offsets del DOM no equivalen a los de `content.md`.
+- `GET /v1/bookmarks/{id}` sólo para no duplicar un highlight idéntico.
+- Si `/v1/bookmarks` responde `404 not_found` (app v1), la extensión reintenta `POST /v1/articles`
+  sin colección.
+
+### CLI v2
+
+La CLI usa las mismas operaciones que la API:
+
+```bash
+pocket collections                       # árbol con recuentos
+pocket collection-add "Seguridad" --color "#e5484d" --view grid
+pocket collection-update c_7f3a2b91 --title "Security" --parent root
+pocket move 20261205T120000Z-3f9a2c c_7f3a2b91
+pocket collection-delete c_7f3a2b91 --trash
+pocket trash                             # lista la papelera
+pocket trash --restore 20261205T120000Z-3f9a2c
+pocket trash --empty
+pocket highlights --query rust
+pocket highlight-add 20261205T120000Z-3f9a2c "texto" --color blue
+```
+
 ## Guardar un artículo
 
 ```http
@@ -127,8 +249,8 @@ Authorization: Bearer <token>
 | 400  | `invalid_url`, `invalid_argument`, `invalid_id`, `not_a_library` | Datos de entrada incorrectos. |
 | 401  | `unauthorized`                                | Falta el token o no coincide.                   |
 | 403  | `origin_not_allowed`                          | `Origin` que no es una extensión.               |
-| 404  | `not_found`                                   | El artículo no existe.                          |
-| 409  | `sync_conflict`                               | Conflictos de Git sin resolver.                 |
+| 404  | `not_found`, `collection_not_found`, `highlight_not_found` | El recurso no existe.              |
+| 409  | `sync_conflict`, `collection_cycle`           | Conflicto de Git o una colección que se movería dentro de sí misma. |
 | 422  | `unsupported`                                 | Operación no soportada por esta versión.        |
 | 502  | `network`, `extract_failed`                   | Falló la descarga o la extracción.              |
 | 503  | `git_unavailable`                             | Git no está instalado o no se puede ejecutar.   |

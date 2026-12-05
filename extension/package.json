@@ -1,8 +1,8 @@
 {
   "name": "open-pocket-extension",
   "private": true,
-  "version": "0.3.2",
-  "description": "Extensión de navegador de Open Pocket: guarda la pestaña actual en la biblioteca local.",
+  "version": "0.4.0",
+  "description": "Extensión de navegador de Open Pocket: guarda la página con colección, etiquetas y nota, y resalta la selección.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

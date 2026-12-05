@@ -30,6 +30,14 @@ use crate::{LIBRARY_SCHEMA_VERSION, VERSION};
 pub const ARTICLES_DIR: &str = "articles";
 /// Library level metadata file.
 pub const LIBRARY_FILE: &str = "library.json";
+/// Collection tree.
+pub const COLLECTIONS_FILE: &str = "collections.json";
+/// Covers and favicons.
+pub const ASSETS_DIR: &str = "assets";
+/// Covers, one per bookmark (`<id>.<ext>`).
+pub const COVERS_DIR: &str = "assets/covers";
+/// Favicons, cached by host hash.
+pub const FAVICONS_DIR: &str = "assets/favicons";
 /// Article metadata file.
 pub const META_FILE: &str = "article.json";
 /// Readable Markdown copy.
@@ -76,6 +84,10 @@ pub struct LibraryStats {
     pub favorites: usize,
     pub words: u64,
     pub tags: usize,
+    pub trashed: usize,
+    pub unsorted: usize,
+    pub highlights: usize,
+    pub collections: usize,
 }
 
 impl Library {
@@ -95,8 +107,13 @@ impl Library {
         fsutil::ensure_dir(&library.root)?;
         fsutil::ensure_dir(&library.articles_dir())?;
         fsutil::ensure_dir(&library.artifacts_dir())?;
+        fsutil::ensure_dir(&library.covers_dir())?;
+        fsutil::ensure_dir(&library.favicons_dir())?;
         if !library.meta_path().exists() {
             fsutil::write_json_pretty(&library.meta_path(), &LibraryMeta::default())?;
+        }
+        if !library.collections_path().exists() {
+            crate::collections::CollectionTree::new().save(&library)?;
         }
         library.ensure_gitignore()?;
         Ok(library)
@@ -129,6 +146,30 @@ impl Library {
     #[must_use]
     pub fn meta_path(&self) -> PathBuf {
         self.root.join(LIBRARY_FILE)
+    }
+
+    /// Path of `collections.json`.
+    #[must_use]
+    pub fn collections_path(&self) -> PathBuf {
+        self.root.join(COLLECTIONS_FILE)
+    }
+
+    /// Root of the assets tree.
+    #[must_use]
+    pub fn assets_dir(&self) -> PathBuf {
+        self.root.join(ASSETS_DIR)
+    }
+
+    /// Directory holding bookmark covers.
+    #[must_use]
+    pub fn covers_dir(&self) -> PathBuf {
+        self.root.join(COVERS_DIR)
+    }
+
+    /// Directory holding cached favicons.
+    #[must_use]
+    pub fn favicons_dir(&self) -> PathBuf {
+        self.root.join(FAVICONS_DIR)
     }
 
     /// Directory of one article, validating the identifier first.
@@ -342,8 +383,10 @@ impl Library {
     #[must_use]
     pub fn stats(&self) -> LibraryStats {
         let articles = self.list();
+        let tree = crate::collections::CollectionTree::load(self).unwrap_or_default();
         let mut stats = LibraryStats {
             articles: articles.len(),
+            collections: tree.len(),
             ..LibraryStats::default()
         };
         let mut tags = std::collections::BTreeSet::new();
@@ -356,6 +399,17 @@ impl Library {
             if article.favorite {
                 stats.favorites += 1;
             }
+            if article.is_trashed() {
+                stats.trashed += 1;
+            }
+            let known_collection = article
+                .collection_id
+                .as_deref()
+                .is_some_and(|id| tree.contains(id));
+            if !article.is_trashed() && !known_collection {
+                stats.unsorted += 1;
+            }
+            stats.highlights += article.highlight_count();
             stats.words += u64::from(article.word_count.unwrap_or(0));
             tags.extend(article.tags.iter().cloned());
         }

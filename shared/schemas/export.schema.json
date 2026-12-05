@@ -2,14 +2,23 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-pocket.local/schemas/export.schema.json",
   "title": "Open Pocket JSON bundle",
-  "description": "Copia de seguridad en un único fichero (`pocket export backup.json`).",
+  "description": "Copia de seguridad en un único fichero (`pocket export backup.json`). La versión 2 añade el árbol de colecciones; los bundles v1 siguen siendo legibles.",
   "type": "object",
   "required": ["schemaVersion", "exportedAt", "generator", "articles"],
   "properties": {
-    "schemaVersion": { "type": "integer", "const": 1 },
+    "schemaVersion": {
+      "type": "integer",
+      "enum": [1, 2],
+      "description": "1 = sin colecciones; 2 = incluye el árbol de colecciones."
+    },
     "exportedAt": { "type": "string", "format": "date-time" },
     "generator": { "type": "string" },
     "libraryName": { "type": ["string", "null"] },
+    "collections": {
+      "type": "array",
+      "default": [],
+      "items": { "$ref": "https://open-pocket.local/schemas/collections.schema.json#/$defs/collection" }
+    },
     "articles": {
       "type": "array",
       "items": {

@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, anyhow};
 use clap::{Parser, Subcommand, ValueEnum};
 use pocket_core::VERSION;
+use pocket_core::collections::{CollectionPatch, CollectionView, TRASH_ID, UNSORTED_ID};
 use pocket_core::config::{AppConfig, SyncProvider};
+use pocket_core::highlights::{Highlight, HighlightColor};
 use pocket_core::index::SearchQuery;
 use pocket_core::model::Status;
 use pocket_core::service::{ArticlePatch, SaveRequest, Service};
@@ -151,6 +153,92 @@ enum Command {
 
     /// Mueve un marcador a una carpeta (ruta vacía = sin carpeta).
     Folder { id: String, path: String },
+
+    /// Lista el árbol de colecciones con sus recuentos.
+    Collections {
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Crea una colección.
+    CollectionAdd {
+        title: String,
+        /// Id de la colección padre (por defecto, raíz).
+        #[arg(long)]
+        parent: Option<String>,
+        #[arg(long)]
+        icon: Option<String>,
+        #[arg(long)]
+        color: Option<String>,
+        /// Vista: list, simple, grid o masonry.
+        #[arg(long)]
+        view: Option<String>,
+    },
+
+    /// Renombra, mueve o cambia el aspecto de una colección.
+    CollectionUpdate {
+        id: String,
+        #[arg(long)]
+        title: Option<String>,
+        /// Nuevo padre; `root` para la raíz.
+        #[arg(long)]
+        parent: Option<String>,
+        #[arg(long)]
+        icon: Option<String>,
+        #[arg(long)]
+        color: Option<String>,
+        #[arg(long)]
+        view: Option<String>,
+    },
+
+    /// Borra una colección y sus descendientes.
+    CollectionDelete {
+        id: String,
+        /// Mover los marcadores a la papelera en vez de a Sin clasificar.
+        #[arg(long)]
+        trash: bool,
+    },
+
+    /// Mueve un marcador a una colección (`-1` = Sin clasificar).
+    Move {
+        id: String,
+        #[arg(allow_hyphen_values = true)]
+        collection: String,
+    },
+
+    /// Lista la papelera, la vacía o restaura un marcador.
+    Trash {
+        #[arg(long)]
+        empty: bool,
+        #[arg(long)]
+        restore: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Lista la página global de highlights.
+    Highlights {
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Añade un highlight a un marcador.
+    HighlightAdd {
+        id: String,
+        text: String,
+        #[arg(long)]
+        note: Option<String>,
+        /// yellow, red, green, blue, purple, pink u orange.
+        #[arg(long)]
+        color: Option<String>,
+    },
+
+    /// Borra un highlight por su id.
+    HighlightDelete { id: String },
 
     /// Organiza las carpetas con reglas deterministas y detecta duplicados.
     Organize {
@@ -345,6 +433,20 @@ enum ExportFormat {
 }
 
 fn main() {
+    // Clap's generated parser for the full command set needs more than the
+    // 1 MiB default stack of a Windows debug binary. Release builds fit, but
+    // `cargo run -p pocket-cli` must keep working too.
+    let worker = std::thread::Builder::new()
+        .name("pocket-cli".to_string())
+        .stack_size(8 * 1024 * 1024)
+        .spawn(run_cli)
+        .expect("no se pudo crear el hilo del CLI");
+    if let Err(payload) = worker.join() {
+        std::panic::resume_unwind(payload);
+    }
+}
+
+fn run_cli() {
     let cli = Cli::parse();
     if let Err(error) = run(cli) {
         // `{error:#}` prints the whole context chain: "no se pudo abrir la
@@ -459,6 +561,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 tags: pocket_core::service::parse_tag_input(&tag.join(",")),
                 notes: notes.unwrap_or_default(),
                 favorite,
+                ..SaveRequest::default()
             })?;
             if let Some(folder) = folder.clone() {
                 service.update(
@@ -520,6 +623,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 favorite: None,
                 hide_archived: !include_archived,
                 limit,
+                ..SearchQuery::default()
             });
             print_hits(&hits, json)
         }
@@ -540,6 +644,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 favorite: None,
                 hide_archived: false,
                 limit,
+                ..SearchQuery::default()
             });
             print_hits(&hits, json)
         }
@@ -691,6 +796,275 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 Some(folder) => println!("{title} → {folder}"),
                 None => println!("{title} → sin carpeta"),
             }
+            Ok(())
+        }
+
+        Command::Collections { json } => {
+            let tree = service.collections();
+            let counts = service.collection_counts();
+            let articles = service.library().list();
+            let unsorted = articles
+                .iter()
+                .filter(|article| article.is_unsorted())
+                .count();
+            let trash = articles
+                .iter()
+                .filter(|article| article.is_trashed())
+                .count();
+            let rows: Vec<_> = tree
+                .all()
+                .iter()
+                .map(|collection| {
+                    let count = counts.iter().find(|count| count.id == collection.id);
+                    serde_json::json!({
+                        "id": collection.id,
+                        "title": collection.title,
+                        "parentId": collection.parent_id,
+                        "path": tree.path(&collection.id).unwrap_or_default(),
+                        "directCount": count.map_or(0, |count| count.direct),
+                        "totalCount": count.map_or(0, |count| count.total),
+                    })
+                })
+                .collect();
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "collections": rows,
+                        "unsorted": unsorted,
+                        "trash": trash,
+                    }))?
+                );
+            } else {
+                if rows.is_empty() {
+                    println!("Todavía no hay colecciones.");
+                }
+                let mut sorted: Vec<_> = tree.all().iter().collect();
+                sorted.sort_by_key(|collection| tree.path(&collection.id).unwrap_or_default());
+                for collection in sorted {
+                    let count = counts.iter().find(|count| count.id == collection.id);
+                    let path = tree.path(&collection.id).unwrap_or_default();
+                    println!(
+                        "{path}  ({}, {} en total)  id: {}",
+                        count.map_or(0, |count| count.direct),
+                        count.map_or(0, |count| count.total),
+                        collection.id
+                    );
+                }
+                println!("Sin clasificar: {unsorted}");
+                println!("Papelera: {trash}");
+            }
+            Ok(())
+        }
+
+        Command::CollectionAdd {
+            title,
+            parent,
+            icon,
+            color,
+            view,
+        } => {
+            let mut collection = service.create_collection(&title, parent.as_deref())?;
+            let view = match view.as_deref() {
+                Some(value) => Some(
+                    CollectionView::parse(value)
+                        .ok_or_else(|| anyhow!("vista desconocida: {value}"))?,
+                ),
+                None => None,
+            };
+            if icon.is_some() || color.is_some() || view.is_some() {
+                collection = service.update_collection(
+                    &collection.id,
+                    CollectionPatch {
+                        icon: icon.map(Some),
+                        color: color.map(Some),
+                        view,
+                        ..CollectionPatch::default()
+                    },
+                )?;
+            }
+            println!("Colección creada: {} ({})", collection.title, collection.id);
+            Ok(())
+        }
+
+        Command::CollectionUpdate {
+            id,
+            title,
+            parent,
+            icon,
+            color,
+            view,
+        } => {
+            let view = match view.as_deref() {
+                Some(value) => Some(
+                    CollectionView::parse(value)
+                        .ok_or_else(|| anyhow!("vista desconocida: {value}"))?,
+                ),
+                None => None,
+            };
+            let collection = service.update_collection(
+                &id,
+                CollectionPatch {
+                    title,
+                    parent_id: parent.map(|parent| {
+                        if parent.eq_ignore_ascii_case("root") {
+                            None
+                        } else {
+                            Some(parent)
+                        }
+                    }),
+                    icon: icon.map(Some),
+                    color: color.map(Some),
+                    view,
+                    ..CollectionPatch::default()
+                },
+            )?;
+            println!("Colección actualizada: {}", collection.title);
+            Ok(())
+        }
+
+        Command::CollectionDelete { id, trash } => {
+            let report = service.delete_collection(&id, trash)?;
+            println!(
+                "Colecciones borradas: {} · marcadores a Sin clasificar: {} · a la papelera: {}",
+                report.removed, report.moved_to_unsorted, report.trashed
+            );
+            Ok(())
+        }
+
+        Command::Move { id, collection } => {
+            let target = match collection.to_ascii_lowercase().as_str() {
+                "unsorted" | "sin-clasificar" | "sin clasificar" => UNSORTED_ID,
+                "trash" | "papelera" => TRASH_ID,
+                _ => collection.as_str(),
+            };
+            let article = service.move_to_collection(&id, Some(target))?;
+            let title = article.display_title().to_string();
+            match article.collection_id {
+                Some(collection) => {
+                    let path = service
+                        .collections()
+                        .path(&collection)
+                        .unwrap_or(collection);
+                    println!("{title} → {path}");
+                }
+                None => println!("{title} → Sin clasificar"),
+            }
+            Ok(())
+        }
+
+        Command::Trash {
+            empty,
+            restore,
+            json,
+        } => {
+            if empty {
+                let removed = service.empty_trash()?;
+                println!("Papelera vaciada: {removed} marcadores borrados.");
+                return Ok(());
+            }
+            if let Some(id) = restore {
+                let article = service.restore(&id)?;
+                println!(
+                    "Restaurado: {} ({})",
+                    article.display_title(),
+                    article
+                        .collection_id
+                        .as_deref()
+                        .and_then(|collection| service.collections().path(collection).ok())
+                        .unwrap_or_else(|| "Sin clasificar".to_string())
+                );
+                return Ok(());
+            }
+            let items: Vec<_> = service
+                .library()
+                .list()
+                .into_iter()
+                .filter(pocket_core::model::Article::is_trashed)
+                .collect();
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "items": items.iter().map(|article| serde_json::json!({
+                            "id": article.id,
+                            "title": article.display_title(),
+                            "url": article.url,
+                            "trashedAt": article.trashed_at,
+                        })).collect::<Vec<_>>(),
+                        "count": items.len(),
+                    }))?
+                );
+            } else if items.is_empty() {
+                println!("La papelera está vacía.");
+            } else {
+                for article in &items {
+                    println!(
+                        "{}  {}  ({})",
+                        article.id,
+                        article.display_title(),
+                        article.trashed_at.as_deref().unwrap_or("-")
+                    );
+                }
+            }
+            Ok(())
+        }
+
+        Command::Highlights { query, limit, json } => {
+            let rows = match query.as_deref() {
+                Some(query) => service.search_highlights(query),
+                None => service.highlights(),
+            };
+            let rows: Vec<_> = rows.into_iter().take(limit).collect();
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rows)?);
+            } else if rows.is_empty() {
+                println!("No hay highlights.");
+            } else {
+                for entry in &rows {
+                    println!(
+                        "{}  «{}»  — {}  ({})",
+                        entry.highlight.id,
+                        entry.highlight.text.replace('\n', " "),
+                        entry.article_title,
+                        entry.article_id
+                    );
+                }
+            }
+            Ok(())
+        }
+
+        Command::HighlightAdd {
+            id,
+            text,
+            note,
+            color,
+        } => {
+            let color = color
+                .as_deref()
+                .map(HighlightColor::parse)
+                .unwrap_or_default();
+            let highlight = Highlight::new(text, note.unwrap_or_default(), color);
+            let highlight_id = highlight.id.clone();
+            service.add_highlight(&id, highlight)?;
+            println!("Highlight añadido: {highlight_id}");
+            Ok(())
+        }
+
+        Command::HighlightDelete { id } => {
+            let article = service
+                .library()
+                .list()
+                .into_iter()
+                .find(|article| {
+                    article
+                        .highlights
+                        .iter()
+                        .any(|highlight| highlight.id == id)
+                })
+                .ok_or_else(|| anyhow!("no existe el highlight «{id}»"))?;
+            service.delete_highlight(&article.id, &id)?;
+            println!("Highlight borrado: {id}");
             Ok(())
         }
 

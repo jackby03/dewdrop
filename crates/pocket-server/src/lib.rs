@@ -34,6 +34,8 @@ use pocket_core::service::{ArticlePatch, SaveRequest, Service};
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 
+mod v2;
+
 /// Default port. Kept out of the well-known range and unlikely to collide.
 pub const DEFAULT_PORT: u16 = 47821;
 
@@ -143,6 +145,7 @@ pub fn router(state: ApiState) -> Router {
         .route("/v1/folders", get(list_folders))
         .route("/v1/sync", get(sync_status).post(sync_now))
         .route("/v1/index", post(reindex))
+        .merge(v2::routes())
         .fallback(not_found)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(middleware::from_fn_with_state(state.clone(), guard))
@@ -403,7 +406,7 @@ struct RootResponse {
     name: &'static str,
     version: &'static str,
     message: &'static str,
-    endpoints: [&'static str; 6],
+    endpoints: Vec<&'static str>,
 }
 
 async fn root() -> Json<RootResponse> {
@@ -411,11 +414,24 @@ async fn root() -> Json<RootResponse> {
         name: "open-pocket",
         version: VERSION,
         message: "API local de Open Pocket. Todas las rutas requieren el token.",
-        endpoints: [
+        endpoints: vec![
             "GET /v1/health",
-            "GET|POST /v1/articles",
-            "GET|PATCH|DELETE /v1/articles/{id}",
+            "GET|POST /v1/articles (v1)",
+            "GET|PATCH|DELETE /v1/articles/{id} (v1)",
+            "GET|POST /v1/collections",
+            "PATCH|DELETE /v1/collections/{id}",
+            "GET /v1/collections/{id}/bookmarks",
+            "GET|POST /v1/bookmarks",
+            "GET|PATCH|DELETE /v1/bookmarks/{id}",
+            "GET|POST /v1/bookmarks/{id}/highlights",
+            "GET /v1/highlights",
+            "PATCH|DELETE /v1/highlights/{id}",
+            "GET /v1/trash",
+            "POST /v1/trash/empty",
+            "POST /v1/trash/{id}/restore",
+            "GET /v1/search",
             "GET /v1/tags",
+            "GET /v1/folders",
             "GET|POST /v1/sync",
             "POST /v1/index",
         ],
@@ -431,6 +447,10 @@ struct HealthResponse {
     library: String,
     articles: usize,
     unread: usize,
+    collections: usize,
+    highlights: usize,
+    trash: usize,
+    unsorted: usize,
     base_url: String,
     token_required: bool,
 }
@@ -445,6 +465,10 @@ async fn health(State(state): State<ApiState>) -> Json<HealthResponse> {
         library: service.library().root().display().to_string(),
         articles: stats.articles,
         unread: stats.unread,
+        collections: stats.collections,
+        highlights: stats.highlights,
+        trash: stats.trashed,
+        unsorted: stats.unsorted,
         base_url: state.info.base_url.clone(),
         token_required: true,
     })
@@ -490,6 +514,9 @@ async fn create_article(
         selection: body.selection,
         tags: body.tags,
         notes: body.notes,
+        description: None,
+        collection_id: None,
+        kind: None,
         favorite: body.favorite,
     };
     let folder = body.folder;
@@ -595,6 +622,7 @@ async fn list_articles(
         favorite: query.favorite,
         hide_archived: !query.include_archived.unwrap_or(false),
         limit: query.limit.unwrap_or(100).clamp(1, 500),
+        ..SearchQuery::default()
     };
     let query_text = search.text.clone();
     let hits = {
@@ -676,7 +704,10 @@ async fn patch_article(
         favorite: body.favorite,
         tags: body.tags,
         notes: body.notes,
+        description: None,
+        kind: None,
         sync_excluded: body.sync_excluded,
+        collection_id: None,
         folder: body.folder,
     };
     let article = blocking(state, move |service| service.update(&id, patch)).await?;
@@ -839,11 +870,14 @@ impl IntoResponse for ApiError {
         let code = self.0.code();
         let status = match &self.0 {
             Error::ArticleNotFound { .. } => StatusCode::NOT_FOUND,
+            Error::CollectionNotFound { .. } | Error::HighlightNotFound { .. } => {
+                StatusCode::NOT_FOUND
+            }
             Error::NotALibrary { .. } => StatusCode::BAD_REQUEST,
             Error::InvalidId { .. } | Error::InvalidUrl { .. } | Error::InvalidArgument(_) => {
                 StatusCode::BAD_REQUEST
             }
-            Error::SyncConflict { .. } => StatusCode::CONFLICT,
+            Error::CollectionCycle { .. } | Error::SyncConflict { .. } => StatusCode::CONFLICT,
             Error::GitUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             Error::Network(_) | Error::Extract(_) => StatusCode::BAD_GATEWAY,
             Error::Unsupported(_) => StatusCode::UNPROCESSABLE_ENTITY,

@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::collections::Collection;
 use crate::error::{Error, Result};
 use crate::fsutil;
 use crate::library::{
@@ -47,6 +48,9 @@ pub struct Bundle {
     pub generator: String,
     #[serde(default)]
     pub library_name: Option<String>,
+    /// Collection tree, so a JSON backup keeps the Raindrop hierarchy.
+    #[serde(default)]
+    pub collections: Vec<Collection>,
     pub articles: Vec<BundleArticle>,
 }
 
@@ -55,6 +59,8 @@ pub struct Bundle {
 pub struct ExportSummary {
     pub articles: usize,
     pub destination: PathBuf,
+    pub collections: usize,
+    pub highlights: usize,
 }
 
 /// Counters returned by the import functions.
@@ -62,6 +68,8 @@ pub struct ExportSummary {
 pub struct ImportSummary {
     pub imported: usize,
     pub skipped: usize,
+    pub collections: usize,
+    pub highlights: usize,
     pub warnings: Vec<String>,
 }
 
@@ -77,7 +85,9 @@ pub fn export_json(
     }
 
     let mut articles = Vec::with_capacity(stored.len());
+    let mut highlights = 0usize;
     for item in stored {
+        highlights += item.meta.highlight_count();
         let original_html = if include_html {
             library.read_original_html(&item.meta.id).unwrap_or(None)
         } else {
@@ -90,16 +100,20 @@ pub fn export_json(
         });
     }
 
+    let tree = crate::collections::CollectionTree::load(library).unwrap_or_default();
     let bundle = Bundle {
         schema_version: LIBRARY_SCHEMA_VERSION,
         exported_at: time::now_rfc3339(),
         generator: format!("open-pocket/{VERSION}"),
         library_name: Some(library.display_name()),
+        collections: tree.all().to_vec(),
         articles,
     };
     let summary = ExportSummary {
         articles: bundle.articles.len(),
         destination: destination.to_path_buf(),
+        collections: bundle.collections.len(),
+        highlights,
     };
     fsutil::write_json_pretty(destination, &bundle)?;
     Ok(summary)
@@ -119,17 +133,79 @@ pub fn read_bundle(path: &Path) -> Result<Bundle> {
 
 /// Import a JSON bundle. Existing articles are skipped unless `overwrite`.
 pub fn import_json(library: &Library, path: &Path, overwrite: bool) -> Result<ImportSummary> {
-    let bundle = read_bundle(path)?;
-    let mut summary = ImportSummary::default();
-    for entry in bundle.articles {
+    let mut bundle = read_bundle(path)?;
+    let mut summary = ImportSummary {
+        collections: import_collections(library, &bundle.collections)?,
+        ..ImportSummary::default()
+    };
+    let known: std::collections::BTreeSet<String> =
+        crate::collections::CollectionTree::load(library)?
+            .all()
+            .iter()
+            .map(|collection| collection.id.clone())
+            .collect();
+    for entry in &mut bundle.articles {
+        summary.highlights += entry.article.highlight_count();
+        if let Some(id) = entry.article.collection_id.clone()
+            && !known.contains(&id)
+        {
+            summary.warnings.push(format!(
+                "{}: colección «{id}» no encontrada; el marcador pasa a Sin clasificar",
+                entry.article.id
+            ));
+            entry.article.collection_id = None;
+        }
         let url = entry.article.url.clone();
-        match insert(library, entry, overwrite) {
+        match insert(library, entry.clone(), overwrite) {
             Ok(Inserted::Imported) => summary.imported += 1,
             Ok(Inserted::Skipped) => summary.skipped += 1,
             Err(err) => summary.warnings.push(format!("{url}: {err}")),
         }
     }
     Ok(summary)
+}
+
+/// Merge a collection list into the target library, preserving ids when they do
+/// not collide. Returns how many collections were added.
+pub fn import_collections(library: &Library, collections: &[Collection]) -> Result<usize> {
+    if collections.is_empty() {
+        return Ok(0);
+    }
+    let mut tree = crate::collections::CollectionTree::load(library)?;
+    let before = tree.len();
+    // Add parents before children in a bounded number of passes.
+    let mut pending: Vec<&Collection> = collections.iter().collect();
+    while !pending.is_empty() {
+        let mut progressed = false;
+        let mut next = Vec::new();
+        for collection in pending {
+            if tree.contains(&collection.id) {
+                continue;
+            }
+            if let Some(parent) = &collection.parent_id
+                && !tree.contains(parent)
+            {
+                next.push(collection);
+                continue;
+            }
+            tree.insert(collection.clone())?;
+            progressed = true;
+        }
+        if !progressed {
+            // Orphaned children: attach them to the root so no data is lost.
+            for collection in next {
+                let mut orphan = collection.clone();
+                orphan.parent_id = None;
+                orphan.title = format!("{} ({})", orphan.title, orphan.id);
+                tree.insert(orphan)?;
+            }
+            break;
+        }
+        pending = next;
+    }
+    let added = tree.len().saturating_sub(before);
+    tree.save(library)?;
+    Ok(added)
 }
 
 /// Copy the portable structure into `destination` (an existing library or a new
@@ -143,6 +219,13 @@ pub fn export_directory(
     if !destination.join(LIBRARY_FILE).is_file() {
         fsutil::copy_file(&library.meta_path(), &destination.join(LIBRARY_FILE))?;
     }
+    if library.collections_path().is_file() {
+        fsutil::copy_file(
+            &library.collections_path(),
+            &destination.join(crate::library::COLLECTIONS_FILE),
+        )?;
+    }
+    copy_assets(library.root(), destination)?;
 
     let (stored, warnings) = library.read_all();
     for warning in warnings {
@@ -150,8 +233,10 @@ pub fn export_directory(
     }
 
     let mut count = 0usize;
+    let mut highlights = 0usize;
     for item in &stored {
         let id = &item.meta.id;
+        highlights += item.meta.highlight_count();
         let target = destination.join(ARTICLES_DIR).join(id);
         fsutil::ensure_dir(&target)?;
         fsutil::write_json_pretty(&target.join(META_FILE), &item.meta)?;
@@ -167,6 +252,10 @@ pub fn export_directory(
     Ok(ExportSummary {
         articles: count,
         destination: destination.to_path_buf(),
+        collections: crate::collections::CollectionTree::load(library)
+            .map(|tree| tree.len())
+            .unwrap_or(0),
+        highlights,
     })
 }
 
@@ -183,6 +272,24 @@ pub fn import_directory(
         });
     }
     let mut summary = ImportSummary::default();
+    let source_collections = source.join(crate::library::COLLECTIONS_FILE);
+    if source_collections.is_file() {
+        let collections: Vec<Collection> =
+            match fsutil::read_json::<serde_json::Value>(&source_collections) {
+                Ok(value) => {
+                    serde_json::from_value(value.get("collections").cloned().unwrap_or_default())
+                        .unwrap_or_default()
+                }
+                Err(err) => {
+                    summary
+                        .warnings
+                        .push(format!("{}: {err}", source_collections.display()));
+                    Vec::new()
+                }
+            };
+        summary.collections = import_collections(library, &collections)?;
+    }
+    copy_assets(source, library.root())?;
     let entries = std::fs::read_dir(&articles_dir).map_err(|err| Error::io(&articles_dir, err))?;
     for entry in entries.flatten() {
         let path = entry.path();
@@ -202,6 +309,7 @@ pub fn import_directory(
         };
         let content = std::fs::read_to_string(path.join(CONTENT_FILE)).unwrap_or_default();
         let original_html = std::fs::read_to_string(path.join(ORIGINAL_HTML_FILE)).ok();
+        summary.highlights += article.highlight_count();
         let bundle_article = BundleArticle {
             article,
             content,
@@ -224,17 +332,7 @@ pub fn import_directory(
 pub fn export_bookmarks_html(library: &Library, destination: &Path) -> Result<ExportSummary> {
     let articles = library.list();
     let now = time::now().timestamp();
-
-    let mut groups: std::collections::BTreeMap<String, Vec<&Article>> =
-        std::collections::BTreeMap::new();
-    for article in &articles {
-        let group = article
-            .tags
-            .first()
-            .cloned()
-            .unwrap_or_else(|| "Open Pocket".to_string());
-        groups.entry(group).or_default().push(article);
-    }
+    let tree = crate::collections::CollectionTree::load(library).unwrap_or_default();
 
     let mut html = String::new();
     html.push_str("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n");
@@ -245,46 +343,162 @@ pub fn export_bookmarks_html(library: &Library, destination: &Path) -> Result<Ex
     html.push_str("<TITLE>Bookmarks</TITLE>\n");
     html.push_str("<H1>Bookmarks</H1>\n");
     html.push_str("<DL><p>\n");
-    html.push_str(&format!(
-        "    <DT><H3 ADD_DATE=\"{now}\" LAST_MODIFIED=\"{now}\">Open Pocket</H3>\n"
-    ));
-    html.push_str("    <DL><p>\n");
 
-    for (folder, items) in &groups {
-        html.push_str(&format!(
-            "        <DT><H3 ADD_DATE=\"{now}\" LAST_MODIFIED=\"{now}\">{}</H3>\n",
-            escape_html(folder)
-        ));
-        html.push_str("        <DL><p>\n");
-        for article in items {
-            let title = escape_html(article.display_title());
-            let url = escape_html(&article.url);
-            let added = time::parse_rfc3339(&article.saved_at).map_or(now, |dt| dt.timestamp());
-            let tags = if article.tags.is_empty() {
-                String::new()
+    let mut groups: std::collections::BTreeMap<Option<String>, Vec<&Article>> =
+        std::collections::BTreeMap::new();
+    if tree.is_empty() {
+        // v1 libraries have no collection tree: keep grouping by first tag so a
+        // browser round trip still produces a tidy file.
+        for article in &articles {
+            let group = article
+                .tags
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "Open Pocket".to_string());
+            groups.entry(Some(group)).or_default().push(article);
+        }
+        for (group, items) in &groups {
+            write_folder_header(&mut html, 1, group.as_deref().unwrap_or("Open Pocket"), now);
+            for article in items {
+                write_html_bookmark(&mut html, 2, article, now);
+            }
+            html.push_str("    </DL><p>\n");
+        }
+    } else {
+        for article in &articles {
+            let key = if article.is_trashed() {
+                None
             } else {
-                format!(" TAGS=\"{}\"", escape_html(&article.tags.join(",")))
+                Some(article.collection_id.clone().unwrap_or_default())
             };
-            html.push_str(&format!(
-                "            <DT><A HREF=\"{url}\" ADD_DATE=\"{added}\"{tags}>{title}</A>\n"
-            ));
-            if !article.notes.trim().is_empty() {
-                html.push_str(&format!(
-                    "            <DD>{}\n",
-                    escape_html(&text::collapse_whitespace(&article.notes))
-                ));
+            groups.entry(key).or_default().push(article);
+        }
+        for root in tree.roots() {
+            write_collection_group(&mut html, &tree, root.id.as_str(), &groups, 1, now);
+        }
+        // Unsorted (no collection) and trash are system views, not tree nodes.
+        if let Some(items) = groups.get(&None) {
+            write_folder_header(&mut html, 1, "Papelera", now);
+            for article in items {
+                write_html_bookmark(&mut html, 2, article, now);
+            }
+            html.push_str("    </DL><p>\n");
+        }
+        if let Some(items) = groups.get(&Some(String::new())) {
+            write_folder_header(&mut html, 1, "Sin clasificar", now);
+            for article in items {
+                write_html_bookmark(&mut html, 2, article, now);
+            }
+            html.push_str("    </DL><p>\n");
+        }
+        // Bookmarks whose collection disappeared go to Unsorted.
+        let known: std::collections::BTreeSet<&str> =
+            tree.all().iter().map(|c| c.id.as_str()).collect();
+        let mut orphans = Vec::new();
+        for (id, items) in &groups {
+            if let Some(id) = id
+                && !id.is_empty()
+                && !known.contains(id.as_str())
+            {
+                orphans.extend(items.iter().copied());
             }
         }
-        html.push_str("        </DL><p>\n");
+        if !orphans.is_empty() {
+            write_folder_header(&mut html, 1, "Sin clasificar", now);
+            for article in orphans {
+                write_html_bookmark(&mut html, 2, article, now);
+            }
+            html.push_str("    </DL><p>\n");
+        }
     }
-    html.push_str("    </DL><p>\n");
     html.push_str("</DL><p>\n");
 
     fsutil::write_atomic(destination, html.as_bytes())?;
     Ok(ExportSummary {
         articles: articles.len(),
         destination: destination.to_path_buf(),
+        collections: tree.len(),
+        highlights: articles.iter().map(Article::highlight_count).sum(),
     })
+}
+
+fn write_collection_group(
+    html: &mut String,
+    tree: &crate::collections::CollectionTree,
+    id: &str,
+    groups: &std::collections::BTreeMap<Option<String>, Vec<&Article>>,
+    depth: usize,
+    now: i64,
+) {
+    let Some(collection) = tree.get(id) else {
+        return;
+    };
+    write_folder_header(html, depth, &collection.title, now);
+    if let Some(items) = groups.get(&Some(id.to_string())) {
+        for article in items {
+            write_html_bookmark(html, depth + 1, article, now);
+        }
+    }
+    for child in tree.children(Some(id)) {
+        write_collection_group(html, tree, &child.id, groups, depth + 1, now);
+    }
+    for _ in 0..depth {
+        html.push_str("    ");
+    }
+    html.push_str("</DL><p>\n");
+}
+
+fn write_folder_header(html: &mut String, depth: usize, title: &str, now: i64) {
+    for _ in 0..depth {
+        html.push_str("    ");
+    }
+    html.push_str(&format!(
+        "<DT><H3 ADD_DATE=\"{now}\" LAST_MODIFIED=\"{now}\">{}</H3>\n",
+        escape_html(title)
+    ));
+    for _ in 0..depth {
+        html.push_str("    ");
+    }
+    html.push_str("<DL><p>\n");
+}
+
+fn write_html_bookmark(html: &mut String, depth: usize, article: &Article, now: i64) {
+    let indent = "    ".repeat(depth);
+    let title = escape_html(article.display_title());
+    let url = escape_html(&article.url);
+    let added = time::parse_rfc3339(&article.saved_at).map_or(now, |dt| dt.timestamp());
+    let modified = time::parse_rfc3339(&article.updated_at).map_or(added, |dt| dt.timestamp());
+    let tags = if article.tags.is_empty() {
+        String::new()
+    } else {
+        format!(" TAGS=\"{}\"", escape_html(&article.tags.join(",")))
+    };
+    html.push_str(&format!(
+        "{indent}<DT><A HREF=\"{url}\" ADD_DATE=\"{added}\" LAST_MODIFIED=\"{modified}\"{tags}>{title}</A>\n"
+    ));
+    let description = {
+        let description = article.description.trim();
+        if description.is_empty() {
+            let notes = article.notes.trim();
+            if !notes.is_empty() {
+                Some(notes)
+            } else {
+                article
+                    .excerpt
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+            }
+        } else {
+            Some(description)
+        }
+    };
+    if let Some(description) = description {
+        html.push_str(&format!(
+            "{indent}<DD>{}\n",
+            escape_html(&text::collapse_whitespace(description))
+        ));
+    }
 }
 
 /// Import a Netscape bookmarks file. Only links are imported: content is
@@ -323,7 +537,19 @@ pub fn import_bookmarks(library: &Library, html: &str) -> Result<ImportSummary> 
             entry.title
         };
         let mut article = Article::new(entry.url, title);
-        article.set_tags(crate::browser_bookmarks::folder_tags(&entry.folder));
+        let mut tags = entry.tags;
+        tags.extend(crate::browser_bookmarks::folder_tags(&entry.folder));
+        article.set_tags(tags);
+        if !entry.description.is_empty() {
+            article.excerpt = Some(entry.description);
+        }
+        if let Some(timestamp) = entry.added_at
+            && let Some(datetime) = time::utc_from_unix(timestamp)
+        {
+            let stamp = time::rfc3339(datetime);
+            article.saved_at = stamp.clone();
+            article.updated_at = stamp;
+        }
         match insert(
             library,
             BundleArticle {
@@ -341,19 +567,24 @@ pub fn import_bookmarks(library: &Library, html: &str) -> Result<ImportSummary> 
     Ok(summary)
 }
 
-struct HtmlBookmark {
-    url: String,
-    title: String,
-    folder: Vec<String>,
+pub(crate) struct HtmlBookmark {
+    pub(crate) url: String,
+    pub(crate) title: String,
+    pub(crate) folder: Vec<String>,
+    pub(crate) tags: Vec<String>,
+    pub(crate) description: String,
+    pub(crate) added_at: Option<i64>,
+    pub(crate) modified_at: Option<i64>,
 }
 
 /// Read the `<DL>` tree of a Netscape bookmarks file.
 ///
 /// Browsers emit one element per line (`<DT><H3>`, `<DL><p>`, `<DT><A …>`), so a
 /// small stack-based scanner is enough and avoids re-implementing a parser for
-/// malformed real-world exports.
-fn bookmarks_in_html(html: &str) -> Vec<HtmlBookmark> {
-    let mut entries = Vec::new();
+/// malformed real-world exports. Raindrop adds `TAGS="…"`, `ADD_DATE` and a
+/// `<DD>` description, which are read here as well.
+pub(crate) fn bookmarks_in_html(html: &str) -> Vec<HtmlBookmark> {
+    let mut entries: Vec<HtmlBookmark> = Vec::new();
     let mut folders: Vec<String> = Vec::new();
     let mut pending_folder: Option<String> = None;
 
@@ -383,6 +614,19 @@ fn bookmarks_in_html(html: &str) -> Vec<HtmlBookmark> {
             folders.pop();
             continue;
         }
+        if lower.starts_with("<dd") {
+            if let Some(entry) = entries.last_mut() {
+                let text = trimmed
+                    .split_once('>')
+                    .map(|(_, rest)| rest)
+                    .unwrap_or_default();
+                let cleaned = text::collapse_whitespace(&strip_tags(text));
+                if !cleaned.is_empty() && entry.description.is_empty() {
+                    entry.description = cleaned;
+                }
+            }
+            continue;
+        }
         if let Some(bookmark) = parse_anchor(trimmed) {
             entries.push(HtmlBookmark {
                 folder: folders.clone(),
@@ -398,26 +642,74 @@ fn parse_anchor(line: &str) -> Option<HtmlBookmark> {
     if !lower.contains("<a ") {
         return None;
     }
-    let href_start = lower.find("href=")? + 5;
-    let quote = line[href_start..].chars().next()?;
-    let value_start = href_start + quote.len_utf8();
-    let value_end = line[value_start..].find(quote)? + value_start;
-    let url = line[value_start..value_end].trim().to_string();
+    let href = attr_value(line, "href")?;
+    let url = href.trim().to_string();
     if !url.starts_with("http://") && !url.starts_with("https://") {
         return None;
     }
-    let title_start = lower[value_end..].find('>')? + value_end + 1;
+    let tag_end = lower.find('>')?;
     let title_end = lower.rfind("</a>").unwrap_or(line.len());
-    let title = if title_start <= title_end {
-        text::collapse_whitespace(&line[title_start..title_end])
+    let title = if tag_end < title_end {
+        text::collapse_whitespace(&strip_tags(&line[tag_end + 1..title_end]))
     } else {
         String::new()
     };
+    let tags = attr_value(line, "tags")
+        .map(|value| {
+            text::normalize_tags(
+                value
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|part| !part.is_empty())
+                    .map(str::to_string)
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .unwrap_or_default();
     Some(HtmlBookmark {
         url,
         title,
         folder: Vec::new(),
+        tags,
+        description: String::new(),
+        added_at: attr_value(line, "add_date").and_then(|value| value.parse().ok()),
+        modified_at: attr_value(line, "last_modified").and_then(|value| value.parse().ok()),
     })
+}
+
+/// Read an HTML attribute case-insensitively. The scanner expects the value to
+/// be quoted, which is what every browser and Raindrop emit.
+fn attr_value(line: &str, name: &str) -> Option<String> {
+    let lower = line.to_ascii_lowercase();
+    let needle = format!("{name}=");
+    let mut search_from = 0;
+    while let Some(relative) = lower[search_from..].find(&needle) {
+        let start = search_from + relative + needle.len();
+        let quote = line[start..].chars().next()?;
+        if quote == '"' || quote == '\'' {
+            let value_start = start + quote.len_utf8();
+            if let Some(relative_end) = line[value_start..].find(quote) {
+                let value_end = value_start + relative_end;
+                return Some(line[value_start..value_end].to_string());
+            }
+        }
+        search_from = start;
+    }
+    None
+}
+
+fn strip_tags(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut in_tag = false;
+    for ch in input.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out
 }
 
 enum Inserted {
@@ -438,6 +730,40 @@ fn insert(library: &Library, entry: BundleArticle, overwrite: bool) -> Result<In
     }
     library.save_article(&mut article, &entry.content, entry.original_html.as_deref())?;
     Ok(Inserted::Imported)
+}
+
+/// Copy `assets/` from one library root to another, creating directories.
+fn copy_assets(source: &Path, destination: &Path) -> Result<()> {
+    let from = source.join(crate::library::ASSETS_DIR);
+    let to = destination.join(crate::library::ASSETS_DIR);
+    if !from.is_dir() || from == to {
+        return Ok(());
+    }
+    if let (Ok(from), Ok(to)) = (from.canonicalize(), to.canonicalize())
+        && from == to
+    {
+        return Ok(());
+    }
+    copy_tree(&from, &to)
+}
+
+fn copy_tree(from: &Path, to: &Path) -> Result<()> {
+    if to.starts_with(from) {
+        return Ok(());
+    }
+    fsutil::ensure_dir(to)?;
+    let entries = std::fs::read_dir(from).map_err(|err| Error::io(from, err))?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        let target = to.join(&name);
+        if path.is_dir() {
+            copy_tree(&path, &target)?;
+        } else if path.is_file() {
+            fsutil::copy_file(&path, &target)?;
+        }
+    }
+    Ok(())
 }
 
 fn escape_html(input: &str) -> String {
