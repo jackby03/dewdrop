@@ -1,8 +1,6 @@
-# Open Pocket
+# Dewdrop
 
-**Gestor de marcadores local-first.** Guarda tus sitios favoritos en tu disco, con etiquetas y
-notas, y búscalos sin conexión. Importa los marcadores de Chrome, Edge o Brave y expórtalos a
-cualquier navegador.
+**Gestor de marcadores local-first y open source (AGPL-3.0)**, inspirado en Raindrop.io. Guarda tus sitios favoritos en tu disco, con colecciones anidadas, highlights, etiquetas, notas y búsqueda avanzada sin conexión. Importa desde Raindrop, Chrome, Edge, Brave o Firefox y expórtalos cuando quieras.
 
 ![Gestor de marcadores de Open Pocket](docs/images/app-light.png)
 
@@ -36,7 +34,7 @@ disco, sin cuenta ni nube. El plan y las fases de esa migración están en
 
 ## Estado
 
-Versión **0.4.0**. Probado en Windows 11: 232 pruebas Rust (189 de núcleo, 7 de la caché del
+Versión **1.0.0** (licencia **AGPL-3.0**). Probado en Windows 11: 232 pruebas Rust (189 de núcleo, 7 de la caché del
 índice, 3 de ida y vuelta, 3 del servidor, 15 de API v1, 9 de API v2, 5 de la app y 1 doctest),
 35 pruebas de la extensión y 18 comprobaciones de smoke HTTP. Con 10 000 marcadores el arranque en
 caliente tarda 202-236 ms y la búsqueda tiene un p95 de 63 ms.
