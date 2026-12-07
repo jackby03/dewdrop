@@ -1115,7 +1115,7 @@ mod tests {
         let restored_tree = crate::collections::CollectionTree::load(&library).unwrap();
         assert_eq!(restored_tree.len(), 1);
         assert_eq!(
-            dir.path().join(".open-pocket/backups"),
+            library.root().join(".open-pocket/backups"),
             backup_summary.destination.parent().unwrap()
         );
     }
