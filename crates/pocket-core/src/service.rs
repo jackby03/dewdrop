@@ -161,9 +161,7 @@ impl Service {
         let library = Library::open_or_create(settings.library_path())?;
         let migration = migrate::ensure_v2(&library)?;
         let collections = CollectionTree::load(&library)?;
-        let mut index = SearchIndex::new();
-        index.rebuild(&library)?;
-        index.set_collections(collections.clone());
+        let index = SearchIndex::open(&library);
         let migration = migration.migrated.then_some(migration);
         Ok(Self {
             library,
@@ -273,11 +271,11 @@ impl Service {
         self.index.ensure_fresh(&self.library)
     }
 
-    /// Force a full rebuild of the search index.
+    /// Force a full rebuild of the search index, deleting `index.redb`.
     pub fn reindex(&mut self) -> Result<usize> {
         self.collections = CollectionTree::load(&self.library)?;
         self.index.set_collections(self.collections.clone());
-        self.index.rebuild(&self.library)
+        self.index.reindex(&self.library)
     }
 
     /// Save a page: fetch (when needed), extract, write the article and index it.

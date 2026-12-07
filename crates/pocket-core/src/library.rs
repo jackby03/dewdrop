@@ -46,6 +46,8 @@ pub const CONTENT_FILE: &str = "content.md";
 pub const ORIGINAL_HTML_FILE: &str = "original.html";
 /// Local, disposable application state (never synchronized).
 pub const ARTIFACTS_DIR: &str = ".open-pocket";
+/// Persistent, disposable search index inside `.open-pocket/`.
+pub const INDEX_CACHE_FILE: &str = "index.redb";
 
 /// A library rooted at a directory.
 #[derive(Debug, Clone)]
@@ -140,6 +142,12 @@ impl Library {
     #[must_use]
     pub fn artifacts_dir(&self) -> PathBuf {
         self.root.join(ARTIFACTS_DIR)
+    }
+
+    /// Persistent search index cache (redb).
+    #[must_use]
+    pub fn index_cache_path(&self) -> PathBuf {
+        self.artifacts_dir().join(INDEX_CACHE_FILE)
     }
 
     /// Path of `library.json`.

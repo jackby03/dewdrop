@@ -65,11 +65,9 @@ pub fn needs_migration(library: &Library) -> Result<bool> {
     if !library.collections_path().is_file() {
         return Ok(true);
     }
-    for article in library.list() {
-        if article.folder.is_some() && article.collection_id.is_none() {
-            return Ok(true);
-        }
-    }
+    // `library.json` is updated last by the migration, so a v2 marker means the
+    // migration completed. Avoid a full `article.json` scan on every open: that
+    // scan was the main cost at 10 000 bookmarks.
     Ok(false)
 }
 

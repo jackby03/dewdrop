@@ -10,9 +10,14 @@
 //! personal library (tens of thousands of articles) and keeps the binary free
 //! of native dependencies.
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
+
 use serde::Serialize;
 
 use crate::error::Result;
+use crate::index_cache::{CachedDocument, FileStamps, IndexCache};
 use crate::library::Library;
 use crate::model::{Article, ArticleKind, Status};
 use crate::text;
@@ -156,6 +161,14 @@ impl SearchQuery {
 pub struct IndexStats {
     pub documents: usize,
     pub rebuilt_at: Option<String>,
+    /// The snapshot is loaded and no first build is pending.
+    pub ready: bool,
+    /// A background reconciliation is running.
+    pub indexing: bool,
+    /// Documents processed by the current reconciliation.
+    pub progress: usize,
+    /// Whether the last operation used a persistent snapshot.
+    pub cache_loaded: bool,
 }
 
 /// A flattened article used for matching and scoring.
@@ -193,7 +206,10 @@ struct Document {
 
 impl Document {
     fn from_article(article: &Article, markdown: &str) -> Self {
-        let body = text::markdown_to_plain(markdown);
+        Self::from_article_body(article, text::markdown_to_plain(markdown))
+    }
+
+    fn from_article_body(article: &Article, body: String) -> Self {
         let tags_lc = article.tags.join(" ").to_lowercase();
         let folder = article.folder.clone();
         let collection_id = article.collection_id.clone();
@@ -251,98 +267,350 @@ impl Document {
     }
 }
 
-/// In-memory search index.
-#[derive(Debug, Default)]
-pub struct SearchIndex {
+/// Mutable state shared with the background reconciliation thread.
+#[derive(Debug)]
+struct IndexState {
     docs: Vec<Document>,
-    fingerprint: Option<String>,
-    rebuilt_at: Option<String>,
+    stamps: BTreeMap<String, FileStamps>,
     collections: crate::collections::CollectionTree,
+    rebuilt_at: Option<String>,
+    ready: bool,
+    indexing: bool,
+    progress: usize,
+    cache_loaded: bool,
+}
+
+impl Default for IndexState {
+    fn default() -> Self {
+        Self {
+            docs: Vec::new(),
+            stamps: BTreeMap::new(),
+            collections: crate::collections::CollectionTree::default(),
+            rebuilt_at: None,
+            ready: true,
+            indexing: false,
+            progress: 0,
+            cache_loaded: false,
+        }
+    }
+}
+
+/// In-memory search index backed by an optional persistent snapshot.
+pub struct SearchIndex {
+    shared: Arc<RwLock<IndexState>>,
+    cache: Option<Arc<IndexCache>>,
+    library: Option<Library>,
+}
+
+impl std::fmt::Debug for SearchIndex {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let state = self.read_state();
+        f.debug_struct("SearchIndex")
+            .field("documents", &state.docs.len())
+            .field("ready", &state.ready)
+            .field("indexing", &state.indexing)
+            .field("cache", &self.cache)
+            .finish()
+    }
+}
+
+impl Default for SearchIndex {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl SearchIndex {
-    /// New empty index.
+    /// New empty in-memory index (no cache). Used by tests and offline tools.
     #[must_use]
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            shared: Arc::new(RwLock::new(IndexState::default())),
+            cache: None,
+            library: None,
+        }
+    }
+
+    /// Open the index for a library: load the snapshot immediately and start a
+    /// background reconciliation. A broken cache is ignored and rebuilt.
+    #[must_use]
+    pub fn open(library: &Library) -> Self {
+        let cache = match IndexCache::open(library) {
+            Ok(cache) => Some(Arc::new(cache)),
+            Err(err) => {
+                log::warn!("índice: caché desactivada ({err})");
+                None
+            }
+        };
+        let mut state = IndexState {
+            collections: crate::collections::CollectionTree::load(library).unwrap_or_default(),
+            ready: false,
+            ..IndexState::default()
+        };
+        if let Some(cache) = &cache {
+            match cache.load() {
+                Ok(snapshot) => {
+                    state.ready = snapshot.complete;
+                    state.cache_loaded = true;
+                    state.rebuilt_at = snapshot.complete.then(crate::time::now_rfc3339);
+                    for cached in snapshot.documents {
+                        state
+                            .stamps
+                            .insert(cached.article.id.clone(), cached.stamps);
+                        state.docs.push(document_from_cached(cached));
+                    }
+                }
+                Err(err) => {
+                    log::warn!("índice: snapshot ilegible, se reconstruye ({err})");
+                    let _ = cache.clear();
+                }
+            }
+        }
+        let index = Self {
+            shared: Arc::new(RwLock::new(state)),
+            cache,
+            library: Some(library.clone()),
+        };
+        index.start_background(library.clone());
+        index
+    }
+
+    fn read_state(&self) -> std::sync::RwLockReadGuard<'_, IndexState> {
+        self.shared
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn write_state(&self) -> std::sync::RwLockWriteGuard<'_, IndexState> {
+        self.shared
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn start_background(&self, library: Library) {
+        if self.library.is_none() {
+            return;
+        }
+        self.write_state().indexing = true;
+        let shared = Arc::clone(&self.shared);
+        let cache = self.cache.clone();
+        let worker = std::thread::Builder::new()
+            .name("open-pocket-index".to_string())
+            .spawn(move || {
+                match reconcile(&library, &shared, cache.as_deref()) {
+                    Ok(_) => {}
+                    Err(err) => log::warn!("índice: reconciliación fallida ({err})"),
+                }
+                drop(cache);
+                let mut state = shared
+                    .write()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                state.indexing = false;
+                state.ready = true;
+                state.rebuilt_at = Some(crate::time::now_rfc3339());
+            });
+        if worker.is_err() {
+            let mut state = self.write_state();
+            state.indexing = false;
+            state.ready = true;
+            log::warn!("índice: no se pudo arrancar la reconciliación en segundo plano");
+        }
+    }
+
+    /// Wait until the snapshot is loaded and any background build finished.
+    #[must_use]
+    pub fn wait_until_ready(&self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        loop {
+            {
+                let state = self.read_state();
+                if state.ready && !state.indexing {
+                    return true;
+                }
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Wait until a background reconciliation stops (ready or not).
+    #[must_use]
+    pub fn wait_until_idle(&self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        loop {
+            if !self.read_state().indexing {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Whether the initial snapshot/build is ready.
+    #[must_use]
+    pub fn is_ready(&self) -> bool {
+        let state = self.read_state();
+        state.ready && !state.indexing
     }
 
     /// Number of indexed articles.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.docs.len()
+        self.read_state().docs.len()
     }
 
     /// Whether the index holds no documents.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.docs.is_empty()
+        self.read_state().docs.is_empty()
     }
 
     /// Counters for diagnostics.
     #[must_use]
     pub fn stats(&self) -> IndexStats {
+        let state = self.read_state();
         IndexStats {
-            documents: self.docs.len(),
-            rebuilt_at: self.rebuilt_at.clone(),
+            documents: state.docs.len(),
+            rebuilt_at: state.rebuilt_at.clone(),
+            ready: state.ready,
+            indexing: state.indexing,
+            progress: state.progress,
+            cache_loaded: state.cache_loaded,
         }
     }
 
     /// Replace the collection tree used to resolve paths, without touching the
     /// documents. Called after a collection rename or a refresh.
     pub fn set_collections(&mut self, collections: crate::collections::CollectionTree) {
-        self.collections = collections;
+        self.write_state().collections = collections;
     }
 
-    /// Drop the index and rebuild it from the library files.
+    /// Drop the index and rebuild it from the library files synchronously. The
+    /// cache is rewritten so the next open is hot.
     pub fn rebuild(&mut self, library: &Library) -> Result<usize> {
-        self.collections = crate::collections::CollectionTree::load(library).unwrap_or_default();
+        let collections = crate::collections::CollectionTree::load(library).unwrap_or_default();
         let (stored, warnings) = library.read_all();
         for warning in &warnings {
             log::warn!("índice: {warning}");
         }
-        self.docs = stored
-            .iter()
-            .map(|item| Document::from_article(&item.meta, &item.content))
-            .collect();
-        self.fingerprint = Some(fingerprint(library));
-        self.rebuilt_at = Some(crate::time::now_rfc3339());
-        Ok(self.docs.len())
+        let mut docs = Vec::with_capacity(stored.len());
+        let mut cached = Vec::with_capacity(stored.len());
+        for item in &stored {
+            let document = Document::from_article(&item.meta, &item.content);
+            cached.push(CachedDocument::capture(library, &item.meta, &document.body));
+            docs.push(document);
+        }
+        if let Some(cache) = &self.cache {
+            let write = (|| -> Result<()> {
+                cache.clear()?;
+                for chunk in cached.chunks(500) {
+                    cache.put_many(chunk)?;
+                }
+                cache.write_meta(true)
+            })();
+            if let Err(err) = write {
+                log::warn!("índice: no se pudo reescribir la caché ({err})");
+            }
+        }
+        {
+            let mut state = self.write_state();
+            state.docs = docs;
+            state.stamps = cached
+                .iter()
+                .map(|document| (document.article.id.clone(), document.stamps))
+                .collect();
+            state.collections = collections;
+            state.rebuilt_at = Some(crate::time::now_rfc3339());
+            state.ready = true;
+            state.indexing = false;
+            state.progress = state.docs.len();
+            state.cache_loaded = self.cache.is_some();
+        }
+        Ok(stored.len())
     }
 
-    /// Rebuild only when the files changed since the last build.
-    pub fn ensure_fresh(&mut self, library: &Library) -> Result<bool> {
-        let current = fingerprint(library);
-        if self.fingerprint.as_deref() == Some(current.as_str()) {
-            return Ok(false);
+    /// Force a cold rebuild: delete the cache file and build it again.
+    pub fn reindex(&mut self, library: &Library) -> Result<usize> {
+        let _ = self.wait_until_idle(Duration::from_secs(120));
+        if let Some(cache) = self.cache.take() {
+            drop(cache);
         }
-        self.rebuild(library)?;
-        Ok(true)
+        if let Err(err) = IndexCache::delete_file(library) {
+            log::warn!("índice: no se pudo borrar index.redb ({err})");
+        }
+        self.cache = IndexCache::open(library).ok().map(Arc::new);
+        self.rebuild(library)
+    }
+
+    /// Reconcile changed and deleted files. Returns `true` when the snapshot
+    /// was updated. This is synchronous; `open` runs the same work in the
+    /// background.
+    pub fn ensure_fresh(&mut self, library: &Library) -> Result<bool> {
+        let _ = self.wait_until_idle(Duration::from_secs(120));
+        let shared = Arc::clone(&self.shared);
+        let changed = reconcile(library, &shared, self.cache.as_deref())?;
+        let mut state = self.write_state();
+        state.indexing = false;
+        state.ready = true;
+        state.rebuilt_at = Some(crate::time::now_rfc3339());
+        Ok(changed)
+    }
+
+    /// Reconcile synchronously, without waiting for a previous background pass.
+    pub fn reconcile_now(&mut self, library: &Library) -> Result<bool> {
+        let shared = Arc::clone(&self.shared);
+        reconcile(library, &shared, self.cache.as_deref())
     }
 
     /// Insert or replace one article.
     pub fn upsert(&mut self, article: &Article, markdown: &str) {
         let document = Document::from_article(article, markdown);
-        match self.docs.iter_mut().find(|doc| doc.id == document.id) {
-            Some(slot) => *slot = document,
-            None => self.docs.push(document),
+        let cached = self
+            .library
+            .as_ref()
+            .map(|library| CachedDocument::capture(library, article, &document.body));
+        {
+            let mut state = self.write_state();
+            match state.docs.iter_mut().find(|doc| doc.id == document.id) {
+                Some(slot) => *slot = document,
+                None => state.docs.push(document),
+            }
+            if let Some(cached) = &cached {
+                state
+                    .stamps
+                    .insert(cached.article.id.clone(), cached.stamps);
+            }
+            state.rebuilt_at = Some(crate::time::now_rfc3339());
         }
-        self.rebuilt_at = Some(crate::time::now_rfc3339());
-        // The fingerprint no longer describes the files exactly; the next
-        // `ensure_fresh` call rebuilds and restores it. Cheap and safe.
-        self.fingerprint = None;
+        if let (Some(cache), Some(cached)) = (&self.cache, cached)
+            && let Err(err) = cache.put_many_durable(&[cached])
+        {
+            log::warn!("índice: no se pudo actualizar la caché ({err})");
+        }
     }
 
     /// Remove one article.
     pub fn remove(&mut self, id: &str) {
-        self.docs.retain(|doc| doc.id != id);
-        self.fingerprint = None;
+        self.write_state().docs.retain(|doc| doc.id != id);
+        self.write_state().stamps.remove(id);
+        if let Some(cache) = &self.cache
+            && let Err(err) = cache.remove_many_durable(&[id.to_string()])
+        {
+            log::warn!("índice: no se pudo borrar de la caché ({err})");
+        }
     }
 
     /// Execute a search. Results are ordered by relevance when there is text,
     /// and by `savedAt` (newest first) otherwise.
     #[must_use]
     pub fn search(&self, query: &SearchQuery) -> Vec<SearchHit> {
+        let state = self.read_state();
+        let docs = &state.docs;
+        let collections = &state.collections;
         let terms: Vec<String> = query
             .text
             .split_whitespace()
@@ -379,8 +647,7 @@ impl SearchIndex {
             .filter(|value| !value.is_empty());
         let limit = if query.limit == 0 { 100 } else { query.limit };
 
-        let mut hits: Vec<SearchHit> = self
-            .docs
+        let mut hits: Vec<SearchHit> = docs
             .iter()
             .filter(|doc| terms.iter().all(|term| doc.haystack.contains(term)))
             .filter(|doc| {
@@ -397,13 +664,13 @@ impl SearchIndex {
                     .favorite
                     .is_none_or(|favorite| doc.favorite == favorite)
             })
-            .filter(|doc| collection.is_none_or(|wanted| self.collection_matches(doc, wanted)))
+            .filter(|doc| {
+                collection.is_none_or(|wanted| collection_matches(collections, doc, wanted))
+            })
             .filter(|doc| {
                 !query.unfiled
                     || doc.collection_id.is_none()
-                    || !self
-                        .collections
-                        .contains(doc.collection_id.as_deref().unwrap_or_default())
+                    || !collections.contains(doc.collection_id.as_deref().unwrap_or_default())
             })
             .filter(|doc| match &query.domain {
                 Some(domain) => doc.domain.eq_ignore_ascii_case(domain),
@@ -467,8 +734,8 @@ impl SearchIndex {
                     favorite: doc.favorite,
                     domain: doc.domain.clone(),
                     folder: doc.folder.clone(),
-                    collection_id: self.effective_collection_id(doc),
-                    collection_path: self.document_collection_path(doc),
+                    collection_id: effective_collection_id(collections, doc),
+                    collection_path: document_collection_path(collections, doc),
                     kind: doc.kind,
                     trashed: doc.trashed,
                     highlight_count: doc.highlight_count,
@@ -493,55 +760,265 @@ impl SearchIndex {
         hits
     }
 
-    /// Resolve the collection path for a document, falling back to the v1
-    /// `folder` mirror when the collection file is stale or missing.
-    fn document_collection_path(&self, doc: &Document) -> Option<String> {
-        match doc.collection_id.as_deref() {
-            Some(id) => self.collections.path(id).ok(),
-            None => doc.folder.clone(),
-        }
-    }
-
-    fn effective_collection_id(&self, doc: &Document) -> Option<String> {
-        doc.collection_id
-            .as_deref()
-            .filter(|id| self.collections.contains(id))
-            .map(str::to_string)
-    }
-
-    fn collection_matches(&self, doc: &Document, wanted: &str) -> bool {
-        let wanted = wanted.trim().trim_matches('/').to_lowercase();
-        if wanted.is_empty() {
-            return true;
-        }
-        if doc
-            .collection_id
-            .as_deref()
-            .is_some_and(|id| self.collections.contains(id) && id.eq_ignore_ascii_case(&wanted))
-        {
-            return true;
-        }
-        let Some(folder) = self.document_collection_path(doc) else {
-            return false;
-        };
-        let folder = folder.to_lowercase();
-        folder == wanted
-            || folder.starts_with(&format!("{wanted}/"))
-            || folder.ends_with(&format!("/{wanted}"))
-            || folder.contains(&format!("/{wanted}/"))
-    }
-
     /// Total words across the index, used by the statistics footer.
     #[must_use]
     pub fn total_words(&self) -> u64 {
-        self.docs.iter().map(|doc| u64::from(doc.word_count)).sum()
+        self.read_state()
+            .docs
+            .iter()
+            .map(|doc| u64::from(doc.word_count))
+            .sum()
     }
 
     /// Newest `updatedAt` seen, to show "last change" without touching the disk.
     #[must_use]
     pub fn last_update(&self) -> Option<String> {
-        self.docs.iter().map(|doc| doc.updated_at.clone()).max()
+        self.read_state()
+            .docs
+            .iter()
+            .map(|doc| doc.updated_at.clone())
+            .max()
     }
+}
+
+/// Rebuild a cached document, recomputing the derived excerpt and counters from
+/// the current body. This keeps a `content.md` edited outside the app visible
+/// even when `article.json` was not rewritten.
+fn document_from_cached(cached: CachedDocument) -> Document {
+    let mut article = cached.article;
+    let words = text::word_count(&cached.body);
+    article.excerpt = Some(text::excerpt(&cached.body, 240));
+    article.word_count = Some(words);
+    article.reading_minutes = Some(text::reading_minutes(words));
+    Document::from_article_body(&article, cached.body)
+}
+
+/// Resolve the collection path for a document, falling back to the v1 `folder`
+/// mirror when the collection file is stale or missing.
+fn document_collection_path(
+    collections: &crate::collections::CollectionTree,
+    doc: &Document,
+) -> Option<String> {
+    match doc.collection_id.as_deref() {
+        Some(id) => collections.path(id).ok(),
+        None => doc.folder.clone(),
+    }
+}
+
+fn effective_collection_id(
+    collections: &crate::collections::CollectionTree,
+    doc: &Document,
+) -> Option<String> {
+    doc.collection_id
+        .as_deref()
+        .filter(|id| collections.contains(id))
+        .map(str::to_string)
+}
+
+fn collection_matches(
+    collections: &crate::collections::CollectionTree,
+    doc: &Document,
+    wanted: &str,
+) -> bool {
+    let wanted = wanted.trim().trim_matches('/').to_lowercase();
+    if wanted.is_empty() {
+        return true;
+    }
+    // A collection id resolves to its path, so the filter includes the
+    // collection itself and every descendant.
+    if collections.contains(&wanted)
+        && let Ok(path) = collections.path(&wanted)
+    {
+        let path = path.to_lowercase();
+        if let Some(folder) = document_collection_path(collections, doc) {
+            let folder = folder.to_lowercase();
+            return folder == path || folder.starts_with(&format!("{path}/"));
+        }
+    }
+    if doc
+        .collection_id
+        .as_deref()
+        .is_some_and(|id| collections.contains(id) && id.eq_ignore_ascii_case(&wanted))
+    {
+        return true;
+    }
+    let Some(folder) = document_collection_path(collections, doc) else {
+        return false;
+    };
+    let folder = folder.to_lowercase();
+    folder == wanted
+        || folder.starts_with(&format!("{wanted}/"))
+        || folder.ends_with(&format!("/{wanted}"))
+        || folder.contains(&format!("/{wanted}/"))
+}
+
+const RECONCILE_BATCH: usize = 250;
+
+/// One cheap pass over `articles/*/article.json` reading only metadata.
+fn scan_stamps(library: &Library) -> Result<BTreeMap<String, FileStamps>> {
+    let mut stamps = BTreeMap::new();
+    let dir = library.articles_dir();
+    let entries = match std::fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(stamps),
+        Err(err) => return Err(crate::error::Error::io(&dir, err)),
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_dir() {
+            continue;
+        }
+        let Some(id) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if id.starts_with('.') {
+            continue;
+        }
+        let file = FileStamps::capture(library, id);
+        if file.article_size > 0 {
+            stamps.insert(id.to_string(), file);
+        }
+    }
+    Ok(stamps)
+}
+
+fn load_cached(library: &Library, id: &str, stamps: FileStamps) -> Result<CachedDocument> {
+    let stored = library.load(id)?;
+    let body = text::markdown_to_plain(&stored.content);
+    Ok(CachedDocument {
+        article: stored.meta,
+        body,
+        stamps,
+    })
+}
+
+/// Reconcile the snapshot with the filesystem.
+///
+/// Only `article.json`/`content.md` of new or changed bookmarks are read; the
+/// rest is compared through `(mtime, size)`.
+fn reconcile(
+    library: &Library,
+    shared: &Arc<RwLock<IndexState>>,
+    cache: Option<&IndexCache>,
+) -> Result<bool> {
+    let disk = scan_stamps(library)?;
+    let collections = crate::collections::CollectionTree::load(library).unwrap_or_default();
+    let (old_stamps, known) = {
+        let state = shared
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        (
+            state.stamps.clone(),
+            state
+                .docs
+                .iter()
+                .map(|doc| doc.id.clone())
+                .collect::<BTreeSet<_>>(),
+        )
+    };
+
+    let mut changed = false;
+    let stale: Vec<String> = old_stamps
+        .keys()
+        .filter(|id| !disk.contains_key(*id))
+        .cloned()
+        .collect();
+    if !stale.is_empty() {
+        changed |= remove_stale(shared, cache, &stale, &old_stamps)?;
+    }
+
+    let mut pending = Vec::with_capacity(RECONCILE_BATCH);
+    for (id, stamps) in &disk {
+        if old_stamps.get(id) == Some(stamps) && known.contains(id) {
+            continue;
+        }
+        match load_cached(library, id, *stamps) {
+            Ok(document) => pending.push(document),
+            Err(err) => log::warn!("índice: no se pudo leer {id} ({err})"),
+        }
+        if pending.len() >= RECONCILE_BATCH {
+            changed |= apply_changed(shared, cache, &mut pending, &old_stamps)?;
+        }
+    }
+    changed |= apply_changed(shared, cache, &mut pending, &old_stamps)?;
+
+    {
+        let mut state = shared
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if state.collections != collections {
+            state.collections = collections;
+            changed = true;
+        }
+    }
+    if let Some(cache) = cache {
+        cache.write_meta(true)?;
+    }
+    Ok(changed)
+}
+
+fn apply_changed(
+    shared: &Arc<RwLock<IndexState>>,
+    cache: Option<&IndexCache>,
+    batch: &mut Vec<CachedDocument>,
+    old_stamps: &BTreeMap<String, FileStamps>,
+) -> Result<bool> {
+    if batch.is_empty() {
+        return Ok(false);
+    }
+    let mut applied = Vec::with_capacity(batch.len());
+    {
+        let mut state = shared
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for cached in batch.drain(..) {
+            // If a foreground write replaced the entry after the scan, keep it.
+            if state.stamps.get(&cached.article.id) != old_stamps.get(&cached.article.id)
+                && old_stamps.contains_key(&cached.article.id)
+            {
+                continue;
+            }
+            let id = cached.article.id.clone();
+            let document = document_from_cached(cached.clone());
+            match state.docs.iter_mut().find(|doc| doc.id == id) {
+                Some(slot) => *slot = document,
+                None => state.docs.push(document),
+            }
+            state.stamps.insert(id, cached.stamps);
+            state.progress = state.progress.saturating_add(1);
+            applied.push(cached);
+        }
+    }
+    if let Some(cache) = cache {
+        cache.put_many(&applied)?;
+    }
+    Ok(!applied.is_empty())
+}
+
+fn remove_stale(
+    shared: &Arc<RwLock<IndexState>>,
+    cache: Option<&IndexCache>,
+    stale: &[String],
+    old_stamps: &BTreeMap<String, FileStamps>,
+) -> Result<bool> {
+    let mut removed = Vec::new();
+    {
+        let mut state = shared
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for id in stale {
+            if state.stamps.get(id) != old_stamps.get(id) {
+                continue;
+            }
+            state.docs.retain(|doc| &doc.id != id);
+            state.stamps.remove(id);
+            removed.push(id.clone());
+        }
+    }
+    if let Some(cache) = cache {
+        cache.remove_many(&removed)?;
+    }
+    Ok(!removed.is_empty())
 }
 
 /// Field-weighted relevance, computed over the lowercased copies.
@@ -815,6 +1292,39 @@ mod tests {
         let hits = index.search(&SearchQuery::all());
         assert_eq!(hits[0].title, "Nuevo");
         assert_eq!(hits[1].title, "Viejo");
+    }
+
+    #[test]
+    fn collection_id_filter_includes_subcollections() {
+        let (_tmp, library, mut index) = fixture();
+        let mut tree = crate::collections::CollectionTree::new();
+        let root = tree.ensure_path("Seguridad").unwrap();
+        let child = tree.ensure_path("Seguridad/Hacking").unwrap();
+        tree.save(&library).unwrap();
+        let mut article = Article::new("https://example.com/htb", "HTB");
+        article.collection_id = Some(child.id.clone());
+        library.save_article(&mut article, "cuerpo", None).unwrap();
+        index.rebuild(&library).unwrap();
+
+        let by_root = SearchQuery {
+            collection: Some(root.id.clone()),
+            ..SearchQuery::default()
+        };
+        let hit = index.search(&by_root);
+        assert_eq!(hit.len(), 1);
+        assert_eq!(hit[0].collection_id.as_deref(), Some(child.id.as_str()));
+
+        let by_child = SearchQuery {
+            collection: Some(child.id.clone()),
+            ..SearchQuery::default()
+        };
+        assert_eq!(index.search(&by_child).len(), 1);
+
+        let by_name = SearchQuery {
+            collection: Some("Seguridad".into()),
+            ..SearchQuery::default()
+        };
+        assert_eq!(index.search(&by_name).len(), 1);
     }
 
     #[test]

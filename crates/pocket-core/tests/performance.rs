@@ -10,9 +10,10 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use pocket_core::config::AppConfig;
 use pocket_core::index::SearchIndex;
 use pocket_core::model::Article;
-use pocket_core::{Library, search};
+use pocket_core::{Library, Service, search};
 
 const ARTICLES: usize = 10_000;
 const STARTUP_BUDGET: Duration = Duration::from_millis(1_500);
@@ -80,32 +81,49 @@ fn ten_thousand_bookmarks_meet_the_budgets() {
     let library = Library::open_or_create(root.join("library")).expect("biblioteca del banco");
     generate(&library);
 
-    // Startup: walking articles/ and rebuilding the derived index is what the
-    // app does before it can draw the first list. Split the phases so a
-    // regression points at the right layer.
+    // Cold start: no cache. `open` must return immediately and the index is
+    // built progressively in the background.
+    std::fs::remove_file(library.index_cache_path()).ok();
     let started = Instant::now();
-    let scan = library.scan();
-    let scan_time = started.elapsed();
-    assert_eq!(scan.articles.len(), ARTICLES, "artículos escaneados");
-
-    let started = Instant::now();
-    let (stored, warnings) = library.read_all();
-    let read_time = started.elapsed();
-    assert!(warnings.is_empty(), "avisos: {warnings:?}");
-    assert_eq!(stored.len(), ARTICLES, "artículos leídos");
-
-    let started = Instant::now();
-    let mut index = SearchIndex::new();
-    let rebuilt = index.rebuild(&library).expect("reconstruir índice");
-    let startup = started.elapsed();
-    assert_eq!(rebuilt, ARTICLES, "artículos indexados");
+    let cold = SearchIndex::open(&library);
+    let cold_open = started.elapsed();
+    let cold_partial = cold.len();
+    assert!(
+        cold.wait_until_ready(Duration::from_secs(120)),
+        "la construcción en frío no terminó"
+    );
+    let cold_ready = started.elapsed();
+    assert_eq!(cold.len(), ARTICLES, "índice en frío completo");
     println!(
-        "arranque: scan {:.1} ms, lectura {:.1} ms, scan + índice {:.1} ms",
-        scan_time.as_secs_f64() * 1000.0,
-        read_time.as_secs_f64() * 1000.0,
-        startup.as_secs_f64() * 1000.0
+        "arranque en frío: open {:.1} ms ({} documentos visibles), listo {:.1} s",
+        cold_open.as_secs_f64() * 1000.0,
+        cold_partial,
+        cold_ready.as_secs_f64()
+    );
+    assert!(
+        cold_open < STARTUP_BUDGET,
+        "el arranque en frío bloqueó {cold_open:?}"
     );
 
+    // Hot start: the snapshot is loaded synchronously; reconciliation only
+    // checks (mtime, size) in the background.
+    drop(cold);
+    let started = Instant::now();
+    let hot = SearchIndex::open(&library);
+    let hot_open = started.elapsed();
+    let loaded = hot.len();
+    assert_eq!(loaded, ARTICLES, "snapshot cargado al abrir");
+    assert!(
+        hot.wait_until_ready(Duration::from_secs(120)),
+        "la reconciliación en caliente no terminó"
+    );
+    println!(
+        "arranque en caliente: {:.1} ms ({} documentos cargados)",
+        hot_open.as_secs_f64() * 1000.0,
+        loaded
+    );
+
+    let index = hot;
     let expressions = [
         "rendimiento",
         "#grupo-7",
@@ -151,15 +169,25 @@ fn ten_thousand_bookmarks_meet_the_budgets() {
         slowest.as_secs_f64() * 1000.0
     );
 
-    // A second startup over the same files is the realistic warm case.
+    // The real app path: Service opens the same snapshot and returns to draw
+    // the window while reconciliation runs in the background.
+    drop(index);
+    let settings = AppConfig {
+        library_dir: library.root().to_path_buf(),
+        ..AppConfig::default()
+    };
     let started = Instant::now();
-    let mut again = SearchIndex::new();
-    again
-        .rebuild(&library)
-        .expect("reconstruir índice otra vez");
+    let service = Service::open(settings).expect("abrir servicio");
+    let service_open = started.elapsed();
+    assert_eq!(service.index().len(), ARTICLES);
+    assert!(service.index().wait_until_ready(Duration::from_secs(120)));
     println!(
-        "segundo arranque: {:.1} ms",
-        started.elapsed().as_secs_f64() * 1000.0
+        "Service::open en caliente: {:.1} ms",
+        service_open.as_secs_f64() * 1000.0
+    );
+    assert!(
+        service_open < STARTUP_BUDGET,
+        "Service::open {service_open:?} supera el presupuesto"
     );
 
     assert!(
@@ -167,7 +195,7 @@ fn ten_thousand_bookmarks_meet_the_budgets() {
         "búsqueda p95 {p95:?} supera el presupuesto de {SEARCH_BUDGET:?}"
     );
     assert!(
-        startup < STARTUP_BUDGET,
-        "arranque {startup:?} supera el presupuesto de {STARTUP_BUDGET:?}"
+        hot_open < STARTUP_BUDGET,
+        "arranque en caliente {hot_open:?} supera el presupuesto de {STARTUP_BUDGET:?}"
     );
 }

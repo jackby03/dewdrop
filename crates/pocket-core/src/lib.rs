@@ -18,6 +18,7 @@ pub mod highlights;
 pub mod ids;
 pub mod import_export;
 pub mod index;
+mod index_cache;
 pub mod library;
 pub mod migrate;
 pub mod model;
