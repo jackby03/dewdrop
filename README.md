@@ -2,8 +2,6 @@
 
 **Local-first, open-source bookmark manager (AGPL-3.0)** inspired by [Raindrop.io](https://raindrop.io). Save your favorite links on disk with nested collections, highlights, tags, notes, and fast offline search. Import from Raindrop, Chrome, Edge, Brave, or Firefox and export anytime.
 
-![Dewdrop bookmark manager](docs/images/app-light.png)
-
 No accounts. No cloud lock-in. No telemetry. Your library is plain files you can back up, version with Git, or open twenty years from now.
 
 ---
