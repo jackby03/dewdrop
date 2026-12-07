@@ -1,6 +1,6 @@
 [package]
 name = "pocket-app"
-description = "Open Pocket desktop application."
+description = "Dewdrop desktop application."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,7 @@ repository.workspace = true
 homepage.workspace = true
 
 [[bin]]
-name = "open-pocket"
+name = "dewdrop"
 path = "src/main.rs"
 
 [dependencies]

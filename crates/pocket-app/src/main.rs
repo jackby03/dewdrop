@@ -109,7 +109,7 @@ fn main() -> anyhow::Result<()> {
             .with_inner_size([1280.0, 840.0])
             .with_min_inner_size([960.0, 620.0])
             .with_title("Dewdrop")
-            .with_app_id("open-pocket"),
+            .with_app_id("dewdrop"),
         ..Default::default()
     };
 
