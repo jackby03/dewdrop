@@ -1154,6 +1154,19 @@ impl Service {
         import_export::export_directory(&self.library, path, include_html)
     }
 
+    /// Create a full on-disk backup of the library (`library.json`, `collections.json`,
+    /// `articles/`, and `assets/`).
+    pub fn backup_library(&self, destination: Option<&Path>) -> Result<ExportSummary> {
+        import_export::backup_library(&self.library, destination)
+    }
+
+    /// Restore a full library backup created by [`Service::backup_library`].
+    pub fn restore_backup(&mut self, source: &Path) -> Result<ImportSummary> {
+        let summary = import_export::restore_backup(&self.library, source)?;
+        self.refresh()?;
+        Ok(summary)
+    }
+
     /// Export the library as Netscape bookmarks.
     pub fn export_bookmarks(&self, path: &Path) -> Result<ExportSummary> {
         import_export::export_bookmarks_html(&self.library, path)

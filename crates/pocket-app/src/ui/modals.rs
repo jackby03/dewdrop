@@ -34,6 +34,9 @@ pub fn dialogs(ctx: &egui::Context, app: &mut PocketApp) {
     if app.show_ai {
         super::ai(ctx, app);
     }
+    if app.show_onboarding {
+        onboarding_modal(ctx, app);
+    }
 }
 
 fn modal_frame(app: &PocketApp) -> egui::Frame {
@@ -640,4 +643,100 @@ fn choices(collections: &pocket_core::CollectionTree) -> Vec<(pocket_core::Colle
     }
     walk(collections, None, 0, &mut out);
     out
+}
+
+fn onboarding_modal(ctx: &egui::Context, app: &mut PocketApp) {
+    let palette = app.look().palette;
+    let mut open = app.show_onboarding;
+    egui::Window::new("Bienvenido a Open Pocket")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .fixed_size(vec2(480.0, 0.0))
+        .frame(modal_frame(app))
+        .show(ctx, |ui| {
+            heading(ui, "Bienvenido a Open Pocket", app);
+            ui.add_space(4.0);
+            hint(
+                ui,
+                "Tu biblioteca está vacía (0 marcadores). Elige cómo quieres empezar:",
+                app,
+            );
+            ui.add_space(12.0);
+            hairline(ui, app.look());
+            ui.add_space(12.0);
+
+            ui.vertical(|ui| {
+                ui.label(
+                    RichText::new("1. Importar desde Raindrop o navegador")
+                        .strong()
+                        .color(palette.ink),
+                );
+                hint(
+                    ui,
+                    "Trae tus marcadores, colecciones y etiquetas desde HTML, CSV, JSON o tu navegador.",
+                    app,
+                );
+                ui.add_space(6.0);
+                if primary_button(ui, "Importar datos (Ajustes → Datos)", app.look()).clicked() {
+                    app.show_onboarding = false;
+                    app.show_settings = true;
+                    app.settings_tab = crate::app::SettingsTab::Data;
+                }
+
+                ui.add_space(14.0);
+                ui.label(
+                    RichText::new("2. Crear tu primera colección o marcador")
+                        .strong()
+                        .color(palette.ink),
+                );
+                hint(
+                    ui,
+                    "Empieza organizando carpetas o guardando tu primer enlace.",
+                    app,
+                );
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.add(Button::new("Nueva colección")).clicked() {
+                        app.show_onboarding = false;
+                        app.collection_dialog = Some(crate::app::CollectionDialog {
+                            id: None,
+                            parent: None,
+                            title: String::new(),
+                            color: None,
+                            error: None,
+                        });
+                    }
+                    if ui.add(Button::new("Nuevo marcador")).clicked() {
+                        app.show_onboarding = false;
+                        app.push(Action::OpenAdd);
+                    }
+                });
+
+                ui.add_space(14.0);
+                ui.label(
+                    RichText::new("3. Cargar ejemplos o empezar ahora")
+                        .strong()
+                        .color(palette.ink),
+                );
+                hint(
+                    ui,
+                    "Prueba la app al instante con colecciones y marcadores de ejemplo.",
+                    app,
+                );
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.add(Button::new("Cargar ejemplos")).clicked() {
+                        app.push(Action::LoadSampleLibrary);
+                    }
+                    if ui.add(Button::new("Empezar a usar la app")).clicked() {
+                        app.push(Action::CloseOnboarding);
+                    }
+                });
+            });
+        });
+    if !open {
+        app.show_onboarding = false;
+    }
 }

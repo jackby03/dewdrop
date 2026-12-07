@@ -324,6 +324,62 @@ pub fn import_directory(
     Ok(summary)
 }
 
+/// Create a full on-disk backup of the library (`library.json`, `collections.json`,
+/// `articles/` including `original.html`, and `assets/`).
+///
+/// When `destination` is `None`, writes a timestamped folder under
+/// `.open-pocket/backups/library-<UTC>`.
+pub fn backup_library(library: &Library, destination: Option<&Path>) -> Result<ExportSummary> {
+    let target = match destination {
+        Some(path) => path.to_path_buf(),
+        None => {
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs();
+            library
+                .root()
+                .join(".open-pocket")
+                .join(crate::migrate::BACKUP_DIR)
+                .join(format!("library-{stamp}"))
+        }
+    };
+    export_directory(library, &target, true)
+}
+
+/// Restore a full library backup created by [`backup_library`] (or
+/// [`export_directory`]), replacing `library.json`, `collections.json`,
+/// `articles/`, and `assets/` with the backup's contents.
+pub fn restore_backup(library: &Library, source: &Path) -> Result<ImportSummary> {
+    if !source.join(ARTICLES_DIR).is_dir() || !source.join(LIBRARY_FILE).is_file() {
+        return Err(Error::NotALibrary {
+            path: source.to_path_buf(),
+        });
+    }
+
+    fsutil::copy_file(&source.join(LIBRARY_FILE), &library.meta_path())?;
+
+    let source_collections = source.join(crate::library::COLLECTIONS_FILE);
+    if source_collections.is_file() {
+        fsutil::copy_file(&source_collections, &library.collections_path())?;
+    } else {
+        fsutil::remove_if_exists(&library.collections_path())?;
+    }
+
+    let articles_dir = library.articles_dir();
+    if articles_dir.is_dir() {
+        std::fs::remove_dir_all(&articles_dir).map_err(|err| Error::io(&articles_dir, err))?;
+    }
+    fsutil::ensure_dir(&articles_dir)?;
+
+    let assets_dir = library.root().join("assets");
+    if assets_dir.is_dir() {
+        std::fs::remove_dir_all(&assets_dir).map_err(|err| Error::io(&assets_dir, err))?;
+    }
+
+    import_directory(library, source, true)
+}
+
 /// Export every bookmark as a Netscape bookmarks file.
 ///
 /// This is the format Chrome, Edge, Brave and Firefox import from their
@@ -993,5 +1049,74 @@ mod tests {
     fn html_escaping_round_trips() {
         let escaped = escape_html(r#"a "b" <c> & d"#);
         assert_eq!(escaped, "a &quot;b&quot; &lt;c&gt; &amp; d");
+    }
+
+    #[test]
+    fn backup_and_restore_round_trip() {
+        let (dir, library) = library();
+        let mut tree = crate::collections::CollectionTree::default();
+        let col = tree.create("Lecturas", None).unwrap();
+        tree.save(&library).unwrap();
+
+        let mut article = Article::new("https://example.com/1", "Primero");
+        article.collection_id = Some(col.id.clone());
+        library
+            .save_article(&mut article, "Contenido 1", Some("<h1>1</h1>"))
+            .unwrap();
+
+        let assets_dir = library.root().join("assets");
+        fsutil::ensure_dir(&assets_dir).unwrap();
+        std::fs::write(assets_dir.join("cover.png"), b"png-bytes").unwrap();
+
+        let backup_summary = backup_library(&library, None).unwrap();
+        assert_eq!(backup_summary.articles, 1);
+        assert_eq!(backup_summary.collections, 1);
+        assert!(backup_summary.destination.join(LIBRARY_FILE).is_file());
+        assert!(
+            backup_summary
+                .destination
+                .join(crate::library::COLLECTIONS_FILE)
+                .is_file()
+        );
+        assert!(
+            backup_summary
+                .destination
+                .join("assets/cover.png")
+                .is_file()
+        );
+
+        // Mutate the library after the backup: add an extra article and remove the asset.
+        let mut extra = Article::new("https://example.com/2", "Extra");
+        library
+            .save_article(&mut extra, "Contenido 2", None)
+            .unwrap();
+        std::fs::remove_file(assets_dir.join("cover.png")).unwrap();
+
+        let restored = restore_backup(&library, &backup_summary.destination).unwrap();
+        assert_eq!(restored.imported, 1);
+        assert!(
+            library
+                .article_dir(&article.id)
+                .unwrap()
+                .join(META_FILE)
+                .is_file()
+        );
+        assert!(
+            !library
+                .article_dir(&extra.id)
+                .unwrap()
+                .join(META_FILE)
+                .exists()
+        );
+        assert_eq!(
+            std::fs::read(assets_dir.join("cover.png")).unwrap(),
+            b"png-bytes"
+        );
+        let restored_tree = crate::collections::CollectionTree::load(&library).unwrap();
+        assert_eq!(restored_tree.len(), 1);
+        assert_eq!(
+            dir.path().join(".open-pocket/backups"),
+            backup_summary.destination.parent().unwrap()
+        );
     }
 }

@@ -354,6 +354,8 @@ pub enum Action {
     Reindex,
     OpenSettings,
     CloseSettings,
+    CloseOnboarding,
+    LoadSampleLibrary,
     OpenAdd,
     CloseAdd,
     AddArticle {
@@ -480,6 +482,7 @@ pub struct PocketApp {
 
     // Dialogs
     pub(crate) show_settings: bool,
+    pub(crate) show_onboarding: bool,
     pub(crate) settings_tab: SettingsTab,
     settings_message: Option<(String, bool)>,
     pub(crate) add_open: bool,
@@ -599,6 +602,7 @@ impl PocketApp {
             highlight_query: String::new(),
             highlight_entries: Vec::new(),
             show_settings,
+            show_onboarding: false,
             settings_tab,
             settings_message: None,
             add_open,
@@ -645,6 +649,7 @@ impl PocketApp {
             focus_search: false,
         };
         app.reload_summary();
+        app.show_onboarding = dialog.is_none() && app.stats.articles == 0;
         app.reload_collections();
         app.migration = app.with_service(|service| service.migration_report().cloned());
         app.reload_hits();
@@ -803,6 +808,59 @@ impl PocketApp {
                 self.selected_ids.remove(&id);
                 self.reader.clear();
             }
+        }
+    }
+
+    fn load_sample_library(&mut self) {
+        let result = self.with_service(|service| -> pocket_core::Result<()> {
+            let readings = service.create_collection("Lecturas", None)?;
+            let resources = service.create_collection("Recursos", None)?;
+            let samples = [
+                (
+                    "https://www.rust-lang.org/",
+                    "The Rust Programming Language",
+                    "Lenguaje de sistemas rápido, seguro y concurrente.",
+                    vec!["rust".to_string(), "lenguajes".to_string()],
+                    Some(resources.id.clone()),
+                ),
+                (
+                    "https://docs.rs/egui/latest/egui/",
+                    "egui — Immediate mode GUI in Rust",
+                    "Documentación de egui para construir interfaces de escritorio.",
+                    vec!["rust".to_string(), "gui".to_string()],
+                    Some(resources.id),
+                ),
+                (
+                    "https://raindrop.io/",
+                    "Raindrop.io — All-in-one bookmark manager",
+                    "Inspiración para organizar marcadores, colecciones y highlights.",
+                    vec!["marcadores".to_string(), "productividad".to_string()],
+                    Some(readings.id),
+                ),
+            ];
+            for (url, title, description, tags, collection_id) in samples {
+                let request = SaveRequest {
+                    url: url.to_string(),
+                    title: Some(title.to_string()),
+                    description: Some(description.to_string()),
+                    tags,
+                    collection_id,
+                    ..SaveRequest::default()
+                };
+                service.save(request)?;
+            }
+            Ok(())
+        });
+        match result {
+            Ok(()) => {
+                self.reload_all();
+                if let Some(first) = self.hits.first().map(|hit| hit.id.clone()) {
+                    self.select_only(&first);
+                }
+                self.status_line =
+                    Some(("Biblioteca de ejemplo cargada".to_string(), Instant::now()));
+            }
+            Err(err) => self.note_error(err),
         }
     }
 
@@ -1606,6 +1664,13 @@ impl PocketApp {
                 self.show_settings = false;
                 self.settings_message = None;
             }
+            Action::CloseOnboarding => {
+                self.show_onboarding = false;
+            }
+            Action::LoadSampleLibrary => {
+                self.load_sample_library();
+                self.show_onboarding = false;
+            }
             Action::AddArticle {
                 url,
                 title,
@@ -2090,6 +2155,7 @@ impl PocketApp {
         let typing = ctx.wants_keyboard_input();
         let modal_open = self.add_open
             || self.show_settings
+            || self.show_onboarding
             || self.show_duplicates
             || self.show_ai
             || self.confirm.is_some()
@@ -2223,6 +2289,8 @@ impl PocketApp {
                 self.actions.push(Action::CloseAdd);
             } else if self.show_settings {
                 self.actions.push(Action::CloseSettings);
+            } else if self.show_onboarding {
+                self.actions.push(Action::CloseOnboarding);
             } else if !self.query.is_empty() {
                 self.query.clear();
                 self.page = 1;
