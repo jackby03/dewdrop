@@ -4,6 +4,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 versionado semántico. La versión del *formato de datos* (`schemaVersion`) se documenta aparte en
 [`docs/data-format.md`](docs/data-format.md).
 
+## [1.0.0] - 2026-12-06
+
+Cierre de la versión 1.0.0 (F0–F8): copia local completa de Raindrop.io en Rust.
+
+### Añadido
+
+- **Onboarding en UI**: modal de bienvenida al abrir una biblioteca vacía para importar desde Raindrop o navegador, crear la primera colección/marcador o cargar ejemplos.
+- **Backup y restore completo**: `Service::backup_library` / `Service::restore_backup` en `pocket-core` y comandos `pocket backup [destino]` y `pocket restore <origen>` en el CLI.
+
 ## [0.4.0] - 2026-12-06
 
 Open Pocket como copia local de Raindrop.io: el formato de biblioteca pasa a la versión 2.

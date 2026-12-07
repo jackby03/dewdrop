@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Open Pocket",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "description": "Guarda la página actual, elige colección, añade etiquetas y nota, y resalta la selección. Todo en tu Open Pocket local.",
   "homepage_url": "https://github.com/open-pocket/open-pocket",
   "permissions": ["activeTab", "scripting", "storage", "menus"],

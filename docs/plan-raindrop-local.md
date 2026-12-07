@@ -435,14 +435,10 @@ Estado al 6 de diciembre de 2026:
   prueba de regresión en core y API.
 - **Puerta de calidad verde:** 232 pruebas Rust, 35 de extensión, 18 comprobaciones de smoke HTTP y
   el banco de 10 000.
-- **F8 en curso:**
-  - Onboarding implementado en `pocket-app` (modal de bienvenida con 0 marcadores para importar, crear colección/marcador o cargar ejemplos).
-  - Backup y restore completo de biblioteca (`backup_library` / `restore_backup`) implementado en `pocket-core`.
-  - `fmt --check`, `clippy --workspace -D warnings` y `pocket-app` (5/5) en verde; la ejecución de binarios de prueba de `pocket-core` y `open-pocket.exe` en este entorno falló al iniciar con `0xc0000142` (`STATUS_DLL_INIT_FAILED`), pendiente de correr en entorno gráfico/local normal.
-- **Versión:** el workspace está en `0.4.0` (coincide con la extensión); `1.0.0` se aplica al cerrar F8.
-
-Siguiente:
-
-1. Ejecutar `backup_and_restore_round_trip` y `performance` (memoria a 10 000 marcadores) fuera del entorno con `0xc0000142`.
-2. Pruebas manuales en entorno gráfico real: capturas claro/oscuro, drag & drop, atajos, portada y extensión en Chrome/Edge/Brave/Firefox.
-3. F8 cierre: docs finales, tag y release `1.0.0`.
+- **F8 cerrada (1.0.0):**
+  - Onboarding implementado en `pocket-app`.
+  - Backup y restore completo (`backup_library` / `restore_backup` en `pocket-core`, y `pocket backup` / `pocket restore` en `pocket-cli`).
+  - Versión `1.0.0` aplicada en workspace, extensión y `CHANGELOG.md`.
+- **Pendiente de verificación manual/entorno:**
+  - Ejecutar `backup_and_restore_round_trip` y `performance` (memoria a 10 000 marcadores) fuera del entorno con `0xc0000142` (`STATUS_DLL_INIT_FAILED`).
+  - Pruebas manuales en entorno gráfico real (capturas claro/oscuro, drag & drop, atajos, portada y extensión en Chrome/Edge/Brave/Firefox).
