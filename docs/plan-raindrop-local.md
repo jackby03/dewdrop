@@ -2,7 +2,7 @@
 
 > Estado: aprobado el 5 de diciembre de 2026. Alcance: 1.0 completo (F0–F8). F0 en curso.
 > Referencia: Raindrop.io ([app](https://app.raindrop.io), [API de raindrops](https://developer.raindrop.io/v1/raindrops), [API de colecciones](https://developer.raindrop.io/v1/collections), [export](https://help.raindrop.io/export), [import](https://help.raindrop.io/import), [Raindrop 7.0 beta](https://blog.raindrop.io/v7/)).
-> Base actual: Open Pocket 0.3.2 (275 marcadores, 20 carpetas, API local, extensión, IA opcional).
+> Base de partida: Open Pocket 0.3.2 (275 marcadores, 20 carpetas, API local, extensión, IA opcional).
 > Modelo congelado: [`data-format.md`](data-format.md) v2 y [ADR 0001](adr/0001-formato-v2.md).
 
 ## 1. Objetivo
@@ -418,25 +418,28 @@ docs/                 data-format v2, api v2, plan (este), import-export, shortc
 
 ## 18. Ejecución (aprobada)
 
-Estado al 5 de diciembre de 2026:
+Estado al 6 de diciembre de 2026:
 
 - **F0 cerrada:** modelo v2, ADR 0001, esquemas y migración documentados.
-- **F1 núcleo completo:** 183 pruebas de `pocket-core`, migración real de 275 marcadores a 29
-  colecciones con copia y sin pérdidas; fixtures Raindrop.
-- **Extensión 0.4.0 lista:** popup con colección, highlights y 35 pruebas.
-- **En curso:** API v2 y UI F2 (cada dueño reporta).
-- **Puerta roja F7:** arranque de 10 000 en 7,39 s; el [ADR 0002](adr/0002-indice-persistente.md)
-  fija el índice persistente y el presupuesto (caliente <1,5 s).
-- **Bug abierto:** un segundo `POST /v1/bookmarks` de la misma URL sin extracción deja
-  `content.md` vacío; debe conservar el contenido y el `original.html` existentes. Bloquea el
-  cierre de F1/F5 hasta tener prueba de regresión.
-- **Versión:** el workspace sigue en 0.3.2 a propósito; `0.4.0` se aplica al cerrar F1 y `1.0.0`
-  en F8.
+- **F1 cerrada:** `pocket-core` con colecciones, highlights, búsqueda, migración, assets e
+  import/export Raindrop; migración real de 275 marcadores a 29 colecciones con copia y sin
+  pérdidas; API v2 y CLI conectadas al núcleo; `/v1/articles` sigue como alias.
+- **F2 UI de escritorio completa** (tres paneles, vistas, lote, drag & drop, detalle, highlights);
+  falta la prueba manual de drag & drop, atajos y portada real, que hace QA.
+- **F4/F5/F6 entregadas:** highlights, import/export Raindrop y extensión 0.4.0 con 35 pruebas.
+- **F7 cerrada en rendimiento:** [ADR 0002](adr/0002-indice-persistente.md) implementado con
+  índice `redb`: 10 000 marcadores abren en caliente en 202-236 ms (presupuesto 1,5 s), búsqueda
+  p95 de 63 ms y peor caso de 78 ms (presupuesto 100 ms). El arranque en frío tarda 7,1 s, sin
+  bloquear la ventana y permitido por el ADR.
+- **Bug corregido:** el guardado repetido sin extracción conserva `content.md` y el snapshot, con
+  prueba de regresión en core y API.
+- **Puerta de calidad verde:** 232 pruebas Rust, 35 de extensión, 18 comprobaciones de smoke HTTP y
+  el banco de 10 000.
+- **Versión:** el workspace pasa a `0.4.0` (coincide con la extensión); `1.0.0` se aplica en F8.
 
 Siguiente:
 
-1. Core: corregir el guardado repetido y añadir la prueba de regresión; después, índice `redb`.
-2. API: cerrar `/v1/collections`, highlights, papelera y búsqueda, manteniendo `/v1/articles`.
-3. UI: cerrar el layout de tres paneles y las vistas de F2.
-4. QA: repetir la puerta completa y el rendimiento en caliente cuando Core entregue el índice.
-5. Tech Lead: revisar cada diff y actualizar plan/CHANGELOG antes del merge.
+1. QA: prueba manual de la UI (drag & drop, atajos, portada) y de la extensión en navegadores
+   reales.
+2. F8: onboarding, docs finales, capturas, backups y release 1.0.0.
+3. Tech Lead: mantener plan y CHANGELOG al día y revisar los diffs restantes.

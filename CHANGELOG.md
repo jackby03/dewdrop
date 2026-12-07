@@ -4,6 +4,47 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 versionado semántico. La versión del *formato de datos* (`schemaVersion`) se documenta aparte en
 [`docs/data-format.md`](docs/data-format.md).
 
+## [0.4.0] - 2026-12-06
+
+Open Pocket como copia local de Raindrop.io: el formato de biblioteca pasa a la versión 2.
+
+### Añadido
+
+- **Colecciones anidadas** como entidad (`collections.json`): árbol con orden, icono, color y vista
+  por colección; Sin clasificar y Papelera como vistas del sistema.
+- **Highlights** embebidos en cada marcador, con color y nota, página global y búsqueda.
+- **Búsqueda con sintaxis**: texto libre, `"frase"`, `#etiqueta`, `-palabra`, `collection:`,
+  `domain:`, `type:`, fechas (`created:`, `updated:`), `is:` y `has:highlight`.
+- **Campos de Raindrop** en el marcador: colección, descripción (separada del extracto automático),
+  tipo, portada, favicon, papelera, enlace roto y recordatorio reservado.
+- **Papelera** con restaurar y vaciar.
+- **Import/export de Raindrop** en HTML, CSV, JSON y TXT, con previsualización e idempotencia por
+  URL.
+- **API v2 y CLI**: colecciones, highlights, papelera y búsqueda; `/v1/articles` se mantiene como
+  alias.
+- **Extensión 0.4.0**: selector de colección, etiquetas sugeridas, nota, guardar y resaltar
+  selección con 12 colores, menú contextual y atajos.
+- **App de escritorio**: layout de tres paneles, vistas lista/simple/cuadrícula, multi-selección con
+  acciones en lote, drag & drop, detalle editable y modales.
+
+### Cambiado
+
+- `library.json` pasa a `schemaVersion: 2`; `article.json` sigue en 1 porque los cambios son
+  aditivos.
+- `folder` queda como campo heredado de sólo lectura: la organización usa `collectionId`.
+- El índice se guarda en `.open-pocket/index.redb` (redb, caché reconstruible): 10 000 marcadores
+  abren en caliente en 202-236 ms y la búsqueda tiene un p95 de 63 ms.
+
+### Corregido
+
+- Volver a guardar la misma URL sin extracción nueva ya no vacía `content.md` ni borra el snapshot.
+- `collection:<id>` incluye las subcolecciones.
+
+### Migración
+
+- Las bibliotecas v1 se migran al abrir, con copia previa en `.open-pocket/backups/` y sin perder
+  `folder`, contenido ni HTML original. Una biblioteca v2 no se abre con 0.3.x.
+
 ## [0.3.2] — 2026-12-05
 
 ### Añadido

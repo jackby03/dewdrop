@@ -54,11 +54,12 @@ vuelta. Rendimiento objetivo: 10 000 marcadores, búsqueda en menos de 100 ms.
 - Alcance aprobado: **1.0 completo (F0–F8)**.
 - **F0 cerrada:** modelo v2, [ADR 0001](adr/0001-formato-v2.md), esquemas de artículo y
   colecciones, y migración documentados.
-- **F1 núcleo completo:** `pocket-core` con colecciones, highlights, búsqueda, migración, assets e
-  import/export Raindrop; 183 pruebas y migración real de 275 marcadores sin pérdidas.
-- **Extensión 0.4.0 lista**; API v2 y UI F2 en curso.
-- **F7 en rojo:** arranque de 10 000 en 7,39 s; [ADR 0002](adr/0002-indice-persistente.md) fija el
-  índice persistente y el presupuesto.
-- **Bug abierto:** guardado repetido sin extracción vacía `content.md`; pendiente de corrección y
-  prueba de regresión.
+- **F1 cerrada:** núcleo v2 completo, API v2 y CLI, migración real de 275 marcadores sin pérdidas.
+- **F2/F4/F5/F6 entregadas:** UI de escritorio completa, highlights, import/export Raindrop y
+  extensión 0.4.0.
+- **F7 cerrada en rendimiento:** índice `redb`; 10 000 marcadores en caliente en 202-236 ms y
+  búsqueda p95 de 63 ms. Arranque en frío 7,1 s, sin bloquear.
+- **Versión:** workspace `0.4.0`; `1.0.0` en F8.
+- **Pendiente de F8:** onboarding, docs finales, capturas, backups y release.
+- **Pendiente de QA:** prueba manual de la UI y de la extensión en navegadores reales.
 - Checkpoint del trabajo v2 en la rama `fase-2/raindrop-v2`; no hay remoto configurado.

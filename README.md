@@ -36,17 +36,17 @@ disco, sin cuenta ni nube. El plan y las fases de esa migración están en
 
 ## Estado
 
-Versión **0.3.2**. Probado en Windows 11: 132 pruebas de núcleo (incluido el cliente de IA contra
-un servidor local), 15 de integración de la API, 3 de la app y un smoke test HTTP que reproduce
-las peticiones de la extensión, además de una importación real de perfiles de Chrome, Brave y Edge
-(126, 117 y 32 marcadores nuevos).
+Versión **0.4.0**. Probado en Windows 11: 232 pruebas Rust (189 de núcleo, 7 de la caché del
+índice, 3 de ida y vuelta, 3 del servidor, 15 de API v1, 9 de API v2, 5 de la app y 1 doctest),
+35 pruebas de la extensión y 18 comprobaciones de smoke HTTP. Con 10 000 marcadores el arranque en
+caliente tarda 202-236 ms y la búsqueda tiene un p95 de 63 ms.
 
 | Parte             | Estado                                                              |
 | ----------------- | ------------------------------------------------------------------- |
-| Biblioteca        | ✅ ficheros portables, índice reconstruible, import/export            |
-| API local         | ✅ loopback con token y CORS de extensiones                           |
-| App de escritorio | ✅ lista, detalles, etiquetas, notas, ajustes, importación            |
-| Extensión         | ✅ compila y el contrato HTTP está verificado; carga real pendiente   |
+| Biblioteca        | ✅ ficheros portables, colecciones anidadas, índice persistente      |
+| API local         | ✅ v2 (colecciones, highlights, papelera, búsqueda) y alias v1       |
+| App de escritorio | ✅ tres paneles, vistas, detalle, highlights, papelera, importación  |
+| Extensión         | ✅ 0.4.0: colección, etiquetas, nota y resaltado; carga real pendiente |
 | Navegadores       | 🟡 contrato probado; carga manual pendiente (ver compatibilidad)      |
 
 Matriz detallada: [`docs/compatibility.md`](docs/compatibility.md).
