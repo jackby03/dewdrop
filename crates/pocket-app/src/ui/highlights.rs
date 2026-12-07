@@ -65,9 +65,9 @@ pub fn highlights_page(ui: &mut Ui, app: &mut PocketApp) {
         ui.vertical_centered(|ui| {
             ui.label(
                 RichText::new(if app.highlight_query.trim().is_empty() {
-                    "Todavía no hay highlights"
+                    "No highlights yet"
                 } else {
-                    "Ningún highlight coincide"
+                    "No matching highlights"
                 })
                 .font(FontId::proportional(20.0))
                 .strong()
@@ -75,14 +75,14 @@ pub fn highlights_page(ui: &mut Ui, app: &mut PocketApp) {
             );
             ui.label(
                 RichText::new(
-                    "Abre un marcador y añade un highlight en el panel de detalle. \
-                     Aquí aparecerán todos, con su nota y su enlace.",
+                    "Open a bookmark and add a highlight in the details panel. \
+                     They will all appear here with their notes and links.",
                 )
                 .font(look.ui.clone())
                 .color(palette.ink_soft),
             );
             if !app.highlight_query.trim().is_empty()
-                && ghost_button(ui, "Limpiar la búsqueda", &look).clicked()
+                && ghost_button(ui, "Clear search", &look).clicked()
             {
                 actions.push(Action::SetHighlightQuery(String::new()));
             }

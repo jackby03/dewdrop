@@ -102,7 +102,7 @@ async function saveFromMessage(
   if (!settings.token) {
     return fail({
       kind: "config",
-      message: "Falta el token. Cópialo de Open Pocket → Ajustes → API local.",
+      message: "Missing token. Copy it from Dewdrop → Settings → Local API.",
     });
   }
 
@@ -113,21 +113,21 @@ async function saveFromMessage(
     return fail(asFailure(error));
   }
   if (typeof tab.id !== "number") {
-    return fail(invalid("No hay una pestaña activa que guardar."));
+    return fail(invalid("No active tab to save."));
   }
 
   const wantsHighlight = message.type === "open-pocket/save-highlight";
   const capture = await capturePage(tab.id, settings.sendHtml);
   const url = capture?.url || tab.url || "";
   if (!isSavableUrl(url)) {
-    return fail(invalid("Sólo se pueden guardar páginas http o https."));
+    return fail(invalid("Only http or https pages can be saved."));
   }
 
   const selection = (capture?.selection || selectionFallback || "")
     .trim()
     .slice(0, MAX_SELECTION_CHARS);
   if (wantsHighlight && !selection) {
-    return fail(invalid("Selecciona texto en la página antes de resaltar."));
+    return fail(invalid("Select text on the page before highlighting."));
   }
 
   const payload: SaveBookmarkPayload = {
@@ -342,19 +342,19 @@ function createMenuItems(
 ): void {
   create({
     id: MENU_ROOT,
-    title: "Open Pocket",
+    title: "Dewdrop",
     contexts: ["page", "selection"],
   });
   create({
     id: MENU_SAVE,
     parentId: MENU_ROOT,
-    title: "Guardar esta página",
+    title: "Save this page",
     contexts: ["page"],
   });
   create({
     id: MENU_HIGHLIGHT,
     parentId: MENU_ROOT,
-    title: "Guardar y resaltar selección",
+    title: "Save and highlight selection",
     contexts: ["selection"],
   });
   create({
@@ -459,7 +459,7 @@ async function report(
     flashBadge("!", "#b07a1f");
     await showToast(
       tabId,
-      `Marcador guardado, pero el resaltado falló: ${response.highlightError.message}`,
+      `Bookmark saved, but highlight failed: ${response.highlightError.message}`,
       "error",
     );
     return;
@@ -469,8 +469,8 @@ async function report(
     await showToast(
       tabId,
       response.duplicate
-        ? "Ese texto ya estaba resaltado en Open Pocket"
-        : "Guardado y resaltado en Open Pocket",
+        ? "That text was already highlighted in Dewdrop"
+        : "Saved and highlighted in Dewdrop",
       "ok",
     );
     return;
@@ -479,8 +479,8 @@ async function report(
   await showToast(
     tabId,
     response.result.alreadyExisted
-      ? "Actualizado en Open Pocket"
-      : "Guardado en Open Pocket",
+      ? "Updated in Dewdrop"
+      : "Saved to Dewdrop",
     "ok",
   );
 }
@@ -554,7 +554,7 @@ async function showToast(
 async function getActiveTab(): Promise<chrome.tabs.Tab> {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (!tab || typeof tab.id !== "number") {
-    throw invalid("No hay una pestaña activa.");
+    throw invalid("No active tab.");
   }
   return tab;
 }
@@ -578,7 +578,7 @@ async function capturePage(tabId: number, includeHtml: boolean): Promise<PageCap
     const first = results[0];
     return first?.result as PageCapture | undefined;
   } catch (error) {
-    console.warn("Open Pocket: no se pudo leer la página, se guardará sólo la URL", error);
+    console.warn("Dewdrop: could not read page, saving URL only", error);
     return undefined;
   }
 }

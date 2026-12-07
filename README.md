@@ -1,199 +1,73 @@
 # Dewdrop
 
-**Gestor de marcadores local-first y open source (AGPL-3.0)**, inspirado en Raindrop.io. Guarda tus sitios favoritos en tu disco, con colecciones anidadas, highlights, etiquetas, notas y búsqueda avanzada sin conexión. Importa desde Raindrop, Chrome, Edge, Brave o Firefox y expórtalos cuando quieras.
+**Local-first, open-source bookmark manager (AGPL-3.0)** inspired by [Raindrop.io](https://raindrop.io). Save your favorite links on disk with nested collections, highlights, tags, notes, and fast offline search. Import from Raindrop, Chrome, Edge, Brave, or Firefox and export anytime.
 
-![Gestor de marcadores de Open Pocket](docs/images/app-light.png)
+![Dewdrop bookmark manager](docs/images/app-light.png)
 
-Sin cuentas. Sin servidores. Sin telemetría. La biblioteca son ficheros que puedes copiar,
-versionar con Git o abrir dentro de veinte años.
-
-**Objetivo:** ser una copia local y open source de [Raindrop.io](https://raindrop.io): la misma
-ergonomía (colecciones anidadas, vistas, highlights, búsqueda con filtros) con los datos en tu
-disco, sin cuenta ni nube. El plan y las fases de esa migración están en
-[`docs/plan-raindrop-local.md`](docs/plan-raindrop-local.md).
+No accounts. No cloud lock-in. No telemetry. Your library is plain files you can back up, version with Git, or open twenty years from now.
 
 ---
 
-## Qué hace
+## Features
 
-- **Guarda** un enlace desde la app o desde la extensión del navegador.
-- **Organiza** con carpetas (`Trabajo/Clientes`), etiquetas, favoritos y archivo.
-- **Detecta** dominios repetidos y páginas guardadas dos veces, y **organiza con reglas**
-  ([`docs/organizacion.md`](docs/organizacion.md)).
-- **Ordena con IA** (opcional): un modelo propone carpetas y etiquetas, tú aplicas.
-- **Organiza con reglas** (sin IA): consolida carpetas heredadas, clasifica por dominio y detecta
-  duplicados exactos. `pocket organize`.
-- **Busca** al instante en título, URL, notas y etiquetas.
-- **Abre** el sitio en tu navegador con un clic (o doble clic en la lista).
-- **Importa** los marcadores de **Chrome, Edge y Brave** directamente de su perfil, o desde un
-  HTML exportado (también de Firefox).
-- **Exporta** a un HTML que **Chrome, Edge, Brave y Firefox** importan, agrupado por etiqueta.
-- **Sincroniza** (opcional) con un repositorio Git privado, detectando conflictos en lugar de
-  pisarlos.
-- **Funciona sin conexión** y sin cuenta: la biblioteca vive en tu carpeta.
+- **Save anywhere**: add links from the desktop app, CLI, or browser extension (Chrome, Edge, Brave, Firefox).
+- **Nested collections**: organize bookmarks in a tree with custom colors, counters, `Unsorted`, and `Trash`.
+- **Views & batch actions**: List, Simple, and Grid views; multi-select, batch tagging/moving, and drag & drop.
+- **Highlights**: save highlighted quotes with 12 colors and notes, and browse them in a global Highlights view.
+- **Instant search**: full-text and structured syntax (`"exact phrase"`, `#tag`, `-exclude`, `collection:`, `domain:`, `type:`, `created:`, `updated:`, `is:favorite`, `is:unsorted`, `is:trash`, `has:highlight`) backed by a persistent `redb` index.
+- **Import & export**: Raindrop (HTML, CSV, JSON, TXT), Chrome/Edge/Brave profiles, and standard browser HTML bookmarks.
+- **Full backups**: `pocket backup` and `pocket restore` for complete library snapshots (`library.json`, `collections.json`, `articles/`, `assets/`).
+- **Local HTTP API & CLI**: `/v1/collections`, `/v1/bookmarks`, `/v1/highlights`, `/v1/search`, `/v1/trash`, plus `/v1/articles` compatibility alias.
+- **Optional AI & rules**: organize by domain/rules (`pocket organize`) or opt-in AI suggestions.
 
-## Estado
+---
 
-Versión **1.0.0** (licencia **AGPL-3.0**). Probado en Windows 11: 232 pruebas Rust (189 de núcleo, 7 de la caché del
-índice, 3 de ida y vuelta, 3 del servidor, 15 de API v1, 9 de API v2, 5 de la app y 1 doctest),
-35 pruebas de la extensión y 18 comprobaciones de smoke HTTP. Con 10 000 marcadores el arranque en
-caliente tarda 202-236 ms y la búsqueda tiene un p95 de 63 ms.
+## Quick Start
 
-| Parte             | Estado                                                              |
-| ----------------- | ------------------------------------------------------------------- |
-| Biblioteca        | ✅ ficheros portables, colecciones anidadas, índice persistente      |
-| API local         | ✅ v2 (colecciones, highlights, papelera, búsqueda) y alias v1       |
-| App de escritorio | ✅ tres paneles, vistas, detalle, highlights, papelera, importación  |
-| Extensión         | ✅ 0.4.0: colección, etiquetas, nota y resaltado; carga real pendiente |
-| Navegadores       | 🟡 contrato probado; carga manual pendiente (ver compatibilidad)      |
+### Desktop App
 
-Matriz detallada: [`docs/compatibility.md`](docs/compatibility.md).
-
-## Inicio rápido
-
-Requisitos: **Rust 1.92+**, y **Node 20+** sólo para compilar la extensión. Git 2.20+ es opcional.
-
-```bash
-git clone https://github.com/open-pocket/open-pocket
-cd open-pocket
-
-cargo run -p pocket-app          # abre la app y crea la biblioteca
+```powershell
+cargo run -p pocket-app --release
 ```
 
-La biblioteca se crea en `Documentos/Open Pocket` (configurable con `--library`).
+When opening an empty library, Dewdrop shows a welcome modal to import from Raindrop/browsers, create your first collection/bookmark, or load sample data.
 
-### Importar tus marcadores del navegador
+### Local Server & CLI
 
-En la app: **Ajustes → Datos → Importar marcadores del navegador**. Aparecen los perfiles de
-Chrome, Edge y Brave detectados con su número de marcadores; un clic y listo. Las carpetas se
-convierten en etiquetas y los duplicados se omiten.
+```powershell
+# Start the local API server for the browser extension
+cargo run -p pocket-cli -- serve
 
-Desde la terminal:
-
-```bash
-pocket import-browser --list                 # perfiles detectados
-pocket import-browser --browser chrome       # importa todos los perfiles de Chrome
-pocket import-browser --all                  # Chrome + Edge + Brave
-pocket import-browser --file "C:\ruta\Bookmarks"
+# Useful CLI commands
+cargo run -p pocket-cli -- collections
+cargo run -p pocket-cli -- search "#rust is:favorite"
+cargo run -p pocket-cli -- backup
+cargo run -p pocket-cli -- restore <backup-path>
 ```
 
-Firefox guarda los marcadores en una base de datos SQLite que no podemos leer sin una dependencia
-nativa: expórtalos a HTML desde Firefox y usa **Importar marcadores HTML**.
+### Browser Extension (MV3)
 
-### Organización automática (sin IA)
+1. Build the extension:
+   ```powershell
+   cd extension
+   pnpm install
+   pnpm build:chromium
+   ```
+2. Open `chrome://extensions` (or `edge://extensions`), enable **Developer mode**, and click **Load unpacked** pointing to `extension/dist`.
+3. For Firefox, run `pnpm build:firefox` and load `extension/dist/manifest.json` in `about:debugging#/runtime/this-firefox`.
 
-```bash
-pocket organize                    # propuesta: carpetas y duplicados
-pocket organize --apply            # consolida carpetas por dominio y tema
-pocket organize --apply --dedupe   # además elimina duplicados exactos
-```
+---
 
-También en **Salud → Organizar automáticamente**. Reglas y criterios:
-[`docs/organizacion.md`](docs/organizacion.md).
+## Architecture
 
-### Exportar a Chrome, Edge, Brave o Firefox
+- `crates/pocket-core`: v2 data model, nested collections, highlights, search grammar, `redb` persistent index, Raindrop import/export, and full backup/restore.
+- `crates/pocket-server`: local HTTP API v2 (with `/v1/articles` alias).
+- `crates/pocket-cli`: CLI (`pocket`).
+- `crates/pocket-app`: native desktop UI (`egui`).
+- `extension/`: MV3 browser extension (TypeScript).
 
-**Ajustes → Datos → Exportar para navegadores (HTML)** genera un `bookmarks.html` con carpetas
-por etiqueta. En el navegador: *Marcadores → Importar marcadores → Archivo HTML*.
+---
 
-```bash
-pocket export bookmarks.html
-```
+## License
 
-### Carpetas, sitios y asistente IA
-
-- **Carpetas** en la barra lateral, con jerarquía (`Desarrollo/Rust`). Se crean escribiendo el
-  nombre en el campo *Carpeta* del detalle y pulsando **Crear carpeta**, o con clic derecho sobre un
-  marcador → *Mover a carpeta*. También `pocket folder <id> "Desarrollo/Rust"` y, para convertir las
-  etiquetas importadas en carpetas, **Salud → Crear carpetas desde etiquetas** o
-  `pocket autofolder --apply`.
-- **Sitios**: los dominios con más marcadores aparecen en la barra lateral; el botón **Salud**
-  muestra duplicados exactos, dominios repetidos y cuántos marcadores no tienen carpeta ni etiquetas.
-- **IA**: botón **IA** → el modelo propone carpetas/etiquetas y duplicados; nada se escribe hasta
-  pulsar *Aplicar*. Se configura en **Ajustes → Asistente IA** con tu clave de
-  [OpenCode Go](https://opencode.ai/docs/console/go/) o cualquier API compatible con OpenAI.
-  Detalles: [`docs/ai.md`](docs/ai.md).
-
-### Extensión (Chrome, Edge, Brave)
-
-```bash
-cd extension
-pnpm install
-pnpm build
-```
-
-`chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`) → modo
-desarrollador → **Cargar descomprimida** → `extension/dist`. Copia la dirección y el token de
-**Ajustes → Extensión** en las opciones de la extensión.
-
-Guía completa, permisos y Firefox: [`docs/extension-dev-mode.md`](docs/extension-dev-mode.md).
-
-## Cómo funciona
-
-```text
-navegador ──(HTTP 127.0.0.1 + token)──▶ app ──▶ <biblioteca>/bookmarks/<id>/{article.json, content.md}
-                                            └─ búsqueda en memoria · Git opcional
-```
-
-Un proceso de escritorio contiene la ventana, la biblioteca y la API local. La extensión sólo
-envía la URL y el título; la app guarda el marcador al instante, sin descargar la página.
-
-## El formato importa
-
-```text
-Open Pocket/
-  library.json
-  articles/
-    20261204T120000Z-3f9a2c/
-      article.json     ← metadatos legibles
-      content.md       ← notas legibles (puede estar vacío en un marcador)
-```
-
-No hay base de datos propietaria: el índice se reconstruye desde los ficheros y puedes abrir la
-biblioteca con cualquier editor. Especificación: [`docs/data-format.md`](docs/data-format.md).
-
-## Privacidad
-
-Lo que guardas se queda en tu carpeta. Importar marcadores **lee** el fichero de tu navegador en su
-sitio (no lo copia ni lo sube). Lo único que sale del ordenador es la sincronización con *tu*
-repositorio, si la configuras. Detalles: [`docs/privacy.md`](docs/privacy.md).
-
-## Estructura del repositorio
-
-```text
-crates/pocket-core/    biblioteca, importación de navegadores, índice, sync
-crates/pocket-server/  API local (axum, loopback, token)
-crates/pocket-app/     aplicación de escritorio (eframe/egui)
-crates/pocket-cli/     `pocket`: todo lo anterior sin ventana
-extension/             WebExtensions MV3 en TypeScript
-shared/schemas/        JSON Schema de los formatos
-shared/fixtures/       marcadores y páginas de ejemplo
-docs/                  arquitectura, formato, API, sync, privacidad, desarrollo
-scripts/               smoke test HTTP, semilla de demo, iconos
-```
-
-## Desarrollo
-
-```bash
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-
-pwsh -NoProfile -File scripts/smoke-api.ps1     # extremo a extremo por HTTP
-pwsh -NoProfile -File scripts/seed-demo.ps1     # biblioteca de demostración
-```
-
-Guía completa: [`docs/development.md`](docs/development.md). Cómo contribuir:
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## Limitaciones conocidas
-
-- La extensión se instala en modo desarrollo; no hay publicación en tiendas.
-- Firefox no se puede importar directamente (su base de datos es SQLite); usa el HTML.
-- La interfaz está en español; el código y los formatos, en inglés.
-- macOS sin probar; Linux compila y pasa las pruebas en CI.
-- No hay cifrado propio de la biblioteca.
-
-## Licencia
-
-MIT. Ver [`LICENSE`](LICENSE).
+Licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-or-later`).

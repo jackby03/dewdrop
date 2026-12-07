@@ -179,7 +179,7 @@ pub fn details(ui: &mut Ui, app: &mut PocketApp) {
                             .font(look.heading_large.clone())
                             .frame(false)
                             .desired_width(f32::INFINITY)
-                            .hint_text("Sin título"),
+                            .hint_text("Untitled"),
                     );
                     if app.reader.focus_title {
                         title_response.request_focus();
@@ -259,12 +259,12 @@ pub fn details(ui: &mut Ui, app: &mut PocketApp) {
                     }
 
                     ui.add_space(4.0);
-                    field_label(ui, "Descripción", &look);
+                    field_label(ui, "Description", &look);
                     ui.add(
                         TextEdit::multiline(&mut app.reader.description)
                             .desired_rows(2)
                             .desired_width(f32::INFINITY)
-                            .hint_text("De qué va esta página")
+                            .hint_text("What this page is about")
                             .margin(Margin::symmetric(8, 6)),
                     );
 
@@ -282,7 +282,7 @@ pub fn details(ui: &mut Ui, app: &mut PocketApp) {
                     ui.add_space(6.0);
 
                     // Collection.
-                    field_label(ui, "Colección", &look);
+                    field_label(ui, "Collection", &look);
                     collection_picker(ui, app, &look, &id, &mut actions);
 
                     // Tags.
@@ -333,11 +333,9 @@ fn empty(ui: &mut Ui, look: &Look) {
                 .color(look.palette.ink),
         );
         ui.label(
-            RichText::new(
-                "El detalle editable aparece aquí, con su colección, etiquetas y highlights.",
-            )
-            .font(look.ui.clone())
-            .color(look.palette.ink_soft),
+            RichText::new("Editable details appear here, with collection, tags, and highlights.")
+                .font(look.ui.clone())
+                .color(look.palette.ink_soft),
         );
     });
 }
@@ -452,8 +450,7 @@ fn tags_editor(ui: &mut Ui, app: &mut PocketApp, look: &Look, id: &str, actions:
         );
         let submitted =
             response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
-        if (ui.button("Añadir").clicked() || submitted) && !app.reader.tags_draft.trim().is_empty()
-        {
+        if (ui.button("Add").clicked() || submitted) && !app.reader.tags_draft.trim().is_empty() {
             actions.push(Action::AddTag(
                 id.to_string(),
                 app.reader.tags_draft.clone(),
@@ -496,7 +493,7 @@ fn highlights_editor(
     ui.horizontal(|ui| {
         field_label(ui, "Highlights", look);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if highlights.is_empty() && ghost_button(ui, "Añadir el primero", look).clicked() {
+            if highlights.is_empty() && ghost_button(ui, "Add first", look).clicked() {
                 app.reader.adding_highlight = true;
             }
         });
@@ -504,7 +501,7 @@ fn highlights_editor(
 
     if highlights.is_empty() && !app.reader.adding_highlight {
         ui.label(
-            RichText::new("Selecciona un texto en la página y guárdalo aquí, o escríbelo a mano.")
+            RichText::new("Select text on the page and save it here, or type it manually.")
                 .font(look.ui_small.clone())
                 .color(palette.ink_faint),
         );
@@ -635,7 +632,7 @@ fn highlights_editor(
                     }
                 });
             });
-    } else if !highlights.is_empty() && ghost_button(ui, "+ Añadir highlight", look).clicked() {
+    } else if !highlights.is_empty() && ghost_button(ui, "+ Add highlight", look).clicked() {
         app.reader.adding_highlight = true;
     }
 }

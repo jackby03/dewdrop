@@ -145,7 +145,7 @@ fn library_tab(
     actions: &mut Vec<Action>,
 ) {
     let palette = look.palette;
-    ui.label(RichText::new("Dónde vive tu biblioteca").strong());
+    ui.label(RichText::new("Where your library lives").strong());
     ui.add_space(4.0);
     ui.label(
         RichText::new(config.library_path().display().to_string())
@@ -160,7 +160,7 @@ fn library_tab(
         if ui.button("Recargar desde los ficheros").clicked() {
             actions.push(Action::Refresh);
         }
-        if ui.button("Reconstruir índice").clicked() {
+        if ui.button("Rebuild index").clicked() {
             actions.push(Action::Reindex);
         }
     });
@@ -178,7 +178,7 @@ fn library_tab(
     ui.label(RichText::new("Formato").strong());
     ui.label(
         RichText::new(
-            "Cada artículo es una carpeta con article.json y content.md. Si borras Open Pocket, \
+            "Each item is a folder with article.json and content.md. If you uninstall Dewdrop, \
              puedes seguir abriendo los ficheros con cualquier editor.",
         )
         .small()
@@ -186,7 +186,7 @@ fn library_tab(
     );
     ui.add_space(8.0);
     ui.label(
-        RichText::new(format!("Configuración: {}", app.config_path().display()))
+        RichText::new(format!("Config: {}", app.config_path().display()))
             .small()
             .font(look.mono.clone())
             .color(palette.ink_faint),
@@ -200,24 +200,21 @@ fn api_tab(
     look: &crate::theme::Look,
 ) {
     let palette = look.palette;
-    ui.label(RichText::new("API local para la extensión").strong());
+    ui.label(RichText::new("Local API for the extension").strong());
     ui.add_space(4.0);
     ui.label(
         RichText::new(
-            "Sólo escucha en este ordenador (loopback) y exige el token de abajo. \
-             Ningún dato sale a Internet por aquí.",
+            "Only listens on this computer (loopback) and requires the token below. \
+             No data leaves to the Internet here.",
         )
         .small()
         .color(palette.ink_soft),
     );
     ui.add_space(10.0);
-    ui.checkbox(
-        &mut config.api.enabled,
-        "Activar la API al abrir la aplicación",
-    );
+    ui.checkbox(&mut config.api.enabled, "Enable API when opening the app");
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        ui.label("Dirección");
+        ui.label("Address");
         ui.add(
             TextEdit::singleline(&mut config.api.host)
                 .desired_width(140.0)
@@ -234,7 +231,7 @@ fn api_tab(
     });
     if !is_loopback_host(&config.api.host) {
         ui.label(
-            RichText::new("La API sólo puede escuchar en 127.0.0.1, ::1 o localhost.")
+            RichText::new("The API can only listen on 127.0.0.1, ::1, or localhost.")
                 .small()
                 .color(palette.error),
         );
@@ -259,7 +256,7 @@ fn api_tab(
     ui.add_space(6.0);
     ui.label(
         RichText::new(format!(
-            "Pega esta dirección y el token en la extensión: {}",
+            "Paste this address and token into the extension: {}",
             config.api.base_url()
         ))
         .small()
@@ -298,7 +295,7 @@ fn sync_tab(
     ui.label(
         RichText::new(
             "Puedes usar un repositorio privado de GitHub o GitLab, o cualquier otro Git. \
-             Open Pocket no guarda credenciales: usa el gestor de credenciales o tu clave SSH.",
+             Dewdrop does not store credentials: use your credential manager or SSH key.",
         )
         .small()
         .color(palette.ink_soft),
@@ -348,7 +345,7 @@ fn sync_tab(
                 .char_limit(60),
         );
         ui.add_space(12.0);
-        ui.checkbox(&mut config.sync.auto, "Sincronizar automáticamente");
+        ui.checkbox(&mut config.sync.auto, "Sync automatically");
     });
 
     ui.add_space(6.0);
@@ -367,8 +364,8 @@ fn sync_tab(
     });
     ui.label(
         RichText::new(
-            "El HTML original ocupa mucho más y no es necesario para leer. \
-             Un repositorio privado limita quién puede acceder, pero no cifra los ficheros.",
+            "Original HTML takes much more space and is not needed for reading. \
+             A private repository limits who can access it, but does not encrypt files.",
         )
         .small()
         .color(palette.ink_faint),
@@ -411,7 +408,7 @@ fn reading_tab(
     });
 
     ui.add_space(16.0);
-    ui.label(RichText::new("Tipografías detectadas").strong());
+    ui.label(RichText::new("Detected fonts").strong());
     let fonts = app.fonts();
     for (label, value) in [
         ("Interfaz", fonts.sans.as_deref()),
@@ -441,7 +438,7 @@ fn data_tab(
     ui.add_space(4.0);
     ui.label(
         RichText::new(
-            "Open Pocket lee el fichero de marcadores de Chrome, Edge y Brave directamente de su \
+            "Dewdrop reads Chrome, Edge, and Brave bookmark files directly from their \
              perfil: no hace falta exportar nada. Firefox guarda los suyos en una base de datos \
              que no podemos leer; en Firefox usa «Exportar marcadores a HTML» y luego «Importar HTML».",
         )
@@ -452,7 +449,7 @@ fn data_tab(
 
     if profiles.is_empty() {
         ui.label(
-            RichText::new("No se ha encontrado ningún perfil de Chrome, Edge o Brave.")
+            RichText::new("No Chrome, Edge, or Brave profile was found.")
                 .small()
                 .color(palette.ink_faint),
         );
@@ -593,8 +590,8 @@ fn data_tab(
     ui.add_space(10.0);
     ui.label(
         RichText::new(
-            "Qué se guarda: título, URL, descripción, notas, colección, etiquetas, highlights, \
-             portada y fechas. Nada más. La configuración (token incluido) vive fuera de la biblioteca.",
+            "What is saved: title, URL, description, notes, collection, tags, highlights, \
+             cover, and dates. Nothing else. Config (including token) lives outside the library.",
         )
         .small()
         .color(palette.ink_faint),
@@ -634,8 +631,8 @@ pub fn duplicates(ctx: &egui::Context, app: &mut PocketApp) {
             ui.add_space(2.0);
             ui.label(
                 RichText::new(
-                    "Duplicados son enlaces a la misma página guardados más de una vez. \
-                     Los sitios repetidos no son un error: sólo muestran dónde acumulas enlaces.",
+                    "Duplicates are links to the same page saved more than once. \
+                     Repeated sites are not an error: they just show where you accumulate links.",
                 )
                 .font(look.ui_small.clone())
                 .color(palette.ink_soft),
@@ -652,7 +649,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut PocketApp) {
                 Some(report) => {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = 18.0;
-                        stat(ui, "Páginas duplicadas", report.same_url.len(), &look);
+                        stat(ui, "Duplicate pages", report.same_url.len(), &look);
                         stat(ui, "Sitios repetidos", report.same_domain.len(), &look);
                         stat(ui, "Sin carpeta", report.without_folder, &look);
                         stat(ui, "Sin etiquetas", report.without_tags, &look);
@@ -663,7 +660,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut PocketApp) {
                         .max_height(430.0)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
-                            ui.label(RichText::new("MISMA PÁGINA").small().color(palette.ink_faint));
+                            ui.label(RichText::new("SAME PAGE").small().color(palette.ink_faint));
                             if report.same_url.is_empty() {
                                 ui.label(
                                     RichText::new("No hay duplicados exactos.")
@@ -727,7 +724,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut PocketApp) {
                             );
                             if report.same_domain.is_empty() {
                                 ui.label(
-                                    RichText::new("Ningún dominio repetido.")
+                                    RichText::new("No repeated domains.")
                                         .small()
                                         .color(palette.ink_soft),
                                 );
@@ -777,7 +774,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut PocketApp) {
                 let changes = app.organize_changes();
                 if changes > 0
                     && ui
-                        .button(RichText::new(format!("Organizar automáticamente ({changes})")))
+                        .button(RichText::new(format!("Auto-organize ({changes})")))
                         .on_hover_text(format!(
                             "Reagrupa los marcadores en {} carpetas con reglas (sin IA)",
                             app.organize_folders()
@@ -800,7 +797,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut PocketApp) {
                     actions.push(Action::FolderFromTags);
                 }
                 ui.label(
-                    RichText::new("El asistente propone carpetas, etiquetas y duplicados; tú decides qué aplicar.")
+                    RichText::new("The assistant suggests folders, tags, and duplicates; you decide what to apply.")
                         .small()
                         .color(palette.ink_faint),
                 );
@@ -865,9 +862,9 @@ pub fn ai(ctx: &egui::Context, app: &mut PocketApp) {
                 ui.add_space(6.0);
                 ui.label(
                     RichText::new(if enabled {
-                        "El asistente está activado pero falta la clave o el modelo."
+                        "The assistant is enabled, but the API key or model is missing."
                     } else {
-                        "El asistente está desactivado."
+                        "The assistant is disabled."
                     })
                     .color(palette.ink_soft),
                 );
@@ -889,7 +886,7 @@ pub fn ai(ctx: &egui::Context, app: &mut PocketApp) {
 
             ui.label(
                 RichText::new(format!(
-                    "Modelo: {model} · se envían sólo título, URL, carpeta y etiquetas."
+                    "Model: {model} · only title, URL, folder, and tags are sent."
                 ))
                 .font(look.ui_small.clone())
                 .color(palette.ink_faint),
@@ -899,7 +896,7 @@ pub fn ai(ctx: &egui::Context, app: &mut PocketApp) {
                 ui.selectable_value(&mut scope, false, "Toda la biblioteca");
                 ui.selectable_value(&mut scope, true, "Solo sin carpeta");
                 ui.add_space(12.0);
-                ui.label("Marcadores por petición");
+                ui.label("Bookmarks per request");
                 if ui
                     .add(egui::DragValue::new(&mut limit_value).range(5..=200))
                     .changed()
@@ -936,7 +933,7 @@ pub fn ai(ctx: &egui::Context, app: &mut PocketApp) {
                     ui.add_space(6.0);
                     ui.label(
                         RichText::new(
-                            "El modelo devolverá una propuesta. No se escribe nada hasta que pulses Aplicar.",
+                            "The model will return a proposal. Nothing is written until you click Apply.",
                         )
                         .small()
                         .color(palette.ink_soft),
@@ -1058,9 +1055,9 @@ fn ai_tab(
     ui.add_space(4.0);
     ui.label(
         RichText::new(
-            "Open Pocket no incluye un modelo: conectas tu propio servicio. Con OpenCode Go basta \
-             una clave; cualquier API compatible con OpenAI (OpenRouter, un servidor local) también \
-             funciona. La clave se guarda en la configuración local, nunca en la biblioteca.",
+            "Dewdrop does not include a model: you connect your own service. With OpenCode Go \
+             one key is enough; any OpenAI-compatible API (OpenRouter, local server) also \
+             works. The key is saved in local config, never in the library.",
         )
         .small()
         .color(palette.ink_soft),
@@ -1089,7 +1086,7 @@ fn ai_tab(
     });
 
     ui.add_space(6.0);
-    ui.label("Dirección base");
+    ui.label("Base URL");
     ui.add(
         TextEdit::singleline(&mut config.ai.base_url)
             .desired_width(f32::INFINITY)
@@ -1102,7 +1099,7 @@ fn ai_tab(
         TextEdit::singleline(&mut config.ai.api_key)
             .password(true)
             .desired_width(f32::INFINITY)
-            .hint_text("se guarda en tu configuración local"),
+            .hint_text("saved in your local config"),
     );
 
     ui.add_space(6.0);
@@ -1145,7 +1142,7 @@ fn ai_tab(
             actions.push(Action::AiSaveAndTest(Box::new(config.ai.clone())));
         }
         ui.label(
-            RichText::new("Guarda los ajustes para usar el asistente desde el botón IA.")
+            RichText::new("Save settings to use the assistant from the AI button.")
                 .small()
                 .color(palette.ink_faint),
         );
@@ -1162,11 +1159,11 @@ fn extension_tab(
     actions: &mut Vec<Action>,
 ) {
     let palette = look.palette;
-    ui.label(RichText::new("Instalar la extensión en el navegador").strong());
+    ui.label(RichText::new("Install the browser extension").strong());
     ui.add_space(4.0);
     ui.label(
         RichText::new(
-            "La extensión guarda la pestaña actual con un clic. Se carga desde la carpeta del \
+            "The extension saves the current tab in one click. Load it from the repository's \
              proyecto (modo desarrollador): no hay que publicarla en ninguna tienda.",
         )
         .small()
@@ -1176,7 +1173,7 @@ fn extension_tab(
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new("1.").strong());
-        ui.label("Compílala una vez:");
+        ui.label("Build it once:");
     });
     ui.label(
         RichText::new("cd extension && pnpm install && pnpm build")
@@ -1187,7 +1184,7 @@ fn extension_tab(
     ui.horizontal(|ui| {
         ui.label(RichText::new("2.").strong());
         ui.label(
-            "En Chrome, Edge o Brave abre la página de extensiones, activa el modo de \
+            "In Chrome, Edge, or Brave open the extensions page, enable Developer \
              desarrollador y pulsa «Cargar descomprimida».",
         );
     });
@@ -1209,7 +1206,7 @@ fn extension_tab(
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new("4.").strong());
-        ui.label("En las opciones de la extensión pega la dirección y el token:");
+        ui.label("In the extension options paste the address and token:");
     });
     ui.horizontal(|ui| {
         ui.label(
@@ -1217,7 +1214,7 @@ fn extension_tab(
                 .font(look.mono.clone())
                 .color(palette.ink),
         );
-        if ui.small_button("Copiar dirección").clicked() {
+        if ui.small_button("Copy address").clicked() {
             actions.push(Action::CopyText(app.config().api.base_url()));
         }
     });
@@ -1252,7 +1249,7 @@ fn extension_tab(
     );
     ui.label(
         RichText::new(
-            "Si el puerto o el token cambian, actualízalos también en las opciones de la extensión.",
+            "If the port or token changes, update them in the extension options as well.",
         )
         .small()
         .color(palette.ink_faint),
@@ -1269,5 +1266,5 @@ fn mask(token: &str) -> String {
 /// Version line shared by the settings modal footer.
 #[allow(dead_code)]
 pub fn version_label() -> String {
-    format!("Open Pocket {VERSION}")
+    format!("Dewdrop {VERSION}")
 }

@@ -95,7 +95,7 @@ test("without a collections response the picker still offers Unsorted", () => {
   const groups = collectionGroups(null, [], "");
   assert.deepEqual(
     groups[0].items.map((item) => item.label),
-    ["Sin clasificar"],
+    ["Unsorted"],
   );
 });
 

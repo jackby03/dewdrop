@@ -65,7 +65,7 @@ fn main() -> anyhow::Result<()> {
         .unwrap_or_else(AppConfig::default_path);
 
     let mut config = AppConfig::load_or_create(&config_path)
-        .with_context(|| format!("no se pudo leer la configuración {}", config_path.display()))?;
+        .with_context(|| format!("failed to read config {}", config_path.display()))?;
     if let Some(library) = &args.library {
         config.library_dir = library.clone();
     }
@@ -108,14 +108,14 @@ fn main() -> anyhow::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280.0, 840.0])
             .with_min_inner_size([960.0, 620.0])
-            .with_title("Open Pocket")
+            .with_title("Dewdrop")
             .with_app_id("open-pocket"),
         ..Default::default()
     };
 
     let app_config = config.clone();
     eframe::run_native(
-        "Open Pocket",
+        "Dewdrop",
         native_options,
         Box::new(move |cc| {
             let loaded = fonts::install(&cc.egui_ctx);

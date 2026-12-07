@@ -119,12 +119,12 @@ async function main(): Promise<void> {
   ]);
   recentIds = recents;
 
-  titleElement.textContent = inspect?.title || "Pestaña actual";
+  titleElement.textContent = inspect?.title || "Current tab";
   urlElement.textContent = inspect?.url ? shorten(inspect.url) : "";
   selection = inspect?.selection.trim() ?? "";
   restricted = inspect?.restricted ?? false;
   tagsInput.placeholder =
-    settings.defaultTags.length > 0 ? settings.defaultTags.join(", ") : "lectura, diseño";
+    settings.defaultTags.length > 0 ? settings.defaultTags.join(", ") : "reading, design";
 
   renderColors();
   applySelection();
@@ -151,7 +151,7 @@ async function main(): Promise<void> {
     if (response?.ok) {
       health = response.result;
       setDot("ok");
-      dot.title = `Conectado con Open Pocket ${health.version}`;
+      dot.title = `Connected to Dewdrop ${health.version}`;
       library.textContent = `v${health.version}`;
       hideBanner();
       return;
@@ -159,8 +159,8 @@ async function main(): Promise<void> {
     health = undefined;
     setDot("error");
     library.textContent = "";
-    dot.title = "Sin conexión con Open Pocket";
-    showBanner(response?.error.message ?? "Open Pocket no está disponible.");
+    dot.title = "Disconnected from Dewdrop";
+    showBanner(response?.error.message ?? "Dewdrop is not available.");
   }
 
   function handleCollections(response: CollectionsResponse | undefined): void {
@@ -169,14 +169,14 @@ async function main(): Promise<void> {
       if (failure?.kind === "unsupported") {
         apiV2 = false;
         pickerSupported = true;
-        pickerLabel.textContent = "Sin clasificar · API v1";
+        pickerLabel.textContent = "Unsorted · API v1";
         pickerCount.textContent = "";
         pickerToggle.disabled = true;
-        pickerToggle.title = "Actualiza la aplicación para elegir colecciones.";
+        pickerToggle.title = "Update the app to pick collections.";
       } else {
         pickerSupported = false;
         pickerToggle.disabled = true;
-        pickerLabel.textContent = "Sin clasificar";
+        pickerLabel.textContent = "Unsorted";
         pickerCount.textContent = "";
       }
       selectedCollection = null;
@@ -189,7 +189,7 @@ async function main(): Promise<void> {
     pickerSupported = true;
     pickerToggle.disabled = false;
     pickerToggle.title =
-      "Si no eliges colección, un marcador nuevo va a Sin clasificar y uno existente conserva la suya.";
+      "If you don't pick a collection, a new bookmark goes to Unsorted and an existing one keeps its own.";
 
     if (
       selectedCollection !== null &&
@@ -236,7 +236,7 @@ async function main(): Promise<void> {
     retryButton.disabled = true;
     retryButton.textContent = "Probando…";
     setDot("");
-    dot.title = "Comprobando la conexión…";
+    dot.title = "Checking connection…";
     const [healthResponse, collectionsResponse, tagsResponse] = await Promise.all([
       send<HealthResponse>({ type: "open-pocket/health" }),
       send<CollectionsResponse>({ type: "open-pocket/collections" }),
@@ -262,13 +262,13 @@ async function main(): Promise<void> {
 
   function renderPickerLabel(): void {
     if (!collections) {
-      pickerLabel.textContent = "Sin clasificar";
+      pickerLabel.textContent = "Unsorted";
       pickerCount.textContent = "";
       pickerDot.style.background = "var(--ink-faint)";
       return;
     }
     if (selectedCollection === null) {
-      pickerLabel.textContent = collections.unsorted.title || "Sin clasificar";
+      pickerLabel.textContent = collections.unsorted.title || "Unsorted";
       pickerCount.textContent = String(collections.unsorted.count);
       pickerDot.style.background = "var(--ink-faint)";
       return;
@@ -450,13 +450,13 @@ async function main(): Promise<void> {
     saveButton.disabled = saving;
     highlightButton.disabled = saving || selection.length === 0 || restricted || !apiV2;
     if (restricted) {
-      highlightButton.title = "Esta página no permite leer el texto seleccionado.";
+      highlightButton.title = "This page does not allow reading the selected text.";
     } else if (!apiV2) {
-      highlightButton.title = "Actualiza Open Pocket para guardar resaltados.";
+      highlightButton.title = "Update Dewdrop to save highlights.";
     } else if (!selection) {
-      highlightButton.title = "Selecciona texto en la página antes de resaltar.";
+      highlightButton.title = "Select text on the page before highlighting.";
     } else {
-      highlightButton.title = `Resaltar en ${HIGHLIGHT_COLOR_LABELS[selectedColor].toLowerCase()}`;
+      highlightButton.title = `Highlight in ${HIGHLIGHT_COLOR_LABELS[selectedColor].toLowerCase()}`;
     }
   }
 
@@ -467,8 +467,8 @@ async function main(): Promise<void> {
 
   function resetButtons(): void {
     saving = false;
-    saveButton.textContent = "Guardar en mi biblioteca";
-    highlightButton.textContent = "Guardar y resaltar selección";
+    saveButton.textContent = "Save to my library";
+    highlightButton.textContent = "Save and highlight selection";
     updateButtons();
   }
 
@@ -488,7 +488,7 @@ async function main(): Promise<void> {
     if (failure.code === "collection_not_found") {
       selectedCollection = null;
       collectionTouched = false;
-      setMessage("La colección ya no existe; elige otra.", "warning");
+      setMessage("That collection no longer exists; pick another one.", "warning");
       void reloadCollections();
     }
     resetButtons();
@@ -506,8 +506,8 @@ async function main(): Promise<void> {
     saving = true;
     updateButtons();
     setMessage("", "");
-    saveButton.textContent = "Guardando…";
-    highlightButton.textContent = highlight ? "Guardando y resaltando…" : "Guardar y resaltar selección";
+    saveButton.textContent = "Saving…";
+    highlightButton.textContent = highlight ? "Saving and highlighting…" : "Save and highlight selection";
 
     const shared: { tags: string[]; notes: string; collectionId?: string | null } = {
       tags: parseTags(tagsInput.value),
@@ -525,7 +525,7 @@ async function main(): Promise<void> {
     const response = await send<SaveResponse>(payload);
     if (!response) {
       resetButtons();
-      setMessage("La extensión no pudo completar la petición.", "error");
+      setMessage("The extension could not complete the request.", "error");
       return;
     }
     if (!response.ok) {
@@ -541,7 +541,7 @@ async function main(): Promise<void> {
     if (highlight) {
       if (response.highlightError) {
         setMessage(
-          `Guardado el marcador, pero el resaltado falló: ${response.highlightError.message}`,
+          `Bookmark saved, but highlight failed: ${response.highlightError.message}`,
           "warning",
         );
         if (response.highlightError.kind === "unsupported") {
@@ -590,7 +590,7 @@ async function main(): Promise<void> {
   });
 
   if (restricted && !isHttp(inspect?.url ?? "")) {
-    setMessage("Esta página del navegador no se puede guardar.", "warning");
+    setMessage("This browser page cannot be saved.", "warning");
   }
 
   void applyExistingLookup(inspect?.url ?? "");

@@ -553,7 +553,7 @@ async fn create_bookmark(
         .is_some_and(|text| text.chars().count() > 10_000)
     {
         return Err(ApiError(Error::InvalidArgument(
-            "la descripción supera los 10 000 caracteres".into(),
+            "description exceeds 10,000 characters".into(),
         )));
     }
     let collection_id = body

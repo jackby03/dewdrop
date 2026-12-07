@@ -215,12 +215,12 @@ impl Drop for ApiServer {
 pub fn spawn(state: ApiState, host: &str, port: u16) -> Result<ApiServer> {
     if !is_loopback_host(host) {
         return Err(Error::Config(format!(
-            "la API local sólo puede escuchar en loopback, no en «{host}»"
+            "local API can only listen on loopback, not on «{host}»"
         )));
     }
     let listener = StdTcpListener::bind((host, port)).map_err(|err| {
         Error::Network(format!(
-            "no se pudo abrir {host}:{port} (¿ya hay otra instancia abierta?): {err}"
+            "could not bind {host}:{port} (is another instance already running?): {err}"
         ))
     })?;
     listener
@@ -319,7 +319,7 @@ async fn guard(
         let mut response = api_error(
             StatusCode::UNAUTHORIZED,
             "unauthorized",
-            "falta el token o no es válido",
+            "missing or invalid token",
         );
         if let Some(origin) = &origin {
             apply_cors(response.headers_mut(), origin);
@@ -541,9 +541,9 @@ async fn create_article(
             outcome.extraction_error.unwrap_or_default()
         )
     } else if outcome.already_existed {
-        "Ese artículo ya estaba guardado; se ha actualizado".to_string()
+        "That bookmark was already saved; updated".to_string()
     } else {
-        "Artículo guardado".to_string()
+        "Bookmark saved".to_string()
     };
 
     let title = outcome.article.display_title().to_string();
@@ -915,7 +915,7 @@ where
         job(&mut service)
     })
     .await
-    .map_err(|err| Error::Unsupported(format!("la tarea se interrumpió: {err}")))?
+    .map_err(|err| Error::Unsupported(format!("task was interrupted: {err}")))?
 }
 
 fn preview_of(content: &str) -> String {

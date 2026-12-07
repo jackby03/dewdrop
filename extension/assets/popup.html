@@ -1,30 +1,30 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Guardar en Open Pocket</title>
+    <title>Save to Dewdrop</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body class="popup">
     <header class="topbar">
       <img src="icons/icon32.png" alt="" width="20" height="20" />
-      <span class="brand">Open Pocket</span>
-      <span id="status" class="dot" title="Comprobando la conexión…"></span>
+      <span class="brand">Dewdrop</span>
+      <span id="status" class="dot" title="Checking connection…"></span>
       <span id="library" class="muted"></span>
     </header>
 
     <div id="connection" class="banner" role="alert" hidden>
       <span id="connection-text"></span>
-      <button id="retry" class="link-button" type="button">Reintentar</button>
+      <button id="retry" class="link-button" type="button">Retry</button>
     </div>
 
     <main>
-      <h1 id="page-title" class="page-title">Pestaña actual</h1>
+      <h1 id="page-title" class="page-title">Current tab</h1>
       <p id="page-url" class="page-url"></p>
 
       <div class="field">
-        <span class="label">Colección</span>
+        <span class="label">Collection</span>
         <div id="collection-picker" class="picker">
           <button
             id="collection-toggle"
@@ -36,7 +36,7 @@
             disabled
           >
             <span id="collection-dot" class="collection-dot"></span>
-            <span id="collection-label" class="picker-label">Sin clasificar</span>
+            <span id="collection-label" class="picker-label">Unsorted</span>
             <span id="collection-count" class="picker-count"></span>
             <span class="chevron" aria-hidden="true">▾</span>
           </button>
@@ -44,50 +44,50 @@
             <input
               id="collection-search"
               type="search"
-              placeholder="Buscar colección…"
+              placeholder="Search collection…"
               autocomplete="off"
               spellcheck="false"
-              aria-label="Buscar colección"
+              aria-label="Search collection"
             />
-            <ul id="collection-list" class="picker-list" role="listbox" aria-label="Colecciones"></ul>
+            <ul id="collection-list" class="picker-list" role="listbox" aria-label="Collections"></ul>
           </div>
         </div>
       </div>
 
       <div class="field">
-        <label class="label" for="tags">Etiquetas</label>
+        <label class="label" for="tags">Tags</label>
         <input id="tags" type="text" autocomplete="off" spellcheck="false" />
-        <span id="tag-suggestions" class="suggestions" aria-label="Etiquetas sugeridas"></span>
+        <span id="tag-suggestions" class="suggestions" aria-label="Suggested tags"></span>
       </div>
 
       <div class="field">
-        <label class="label" for="notes">Nota <span class="muted">opcional</span></label>
-        <textarea id="notes" rows="2" maxlength="2000" placeholder="Por qué lo guardas…"></textarea>
+        <label class="label" for="notes">Note <span class="muted">optional</span></label>
+        <textarea id="notes" rows="2" maxlength="2000" placeholder="Why you're saving this…"></textarea>
       </div>
 
       <div id="selection-preview" class="selection" hidden>
         <div class="selection-head">
-          <span class="label">Resaltar selección</span>
-          <div id="highlight-colors" class="colors" role="radiogroup" aria-label="Color del resaltado"></div>
+          <span class="label">Highlight selection</span>
+          <div id="highlight-colors" class="colors" role="radiogroup" aria-label="Highlight color"></div>
         </div>
         <blockquote id="selection-text"></blockquote>
       </div>
       <p id="selection-hint" class="selection-hint">
-        Para resaltar, selecciona texto en la página y vuelve a abrir esta ventana.
+        To highlight, select text on the page and reopen this popup.
       </p>
 
       <div class="actions">
-        <button id="save" class="primary" type="button">Guardar en mi biblioteca</button>
+        <button id="save" class="primary" type="button">Save to my library</button>
         <button id="save-highlight" class="secondary" type="button" disabled>
-          Guardar y resaltar selección
+          Save and highlight selection
         </button>
       </div>
       <p id="message" class="message" role="status" aria-live="polite"></p>
     </main>
 
     <footer class="footer">
-      <a id="options" href="#">Ajustes</a>
-      <span class="muted">Alt+Shift+S guarda la página</span>
+      <a id="options" href="#">Settings</a>
+      <span class="muted">Alt+Shift+S saves the page</span>
     </footer>
 
     <script type="module" src="popup.js"></script>

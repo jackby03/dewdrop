@@ -51,7 +51,7 @@ impl View {
             View::Favorites => "Favoritos".to_string(),
             View::Highlights => "Highlights".to_string(),
             View::Trash => "Papelera".to_string(),
-            View::Collection(id) => format!("Colección {id}"),
+            View::Collection(id) => format!("Collection {id}"),
             View::Tag(tag) => format!("#{tag}"),
             View::Domain(domain) => domain.clone(),
         }
@@ -78,7 +78,7 @@ impl ViewMode {
         match self {
             ViewMode::List => "Lista",
             ViewMode::Simple => "Simple",
-            ViewMode::Grid => "Cuadrícula",
+            ViewMode::Grid => "Grid",
         }
     }
 
@@ -120,7 +120,7 @@ impl SortKey {
         match self {
             SortKey::Relevance => "Relevancia",
             SortKey::Saved => "Fecha de guardado",
-            SortKey::Title => "Título",
+            SortKey::Title => "Title",
             SortKey::Domain => "Dominio",
         }
     }
@@ -130,7 +130,7 @@ impl SortKey {
         match self {
             SortKey::Relevance => "Relevancia",
             SortKey::Saved => "Fecha",
-            SortKey::Title => "Título",
+            SortKey::Title => "Title",
             SortKey::Domain => "Dominio",
         }
     }
@@ -172,9 +172,9 @@ impl SettingsTab {
         match self {
             SettingsTab::Library => "Biblioteca",
             SettingsTab::Api => "API local",
-            SettingsTab::Sync => "Sincronización",
+            SettingsTab::Sync => "Sync",
             SettingsTab::Ai => "Asistente IA",
-            SettingsTab::Extension => "Extensión",
+            SettingsTab::Extension => "Extension",
             SettingsTab::Reading => "Apariencia",
             SettingsTab::Data => "Datos",
         }
@@ -813,28 +813,28 @@ impl PocketApp {
 
     fn load_sample_library(&mut self) {
         let result = self.with_service(|service| -> pocket_core::Result<()> {
-            let readings = service.create_collection("Lecturas", None)?;
-            let resources = service.create_collection("Recursos", None)?;
+            let readings = service.create_collection("Readings", None)?;
+            let resources = service.create_collection("Resources", None)?;
             let samples = [
                 (
                     "https://www.rust-lang.org/",
                     "The Rust Programming Language",
-                    "Lenguaje de sistemas rápido, seguro y concurrente.",
-                    vec!["rust".to_string(), "lenguajes".to_string()],
+                    "Fast, safe, and concurrent systems programming language.",
+                    vec!["rust".to_string(), "languages".to_string()],
                     Some(resources.id.clone()),
                 ),
                 (
                     "https://docs.rs/egui/latest/egui/",
                     "egui — Immediate mode GUI in Rust",
-                    "Documentación de egui para construir interfaces de escritorio.",
+                    "egui documentation for building desktop interfaces.",
                     vec!["rust".to_string(), "gui".to_string()],
                     Some(resources.id),
                 ),
                 (
                     "https://raindrop.io/",
                     "Raindrop.io — All-in-one bookmark manager",
-                    "Inspiración para organizar marcadores, colecciones y highlights.",
-                    vec!["marcadores".to_string(), "productividad".to_string()],
+                    "Inspiration for organizing bookmarks, collections, and highlights.",
+                    vec!["bookmarks".to_string(), "productivity".to_string()],
                     Some(readings.id),
                 ),
             ];
@@ -857,8 +857,7 @@ impl PocketApp {
                 if let Some(first) = self.hits.first().map(|hit| hit.id.clone()) {
                     self.select_only(&first);
                 }
-                self.status_line =
-                    Some(("Biblioteca de ejemplo cargada".to_string(), Instant::now()));
+                self.status_line = Some(("Sample library loaded".to_string(), Instant::now()));
             }
             Err(err) => self.note_error(err),
         }
@@ -1174,9 +1173,9 @@ impl PocketApp {
                             self.expanded.insert(parent.clone());
                         }
                         self.note(if id.is_some() {
-                            format!("Colección «{}» actualizada", collection.title)
+                            format!("Collection \"{}\" updated", collection.title)
                         } else {
-                            format!("Colección «{}» creada", collection.title)
+                            format!("Collection \"{}\" created", collection.title)
                         });
                         self.collection_dialog = None;
                         self.reload_collections();
@@ -1271,7 +1270,7 @@ impl PocketApp {
                     }
                 }
                 self.batch_tag.clear();
-                self.note(format!("Etiqueta «{tag}» añadida a {tagged} marcador(es)"));
+                self.note(format!("Tag \"{tag}\" added to {tagged} bookmark(s)"));
                 self.reload_all();
             }
             Action::FavoriteSelection(favorite) => {
@@ -1414,7 +1413,7 @@ impl PocketApp {
                         if let Some(stored) = &mut self.reader.article {
                             stored.meta = article;
                         }
-                        self.note("Colección actualizada");
+                        self.note("Collection updated");
                         self.reload_all();
                     }
                     Err(err) => self.note_error(err),
@@ -1516,7 +1515,7 @@ impl PocketApp {
                         if let Some(stored) = &mut self.reader.article {
                             stored.meta = article;
                         }
-                        self.note("Highlight añadido");
+                        self.note("Highlight added");
                         self.reload_summary();
                         self.reload_hits();
                         if self.view == View::Highlights {
@@ -1644,7 +1643,7 @@ impl PocketApp {
             Action::Reindex => match self.with_service(|service| service.reindex()) {
                 Ok(count) => {
                     self.reload_all();
-                    self.note(format!("Índice reconstruido: {count} artículos"));
+                    self.note(format!("Index rebuilt: {count} items"));
                 }
                 Err(err) => self.note_error(err),
             },
@@ -1774,7 +1773,7 @@ impl PocketApp {
             {
                 Ok(applied) => {
                     self.note(format!(
-                        "Organización aplicada: {} marcadores movidos",
+                        "Organization applied: {} bookmarks moved",
                         applied.moved
                     ));
                     self.reload_all();
@@ -1873,7 +1872,7 @@ impl PocketApp {
                             self.view = View::All;
                         }
                         self.note(format!(
-                            "Colección eliminada: {} subcolección(es), {} marcadores a Sin clasificar",
+                            "Collection deleted: {} subcollection(s), {} bookmarks moved to Unsorted",
                             report.removed, report.moved_to_unsorted
                         ));
                         self.reload_all();
@@ -2021,7 +2020,7 @@ impl PocketApp {
                             let id = outcome.article.id.clone();
                             if outcome.extraction_error.is_some() {
                                 self.note(format!(
-                                    "Guardado el enlace de «{title}» sin contenido extraído"
+                                    "Saved link \"{title}\" without extracted content"
                                 ));
                             } else if outcome.already_existed {
                                 self.note(format!("«{title}» actualizado"));
@@ -2067,7 +2066,7 @@ impl PocketApp {
                 }
                 Message::Exported(result) => match result {
                     Ok(summary) => self.note(format!(
-                        "Exportados {} artículos a {}",
+                        "Exported {} items to {}",
                         summary.articles,
                         summary.destination.display()
                     )),
@@ -2131,7 +2130,7 @@ impl PocketApp {
                     match result {
                         Ok(reply) => {
                             self.settings_message =
-                                Some((format!("El modelo respondió: {reply}"), false));
+                                Some((format!("Model replied: {reply}"), false));
                         }
                         Err(err) => self.ai_error = Some(err.to_string()),
                     }
@@ -2708,7 +2707,7 @@ impl PocketApp {
             View::Collection(id) => self
                 .collections
                 .path(id)
-                .unwrap_or_else(|_| "Colección".to_string()),
+                .unwrap_or_else(|_| "Collection".to_string()),
             View::Tag(tag) => format!("#{tag}"),
             View::Domain(domain) => domain.clone(),
             other => other.label(),

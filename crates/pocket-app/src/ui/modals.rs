@@ -83,7 +83,7 @@ fn add_modal(ctx: &egui::Context, app: &mut PocketApp) {
             heading(ui, "Guardar un marcador", app);
             hint(
                 ui,
-                "El enlace y sus datos se guardan en tu biblioteca local; la página se abre en el navegador.",
+                "The link and its metadata are saved to your local library; the page opens in your browser.",
                 app,
             );
 
@@ -104,14 +104,14 @@ fn add_modal(ctx: &egui::Context, app: &mut PocketApp) {
 
             ui.add(
                 TextEdit::singleline(&mut app.add_title)
-                    .hint_text("Título (opcional: se toma de la página)")
+                    .hint_text("Title (optional: fetched from page)")
                     .desired_width(f32::INFINITY)
                     .margin(Margin::symmetric(10, 7)),
             );
 
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("Colección")
+                    RichText::new("Collection")
                         .font(look.ui_small.clone())
                         .color(palette.ink_soft),
                 );
@@ -154,7 +154,7 @@ fn add_modal(ctx: &egui::Context, app: &mut PocketApp) {
             );
             ui.add(
                 TextEdit::singleline(&mut app.add_description)
-                    .hint_text("Descripción breve (opcional)")
+                    .hint_text("Short description (optional)")
                     .desired_width(f32::INFINITY)
                     .margin(Margin::symmetric(10, 7)),
             );
@@ -165,7 +165,7 @@ fn add_modal(ctx: &egui::Context, app: &mut PocketApp) {
                     .desired_width(f32::INFINITY)
                     .margin(Margin::symmetric(10, 7)),
             );
-            ui.checkbox(&mut app.add_favorite, "Añadir a favoritos");
+            ui.checkbox(&mut app.add_favorite, "Add to favorites");
 
             if let Some((text, is_error)) = app.add_message.clone() {
                 ui.label(RichText::new(text).small().color(if is_error {
@@ -239,15 +239,15 @@ fn collection_modal(ctx: &egui::Context, app: &mut PocketApp) {
             heading(
                 ui,
                 if editing {
-                    "Editar colección"
+                    "Edit collection"
                 } else {
-                    "Nueva colección"
+                    "New collection"
                 },
                 app,
             );
             let response = ui.add(
                 TextEdit::singleline(&mut dialog.title)
-                    .hint_text("Nombre de la colección")
+                    .hint_text("Collection name")
                     .desired_width(f32::INFINITY)
                     .margin(Margin::symmetric(10, 8)),
             );
@@ -265,13 +265,13 @@ fn collection_modal(ctx: &egui::Context, app: &mut PocketApp) {
                     .parent
                     .as_deref()
                     .and_then(|id| app.collections.path(id).ok())
-                    .unwrap_or_else(|| "Raíz".to_string());
+                    .unwrap_or_else(|| "Root".to_string());
                 egui::ComboBox::from_id_salt("collection-parent")
                     .selected_text(selected)
                     .width(250.0)
                     .show_ui(ui, |ui| {
                         if ui
-                            .selectable_label(dialog.parent.is_none(), "Raíz")
+                            .selectable_label(dialog.parent.is_none(), "Root")
                             .clicked()
                         {
                             dialog.parent = None;
@@ -375,13 +375,13 @@ fn confirm_modal(ctx: &egui::Context, app: &mut PocketApp) {
             let count = ids.len();
             (
                 if count == 1 {
-                    "¿Eliminar el marcador definitivamente?"
+                    "Delete bookmark permanently?"
                 } else {
-                    "¿Eliminar los marcadores definitivamente?"
+                    "Delete bookmarks permanently?"
                 }
                 .to_string(),
                 format!(
-                    "Se borrarán {count} marcador(es) de la biblioteca: article.json, content.md \
+                    "{count} bookmark(s) will be removed from the library: article.json, content.md \
                      y sus ficheros asociados. No se puede deshacer."
                 ),
                 "Eliminar",
@@ -392,21 +392,21 @@ fn confirm_modal(ctx: &egui::Context, app: &mut PocketApp) {
                 .collections
                 .get(id)
                 .map(|collection| collection.title.clone())
-                .unwrap_or_else(|| "la colección".to_string());
+                .unwrap_or_else(|| "the collection".to_string());
             let count = app.collection_count(id);
             (
-                "¿Eliminar la colección?".to_string(),
+                "Delete collection?".to_string(),
                 format!(
-                    "«{title}» y sus subcolecciones desaparecerán. Los {count} marcadores que \
-                     contienen pasarán a Sin clasificar; no se borra ningún marcador."
+                    "\"{title}\" and its subcollections will be removed. The {count} bookmarks inside \
+                     will move to Unsorted; no bookmarks are deleted."
                 ),
-                "Eliminar colección",
+                "Delete collection",
             )
         }
         Confirm::EmptyTrash => (
-            "¿Vaciar la papelera?".to_string(),
+            "Empty trash?".to_string(),
             format!(
-                "Se borrarán definitivamente los {} marcadores que están en la papelera, con sus \
+                "All {} bookmarks in Trash will be permanently deleted, along with their \
                  ficheros. No se puede deshacer.",
                 app.stats.trashed
             ),
@@ -431,11 +431,11 @@ fn confirm_modal(ctx: &egui::Context, app: &mut PocketApp) {
                 .map(|highlight| truncate(&highlight.text, 80))
                 .unwrap_or_default();
             (
-                "¿Borrar el highlight?".to_string(),
+                "Delete highlight?".to_string(),
                 if quote.is_empty() {
-                    "El resaltado se quitará del marcador.".to_string()
+                    "The highlight will be removed from this bookmark.".to_string()
                 } else {
-                    format!("«{quote}» se quitará del marcador.")
+                    format!("\"{quote}\" will be removed from this bookmark.")
                 },
                 "Borrar",
             )
@@ -498,7 +498,7 @@ fn cover_modal(ctx: &egui::Context, app: &mut PocketApp) {
             heading(ui, "Portada desde una URL", app);
             hint(
                 ui,
-                "Pega la dirección de una imagen (jpg, png, webp o gif). Se descarga una vez y se \
+                "Paste an image URL (jpg, png, webp, or gif). It is downloaded once and \
                  guarda dentro de la biblioteca; la app no la pide de nuevo.",
                 app,
             );
@@ -568,10 +568,10 @@ fn shortcuts_modal(ctx: &egui::Context, app: &mut PocketApp) {
                     ("J  /  K", "Siguiente / anterior"),
                     ("X", "Seleccionar el marcador actual"),
                     ("F", "Favorito"),
-                    ("E", "Editar el título"),
+                    ("E", "Edit title"),
                     ("Enter", "Abrir en el navegador"),
                     ("Del", "A la papelera (definitivo en la papelera)"),
-                    ("Esc", "Cerrar diálogo, limpiar búsqueda o selección"),
+                    ("Esc", "Close dialog, clear search or selection"),
                     ("?", "Esta ayuda"),
                 ];
                 for (keys, description) in rows {
@@ -597,8 +597,8 @@ fn shortcuts_modal(ctx: &egui::Context, app: &mut PocketApp) {
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new(
-                        "Arrastra marcadores a una colección de la izquierda para moverlos. \
-                         Arrastra una colección sobre otra para anidarla.",
+                        "Drag bookmarks to a collection on the left to move them. \
+                         Drag a collection onto another to nest it.",
                     )
                     .font(look.ui_small.clone())
                     .color(palette.ink_faint),
@@ -648,7 +648,7 @@ fn choices(collections: &pocket_core::CollectionTree) -> Vec<(pocket_core::Colle
 fn onboarding_modal(ctx: &egui::Context, app: &mut PocketApp) {
     let palette = app.look().palette;
     let mut open = app.show_onboarding;
-    egui::Window::new("Bienvenido a Open Pocket")
+    egui::Window::new("Welcome to Dewdrop")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
@@ -656,11 +656,11 @@ fn onboarding_modal(ctx: &egui::Context, app: &mut PocketApp) {
         .fixed_size(vec2(480.0, 0.0))
         .frame(modal_frame(app))
         .show(ctx, |ui| {
-            heading(ui, "Bienvenido a Open Pocket", app);
+            heading(ui, "Welcome to Dewdrop", app);
             ui.add_space(4.0);
             hint(
                 ui,
-                "Tu biblioteca está vacía (0 marcadores). Elige cómo quieres empezar:",
+                "Your library is empty (0 bookmarks). Choose how you want to start:",
                 app,
             );
             ui.add_space(12.0);
@@ -669,17 +669,17 @@ fn onboarding_modal(ctx: &egui::Context, app: &mut PocketApp) {
 
             ui.vertical(|ui| {
                 ui.label(
-                    RichText::new("1. Importar desde Raindrop o navegador")
+                    RichText::new("1. Import from Raindrop or browser")
                         .strong()
                         .color(palette.ink),
                 );
                 hint(
                     ui,
-                    "Trae tus marcadores, colecciones y etiquetas desde HTML, CSV, JSON o tu navegador.",
+                    "Bring your bookmarks, collections, and tags from HTML, CSV, JSON, or your browser.",
                     app,
                 );
                 ui.add_space(6.0);
-                if primary_button(ui, "Importar datos (Ajustes → Datos)", app.look()).clicked() {
+                if primary_button(ui, "Import data (Settings → Data)", app.look()).clicked() {
                     app.show_onboarding = false;
                     app.show_settings = true;
                     app.settings_tab = crate::app::SettingsTab::Data;
@@ -687,18 +687,18 @@ fn onboarding_modal(ctx: &egui::Context, app: &mut PocketApp) {
 
                 ui.add_space(14.0);
                 ui.label(
-                    RichText::new("2. Crear tu primera colección o marcador")
+                    RichText::new("2. Create your first collection or bookmark")
                         .strong()
                         .color(palette.ink),
                 );
                 hint(
                     ui,
-                    "Empieza organizando carpetas o guardando tu primer enlace.",
+                    "Start by organizing folders or saving your first link.",
                     app,
                 );
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.add(Button::new("Nueva colección")).clicked() {
+                    if ui.add(Button::new("New collection")).clicked() {
                         app.show_onboarding = false;
                         app.collection_dialog = Some(crate::app::CollectionDialog {
                             id: None,
@@ -708,7 +708,7 @@ fn onboarding_modal(ctx: &egui::Context, app: &mut PocketApp) {
                             error: None,
                         });
                     }
-                    if ui.add(Button::new("Nuevo marcador")).clicked() {
+                    if ui.add(Button::new("New bookmark")).clicked() {
                         app.show_onboarding = false;
                         app.push(Action::OpenAdd);
                     }
@@ -716,21 +716,21 @@ fn onboarding_modal(ctx: &egui::Context, app: &mut PocketApp) {
 
                 ui.add_space(14.0);
                 ui.label(
-                    RichText::new("3. Cargar ejemplos o empezar ahora")
+                    RichText::new("3. Load examples or start now")
                         .strong()
                         .color(palette.ink),
                 );
                 hint(
                     ui,
-                    "Prueba la app al instante con colecciones y marcadores de ejemplo.",
+                    "Try the app right away with sample collections and bookmarks.",
                     app,
                 );
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.add(Button::new("Cargar ejemplos")).clicked() {
+                    if ui.add(Button::new("Load examples")).clicked() {
                         app.push(Action::LoadSampleLibrary);
                     }
-                    if ui.add(Button::new("Empezar a usar la app")).clicked() {
+                    if ui.add(Button::new("Start using the app")).clicked() {
                         app.push(Action::CloseOnboarding);
                     }
                 });

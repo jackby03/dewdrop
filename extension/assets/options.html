@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ajustes · Open Pocket</title>
+    <title>Settings · Dewdrop</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body class="options">
@@ -11,22 +11,21 @@
       <header class="sheet-header">
         <img src="icons/icon48.png" alt="" width="32" height="32" />
         <div>
-          <h1>Ajustes de Open Pocket</h1>
+          <h1>Dewdrop Settings</h1>
           <p class="muted">
-            La extensión envía la pestaña a tu aplicación local. No hay cuentas, ni servidores, ni
-            analítica.
+            The extension sends the tab to your local app. No accounts, no servers, no analytics.
           </p>
         </div>
       </header>
 
       <section>
-        <h2>Conexión con la aplicación</h2>
+        <h2>App Connection</h2>
         <p class="muted">
-          Abre Open Pocket y ve a <strong>Ajustes → API local</strong>: ahí están la dirección y el
-          token. Sólo se aceptan direcciones de este ordenador (127.0.0.1 o localhost).
+          Open Dewdrop and go to <strong>Settings → Local API</strong> to find the address and
+          token. Only addresses on this computer (127.0.0.1 or localhost) are accepted.
         </p>
         <label class="field">
-          <span class="label">Dirección de la API</span>
+          <span class="label">API Address</span>
           <input id="base-url" type="url" spellcheck="false" />
         </label>
         <label class="field">
@@ -35,50 +34,49 @@
         </label>
         <label class="checkbox">
           <input id="reveal" type="checkbox" />
-          <span>Mostrar el token</span>
+          <span>Show token</span>
         </label>
         <div class="row">
-          <button id="test" class="ghost" type="button">Probar conexión</button>
-          <button id="save" class="primary" type="button">Guardar ajustes</button>
+          <button id="test" class="ghost" type="button">Test connection</button>
+          <button id="save" class="primary" type="button">Save settings</button>
         </div>
         <p id="status" class="status" role="status" aria-live="polite"></p>
       </section>
 
       <section>
-        <h2>Qué se envía</h2>
+        <h2>What Gets Sent</h2>
         <p class="muted">
-          Por defecto sólo se envía la URL y el título. Si la página necesita sesión o carga el
-          contenido con JavaScript, puedes enviar también el HTML de la pestaña para que la
-          aplicación pueda extraerlo.
+          By default, only the URL and title are sent. If the page requires a session or loads
+          content with JavaScript, you can also send the tab's HTML so the app can extract it.
         </p>
         <label class="checkbox">
           <input id="send-html" type="checkbox" />
-          <span>Enviar también el HTML de la página (sólo si quieres guardar el texto; no hace falta para marcadores)</span>
+          <span>Also send the page HTML (only if you want to save the text; not needed for bookmarks)</span>
         </label>
         <label class="field">
-          <span class="label">Etiquetas por defecto</span>
+          <span class="label">Default tags</span>
           <input id="default-tags" type="text" spellcheck="false" />
-          <span class="hint">Separadas por comas. Se añaden a cada artículo guardado.</span>
+          <span class="hint">Comma-separated. Added to every saved item.</span>
         </label>
         <label class="field">
-          <span class="label">Color de resaltado por defecto</span>
+          <span class="label">Default highlight color</span>
           <select id="default-highlight-color"></select>
-          <span class="hint">Se usa al guardar una selección desde el menú contextual o con el atajo.</span>
+          <span class="hint">Used when saving a selection from the context menu or keyboard shortcut.</span>
         </label>
         <label class="field">
-          <span class="label">Tiempo máximo de espera (segundos)</span>
+          <span class="label">Request timeout (seconds)</span>
           <input id="timeout" type="number" min="5" max="120" step="1" />
         </label>
         <p class="hint">
-          Atajos: <strong>Alt+Shift+S</strong> guarda la página y <strong>Alt+Shift+H</strong>
-          guarda y resalta la selección. La colección se elige en la ventana de la extensión;
-          el menú contextual guarda en «Sin clasificar».
+          Shortcuts: <strong>Alt+Shift+S</strong> saves the page and <strong>Alt+Shift+H</strong>
+          saves and highlights the selection. You can pick the collection in the extension popup;
+          the context menu saves to "Unsorted".
         </p>
       </section>
 
       <footer class="sheet-footer">
-        <span class="muted">Open Pocket · código abierto · MIT</span>
-        <span class="muted">El token se guarda sólo en este navegador.</span>
+        <span class="muted">Dewdrop · open source · AGPL-3.0</span>
+        <span class="muted">Your token is stored only in this browser.</span>
       </footer>
     </main>
 

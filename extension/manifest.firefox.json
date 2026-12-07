@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Open Pocket",
+  "name": "Dewdrop",
   "version": "1.0.0",
-  "description": "Guarda la página actual, elige colección, añade etiquetas y nota, y resalta la selección. Todo en tu Open Pocket local.",
+  "description": "Save the current page, pick a collection, add tags and notes, and highlight selections. All in your local Dewdrop library.",
   "homepage_url": "https://github.com/open-pocket/open-pocket",
   "permissions": ["activeTab", "scripting", "storage", "menus"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
@@ -21,17 +21,17 @@
       "suggested_key": {
         "default": "Alt+Shift+S"
       },
-      "description": "Guardar la página actual en Open Pocket"
+      "description": "Save the current page to Dewdrop"
     },
     "highlight-selection": {
       "suggested_key": {
         "default": "Alt+Shift+H"
       },
-      "description": "Guardar y resaltar la selección"
+      "description": "Save and highlight the selection"
     }
   },
   "action": {
-    "default_title": "Guardar en Open Pocket",
+    "default_title": "Save to Dewdrop",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

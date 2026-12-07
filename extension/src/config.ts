@@ -25,20 +25,20 @@ export const HIGHLIGHT_COLORS = [
 /** Stable colour token used by the API and `article.json`. */
 export type HighlightColorName = (typeof HIGHLIGHT_COLORS)[number];
 
-/** Spanish labels for the colour picker. */
+/** English labels for the colour picker. */
 export const HIGHLIGHT_COLOR_LABELS: Record<HighlightColorName, string> = {
-  yellow: "Amarillo",
-  red: "Rojo",
-  orange: "Naranja",
-  green: "Verde",
-  teal: "Turquesa",
-  blue: "Azul",
-  indigo: "Índigo",
-  purple: "Morado",
-  pink: "Rosa",
-  brown: "Marrón",
-  gray: "Gris",
-  cyan: "Cian",
+  yellow: "Yellow",
+  red: "Red",
+  orange: "Orange",
+  green: "Green",
+  teal: "Teal",
+  blue: "Blue",
+  indigo: "Indigo",
+  purple: "Purple",
+  pink: "Pink",
+  brown: "Brown",
+  gray: "Gray",
+  cyan: "Cyan",
 };
 
 /** Settings as stored in the browser profile. */

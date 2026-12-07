@@ -52,7 +52,7 @@ pub fn content(ui: &mut Ui, app: &mut PocketApp) {
                 {
                     ui.add_space(14.0);
                     ui.vertical_centered(|ui| {
-                        if ghost_button(ui, "Cargar más", &look).clicked() {
+                        if ghost_button(ui, "Load more", &look).clicked() {
                             actions.push(Action::LoadMore);
                         }
                     });
@@ -94,10 +94,10 @@ fn header(ui: &mut Ui, app: &mut PocketApp, look: &Look, actions: &mut Vec<Actio
         });
 
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if app.view.is_trash() && primary_button(ui, "Vaciar papelera…", look).clicked() {
+            if app.view.is_trash() && primary_button(ui, "Empty trash…", look).clicked() {
                 actions.push(Action::AskEmptyTrash);
             }
-            if ghost_button(ui, "Detalle", look).clicked() {
+            if ghost_button(ui, "Details", look).clicked() {
                 actions.push(Action::ToggleDetails);
             }
             ui.add_space(2.0);
@@ -152,7 +152,7 @@ fn filters(ui: &mut Ui, app: &mut PocketApp, look: &Look, actions: &mut Vec<Acti
         if !query.trim().is_empty() {
             let label = format!("Buscar: {}", truncate(&query, 42));
             if chip(ui, &label, look, true)
-                .on_hover_text("Quitar la búsqueda")
+                .on_hover_text("Clear search")
                 .clicked()
             {
                 actions.push(Action::ClearQuery);
@@ -199,7 +199,7 @@ fn selection_bar(ui: &mut Ui, app: &mut PocketApp, look: &Look, actions: &mut Ve
                         .color(palette.accent),
                 );
                 ui.add_space(6.0);
-                ui.menu_button("Mover a…", |ui| {
+                ui.menu_button("Move to…", |ui| {
                     ui.set_min_width(220.0);
                     if ui.button("Sin clasificar").clicked() {
                         actions.push(Action::MoveSelection(None));
@@ -213,7 +213,7 @@ fn selection_bar(ui: &mut Ui, app: &mut PocketApp, look: &Look, actions: &mut Ve
                         }
                     }
                 });
-                ui.menu_button("Etiquetar", |ui| {
+                ui.menu_button("Tag", |ui| {
                     ui.set_min_width(220.0);
                     let response = ui.add(
                         TextEdit::singleline(&mut app.batch_tag)
@@ -222,29 +222,29 @@ fn selection_bar(ui: &mut Ui, app: &mut PocketApp, look: &Look, actions: &mut Ve
                     );
                     let submitted = response.lost_focus()
                         && ui.input(|input| input.key_pressed(egui::Key::Enter));
-                    if ui.button("Añadir a la selección").clicked() || submitted {
+                    if ui.button("Add to selection").clicked() || submitted {
                         let tag = app.batch_tag.clone();
                         actions.push(Action::TagSelection(tag));
                         ui.close();
                     }
                 });
-                if ui.button("Favorito").clicked() {
+                if ui.button("Favorite").clicked() {
                     actions.push(Action::FavoriteSelection(true));
                 }
                 if app.view.is_trash() {
-                    if ui.button("Restaurar").clicked() {
+                    if ui.button("Restore").clicked() {
                         for id in app.selected_ids.iter() {
                             actions.push(Action::Restore(id.clone()));
                         }
                     }
                     if ui
-                        .button(RichText::new("Eliminar…").color(palette.error))
+                        .button(RichText::new("Delete…").color(palette.error))
                         .clicked()
                     {
                         let ids: Vec<String> = app.selected_ids.iter().cloned().collect();
                         actions.push(Action::AskDeleteBookmarks(ids));
                     }
-                } else if ui.button("Papelera").clicked() {
+                } else if ui.button("Trash").clicked() {
                     actions.push(Action::TrashSelection);
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -590,7 +590,7 @@ fn context_menu(
                 .color(palette.ink),
         );
         ui.separator();
-        if ui.button("Abrir en el navegador").clicked() {
+        if ui.button("Open in browser").clicked() {
             actions.push(Action::OpenUrl(hit.url.clone()));
             ui.close();
         }
@@ -606,14 +606,14 @@ fn context_menu(
             .button(if hit.favorite {
                 "Quitar de favoritos"
             } else {
-                "Añadir a favoritos"
+                "Add to favorites"
             })
             .clicked()
         {
             actions.push(Action::ToggleFavorite(hit.id.clone()));
             ui.close();
         }
-        ui.menu_button("Mover a", |ui| {
+        ui.menu_button("Move to", |ui| {
             ui.set_min_width(210.0);
             if ui.button("Sin clasificar").clicked() {
                 actions.push(Action::MoveBookmarks(vec![hit.id.clone()], None));
@@ -636,7 +636,7 @@ fn context_menu(
                 ui.close();
             }
             if ui
-                .button(RichText::new("Mover a la papelera").color(palette.error))
+                .button(RichText::new("Move to trash").color(palette.error))
                 .clicked()
             {
                 actions.push(Action::Trash(hit.id.clone()));
@@ -648,7 +648,7 @@ fn context_menu(
                 ui.close();
             }
             if ui
-                .button(RichText::new("Eliminar definitivamente…").color(palette.error))
+                .button(RichText::new("Delete permanently…").color(palette.error))
                 .clicked()
             {
                 actions.push(Action::AskDeleteBookmarks(vec![hit.id.clone()]));
@@ -700,7 +700,7 @@ fn empty_state(ui: &mut Ui, app: &mut PocketApp, look: &Look, actions: &mut Vec<
                 .color(palette.ink_soft),
             );
             ui.add_space(10.0);
-            if ghost_button(ui, "Limpiar la búsqueda", look).clicked() {
+            if ghost_button(ui, "Clear search", look).clicked() {
                 actions.push(Action::ClearQuery);
             }
             return;
@@ -708,13 +708,13 @@ fn empty_state(ui: &mut Ui, app: &mut PocketApp, look: &Look, actions: &mut Vec<
         match &app.view {
             View::Trash => {
                 ui.label(
-                    RichText::new("La papelera está vacía")
+                    RichText::new("Trash is empty")
                         .font(FontId::proportional(20.0))
                         .strong()
                         .color(palette.ink),
                 );
                 ui.label(
-                    RichText::new("Los marcadores que borres aparecerán aquí.")
+                    RichText::new("Deleted bookmarks will appear here.")
                         .font(look.ui.clone())
                         .color(palette.ink_soft),
                 );
@@ -722,24 +722,24 @@ fn empty_state(ui: &mut Ui, app: &mut PocketApp, look: &Look, actions: &mut Vec<
             View::Highlights => {}
             View::Collection(id) => {
                 ui.label(
-                    RichText::new("Esta colección está vacía")
+                    RichText::new("This collection is empty")
                         .font(FontId::proportional(21.0))
                         .strong()
                         .color(palette.ink),
                 );
                 ui.label(
                     RichText::new(
-                        "Arrastra marcadores desde otra vista, añade uno nuevo o crea una subcolección.",
+                        "Drag bookmarks from another view, add a new one, or create a subcollection.",
                     )
                     .font(look.ui.clone())
                     .color(palette.ink_soft),
                 );
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
-                    if primary_button(ui, "Añadir marcador", look).clicked() {
+                    if primary_button(ui, "Add bookmark", look).clicked() {
                         actions.push(Action::OpenAdd);
                     }
-                    if ghost_button(ui, "Nueva subcolección", look).clicked() {
+                    if ghost_button(ui, "New subcollection", look).clicked() {
                         actions.push(Action::NewSubcollection(id.clone()));
                     }
                 });
@@ -752,7 +752,7 @@ fn empty_state(ui: &mut Ui, app: &mut PocketApp, look: &Look, actions: &mut Vec<
                         .color(palette.ink),
                 );
                 ui.label(
-                    RichText::new("Prueba a quitarlo de la etiqueta de algún marcador.")
+                    RichText::new("Try removing this tag from a bookmark.")
                         .font(look.ui.clone())
                         .color(palette.ink_soft),
                 );
@@ -767,33 +767,33 @@ fn empty_state(ui: &mut Ui, app: &mut PocketApp, look: &Look, actions: &mut Vec<
             }
             View::Unsorted => {
                 ui.label(
-                    RichText::new("Todo está clasificado")
+                    RichText::new("Everything is organized")
                         .font(FontId::proportional(21.0))
                         .strong()
                         .color(palette.ink),
                 );
                 ui.label(
-                    RichText::new("No queda ningún marcador en Sin clasificar.")
+                    RichText::new("No bookmarks left in Unsorted.")
                         .font(look.ui.clone())
                         .color(palette.ink_soft),
                 );
             }
             View::Favorites => {
                 ui.label(
-                    RichText::new("Sin favoritos todavía")
+                    RichText::new("No favorites yet")
                         .font(FontId::proportional(21.0))
                         .strong()
                         .color(palette.ink),
                 );
                 ui.label(
-                    RichText::new("Pulsa la estrella de un marcador para guardarlo aquí.")
+                    RichText::new("Click the star on a bookmark to save it here.")
                         .font(look.ui.clone())
                         .color(palette.ink_soft),
                 );
             }
             View::All => {
                 ui.label(
-                    RichText::new("Tu biblioteca está vacía")
+                    RichText::new("Your library is empty")
                         .font(FontId::proportional(22.0))
                         .strong()
                         .color(palette.ink),
@@ -808,7 +808,7 @@ fn empty_state(ui: &mut Ui, app: &mut PocketApp, look: &Look, actions: &mut Vec<
                 );
                 ui.add_space(14.0);
                 ui.horizontal(|ui| {
-                    if primary_button(ui, "Añadir marcador", look).clicked() {
+                    if primary_button(ui, "Add bookmark", look).clicked() {
                         actions.push(Action::OpenAdd);
                     }
                     if ghost_button(ui, "Importar…", look).clicked() {

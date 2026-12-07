@@ -70,11 +70,11 @@ async function main(): Promise<void> {
     void (async () => {
       const value = readForm();
       if (!isLoopback(value.baseUrl)) {
-        setStatus(status, "La dirección debe ser 127.0.0.1 o localhost.", "error");
+        setStatus(status, "Address must be 127.0.0.1 or localhost.", "error");
         return;
       }
       await saveSettings(value);
-      setStatus(status, "Ajustes guardados.", "ok");
+      setStatus(status, "Settings saved.", "ok");
     })();
   });
 
@@ -82,19 +82,19 @@ async function main(): Promise<void> {
     void (async () => {
       const value = readForm();
       if (!isLoopback(value.baseUrl)) {
-        setStatus(status, "La dirección debe ser 127.0.0.1 o localhost.", "error");
+        setStatus(status, "Address must be 127.0.0.1 or localhost.", "error");
         return;
       }
-      setStatus(status, "Probando…", "");
+      setStatus(status, "Testing…", "");
       try {
         const result = await health(value);
-        let detail = `Conectado con Open Pocket ${result.version}: ${result.articles} artículos.`;
+        let detail = `Connected to Dewdrop ${result.version}: ${result.articles} items.`;
         try {
           const collections = await listCollections(value);
-          detail += ` ${collections.count} colecciones.`;
+          detail += ` ${collections.count} collections.`;
         } catch (error) {
           if (isUnsupported(asFailure(error))) {
-            detail += " API v1: sin colecciones ni resaltados.";
+            detail += " API v1: no collections or highlights.";
           }
         }
         setStatus(status, detail, "ok");

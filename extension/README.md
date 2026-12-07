@@ -1,48 +1,48 @@
-# Extensión de Open Pocket
+# Dewdrop Extension
 
-WebExtensions (Manifest V3) en TypeScript sin bundler: `tsc` compila los módulos y
-`build.mjs` copia el manifiesto, el HTML, los estilos y los iconos.
+WebExtensions (Manifest V3) in TypeScript with no bundler: `tsc` compiles the modules and
+`build.mjs` copies the manifest, HTML, styles, and icons.
 
 ```bash
 pnpm install
 pnpm run typecheck
 pnpm build            # Chromium
 pnpm build:firefox    # Firefox
-pnpm build && pnpm test  # contrato, modelo y empaquetado
+pnpm build && pnpm test  # contract, model, and packaging
 ```
 
-Salida en `dist/`, lista para **Cargar descomprimida** (Chrome/Edge) o
-**Cargar complemento temporal** (Firefox).
+Output is written to `dist/`, ready for **Load unpacked** (Chrome/Edge/Brave) or
+**Load Temporary Add-on** (Firefox).
 
-Guía completa, permisos y lista de comprobación manual:
+Full guide, permissions, and manual checklist:
 [`../docs/extension-dev-mode.md`](../docs/extension-dev-mode.md).
 
-## Qué hace
+## What it does
 
-- Popup de 380 px con **colección** (recientes y búsqueda), **etiquetas** con
-  sugerencias, **nota** corta y dos acciones: guardar, o guardar y resaltar la
-  selección.
-- **Menú contextual** con «Guardar esta página» y «Guardar y resaltar selección».
-- Atajos **Alt+Shift+S** (guardar) y **Alt+Shift+H** (guardar y resaltar).
-- Estado de conexión con la API local, aviso claro si la app está cerrada y botón
-  **Reintentar**.
-- Compatibilidad v1: si la app no tiene `/v1/bookmarks`, el guardado cae en
-  `/v1/articles`; las colecciones y los resaltados se explican como no disponibles.
+- 380 px popup with **collection** picker (recent and search), **tags** with
+  suggestions, short **note**, and two actions: save, or save and highlight the
+  selection.
+- **Context menu** with "Save this page" and "Save and highlight selection".
+- Shortcuts **Alt+Shift+S** (save) and **Alt+Shift+H** (save and highlight).
+- Local API connection status, clear banner when the app is closed, and **Retry**
+  button.
+- v1 compatibility: if the app does not expose `/v1/bookmarks`, saving falls back to
+  `/v1/articles`; collections and highlights are reported as unavailable.
 
-## Mapa del código
+## Code map
 
-| Fichero            | Responsabilidad                                                        |
+| File               | Responsibility                                                         |
 | ------------------ | ---------------------------------------------------------------------- |
-| `src/config.ts`    | Ajustes (`chrome.storage.local`), etiquetas, colores y normalización.   |
-| `src/api.ts`       | Cliente de la API local v2, errores tipados y caída a `/v1/articles`.   |
-| `src/capture.ts`   | Función inyectada en la página (se serializa, sin imports).             |
-| `src/background.ts`| Service worker: captura, guardado, menú contextual, atajos y estado.    |
-| `src/messages.ts`  | Contrato de mensajes entre popup y service worker.                      |
-| `src/model.ts`     | Lógica pura: árbol de colecciones, sugerencias y deduplicación.         |
-| `src/storage.ts`   | Colecciones recientes y última colección usada.                         |
-| `src/popup.ts`     | Interfaz de guardado (380 px).                                          |
-| `src/options.ts`   | Conexión, token, HTML opcional, etiquetas y color por defecto.          |
+| `src/config.ts`    | Settings (`chrome.storage.local`), tags, colors, and normalization.    |
+| `src/api.ts`       | Local v2 API client, typed errors, and `/v1/articles` fallback.        |
+| `src/capture.ts`   | Function injected into the page (serialized, no imports).              |
+| `src/background.ts`| Service worker: capture, saving, context menu, shortcuts, and status.  |
+| `src/messages.ts`  | Message contract between popup and service worker.                     |
+| `src/model.ts`     | Pure logic: collection tree, suggestions, and deduplication.           |
+| `src/storage.ts`   | Recent collections and last used collection.                           |
+| `src/popup.ts`     | Save popup UI (380 px).                                                |
+| `src/options.ts`   | Connection, token, optional HTML, default tags, and highlight color.   |
 
-La extensión sólo habla con `http://127.0.0.1` y `http://localhost`; no hay servidor del proyecto
-al que conectarse. Tampoco hay scripts de contenido permanentes: la captura se inyecta en el
-momento en que el usuario guarda.
+The extension only talks to `http://127.0.0.1` and `http://localhost`; there is no remote
+project server. There are also no permanent content scripts: capture is injected only when
+the user saves.

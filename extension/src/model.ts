@@ -54,14 +54,14 @@ export function collectionGroups(
     return [
       {
         title: "",
-        items: [{ id: null, label: "Sin clasificar", count: 0, depth: 0, system: true }],
+        items: [{ id: null, label: "Unsorted", count: 0, depth: 0, system: true }],
       },
     ];
   }
 
   const unsorted: CollectionChoice = {
     id: null,
-    label: data.unsorted.title || "Sin clasificar",
+    label: data.unsorted.title || "Unsorted",
     count: data.unsorted.count,
     depth: 0,
     system: true,

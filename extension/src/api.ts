@@ -1,5 +1,5 @@
 /**
- * Client for the Open Pocket local API.
+ * Client for the Dewdrop local API.
  *
  * The only network endpoint is `http://127.0.0.1:<port>`: the extension never
  * talks to a project server because there is none. Every request carries the
@@ -365,7 +365,7 @@ async function request<T>(
   timeoutMs: number,
 ): Promise<T> {
   if (!settings.token) {
-    throw failure("config", "Falta el token. Cópialo de Open Pocket → Ajustes → API local.");
+    throw failure("config", "Missing token. Copy it from Dewdrop → Settings → Local API.");
   }
 
   const controller = new AbortController();
@@ -391,7 +391,7 @@ async function request<T>(
   } catch {
     throw failure(
       "offline",
-      "No se pudo conectar con Open Pocket. Comprueba que la aplicación está abierta.",
+      "Could not connect to Dewdrop. Make sure the app is running.",
     );
   } finally {
     clearTimeout(timer);
@@ -405,14 +405,14 @@ async function request<T>(
       case 401:
         throw failure(
           "unauthorized",
-          "El token no es válido. Vuelve a copiarlo desde la aplicación.",
+          "Invalid token. Copy it again from the app.",
           401,
           code,
         );
       case 403:
         throw failure(
           "forbidden",
-          "La aplicación ha rechazado el origen de la extensión.",
+          "The app rejected the extension origin.",
           403,
           code,
         );
@@ -420,7 +420,7 @@ async function request<T>(
         if (code === "not_found") {
           throw failure(
             "unsupported",
-            "Esta versión de Open Pocket no tiene la API de colecciones y resaltados.",
+            "This version of Dewdrop does not support the collections and highlights API.",
             404,
             code,
           );

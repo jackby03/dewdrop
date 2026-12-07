@@ -20,16 +20,16 @@ use pocket_core::service::{ArticlePatch, SaveRequest, Service};
 #[command(
     name = "pocket",
     version = VERSION,
-    about = "Open Pocket: lectura posterior local-first",
-    long_about = "Gestiona tu biblioteca de Open Pocket desde la terminal.\n\
-                  La biblioteca son ficheros: si borras este programa, tus artículos siguen ahí."
+    about = "Dewdrop: local-first bookmark & read-it-later manager",
+    long_about = "Manage your Dewdrop library from the terminal.\n\
+                  Your library is plain files on disk: if you uninstall this program, your bookmarks stay right there."
 )]
 struct Cli {
-    /// Fichero de configuración alternativo.
+    /// Alternative configuration file.
     #[arg(long, global = true)]
     config: Option<PathBuf>,
 
-    /// Biblioteca alternativa (sobrescribe la configuración).
+    /// Alternative library path (overrides configuration).
     #[arg(long, global = true)]
     library: Option<PathBuf>,
 
@@ -39,57 +39,57 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Guarda una URL (descarga, extrae y escribe el artículo).
+    /// Save a URL (fetches, extracts, and writes the bookmark).
     Add {
-        /// URL o dominio (`example.com/articulo`).
+        /// URL or domain (`example.com/article`).
         url: String,
-        /// Título manual (por defecto el de la página).
+        /// Manual title (defaults to page title).
         #[arg(long)]
         title: Option<String>,
-        /// Etiquetas separadas por comas.
+        /// Comma-separated tags.
         #[arg(long, value_delimiter = ',')]
         tag: Vec<String>,
-        /// Nota personal.
+        /// Personal note.
         #[arg(long)]
         notes: Option<String>,
-        /// Carpeta (por ejemplo "Trabajo/Clientes").
+        /// Folder (for example "Work/Clients").
         #[arg(long)]
         folder: Option<String>,
-        /// Fichero HTML local en lugar de descargar (útil sin conexión).
+        /// Local HTML file instead of fetching (useful offline).
         #[arg(long)]
         html: Option<PathBuf>,
-        /// Marcar como favorito.
+        /// Mark as favorite.
         #[arg(long)]
         favorite: bool,
-        /// No usar la red en esta operación.
+        /// Do not use the network for this operation.
         #[arg(long)]
         offline: bool,
-        /// Descargar también el texto del artículo (por defecto sólo se guarda el enlace).
+        /// Also download the article text (by default only the link is saved).
         #[arg(long)]
         fetch: bool,
-        /// Salida JSON.
+        /// JSON output.
         #[arg(long)]
         json: bool,
     },
 
-    /// Lista la biblioteca, con filtros opcionales.
+    /// List the library, with optional filters.
     List {
         #[arg(long)]
         query: Option<String>,
         #[arg(long)]
         tag: Option<String>,
-        /// Carpeta (incluye subcarpetas).
+        /// Folder (includes subfolders).
         #[arg(long)]
         folder: Option<String>,
-        /// Dominio exacto (por ejemplo github.com).
+        /// Exact domain (for example github.com).
         #[arg(long)]
         domain: Option<String>,
-        /// Sólo marcadores sin carpeta.
+        /// Only bookmarks without a folder.
         #[arg(long)]
         unfiled: bool,
         #[arg(long, value_enum)]
         status: Option<StatusArg>,
-        /// Incluye archivados.
+        /// Include archived bookmarks.
         #[arg(long)]
         include_archived: bool,
         #[arg(long, default_value_t = 50)]
@@ -98,7 +98,7 @@ enum Command {
         json: bool,
     },
 
-    /// Busca en título, texto, URL, notas y etiquetas.
+    /// Search across title, text, URL, notes, and tags.
     Search {
         query: String,
         #[arg(long)]
@@ -109,78 +109,78 @@ enum Command {
         json: bool,
     },
 
-    /// Muestra un artículo (metadatos y contenido).
+    /// Show a bookmark (metadata and content).
     Show {
         id: String,
-        /// Imprime sólo el Markdown.
+        /// Print only the Markdown content.
         #[arg(long)]
         content: bool,
     },
 
-    /// Cambia el estado de lectura.
+    /// Change the reading status.
     Status { id: String, status: StatusArg },
 
-    /// Reemplaza las etiquetas de un artículo.
+    /// Replace the tags of a bookmark.
     Tag {
         id: String,
-        /// Etiquetas separadas por comas.
+        /// Comma-separated tags.
         #[arg(value_delimiter = ',')]
         tags: Vec<String>,
     },
 
-    /// Reemplaza las notas de un artículo.
+    /// Replace the notes of a bookmark.
     Note { id: String, notes: String },
 
-    /// Marca o desmarca como favorito.
+    /// Mark or unmark as favorite.
     Favorite {
         id: String,
         #[arg(long)]
         off: bool,
     },
 
-    /// Borra un artículo.
+    /// Delete a bookmark.
     Delete {
         id: String,
         #[arg(long)]
         force: bool,
     },
 
-    /// Lista las carpetas con su número de marcadores.
+    /// List folders with their bookmark counts.
     Folders {
         #[arg(long)]
         json: bool,
     },
 
-    /// Mueve un marcador a una carpeta (ruta vacía = sin carpeta).
+    /// Move a bookmark to a folder (empty path = unfiled).
     Folder { id: String, path: String },
 
-    /// Lista el árbol de colecciones con sus recuentos.
+    /// List the collection tree with its counts.
     Collections {
         #[arg(long)]
         json: bool,
     },
 
-    /// Crea una colección.
+    /// Create a collection.
     CollectionAdd {
         title: String,
-        /// Id de la colección padre (por defecto, raíz).
+        /// Parent collection ID (defaults to root).
         #[arg(long)]
         parent: Option<String>,
         #[arg(long)]
         icon: Option<String>,
         #[arg(long)]
         color: Option<String>,
-        /// Vista: list, simple, grid o masonry.
+        /// View: list, simple, grid, or masonry.
         #[arg(long)]
         view: Option<String>,
     },
 
-    /// Renombra, mueve o cambia el aspecto de una colección.
+    /// Rename, move, or update a collection's appearance.
     CollectionUpdate {
         id: String,
         #[arg(long)]
         title: Option<String>,
-        /// Nuevo padre; `root` para la raíz.
+        /// New parent; `root` for root level.
         #[arg(long)]
         parent: Option<String>,
         #[arg(long)]
@@ -191,22 +191,22 @@ enum Command {
         view: Option<String>,
     },
 
-    /// Borra una colección y sus descendientes.
+    /// Delete a collection and its descendants.
     CollectionDelete {
         id: String,
-        /// Mover los marcadores a la papelera en vez de a Sin clasificar.
+        /// Move bookmarks to Trash instead of Unsorted.
         #[arg(long)]
         trash: bool,
     },
 
-    /// Mueve un marcador a una colección (`-1` = Sin clasificar).
+    /// Move a bookmark to a collection (`-1` = Unsorted).
     Move {
         id: String,
         #[arg(allow_hyphen_values = true)]
         collection: String,
     },
 
-    /// Lista la papelera, la vacía o restaura un marcador.
+    /// List Trash, empty it, or restore a bookmark.
     Trash {
         #[arg(long)]
         empty: bool,
@@ -216,7 +216,7 @@ enum Command {
         json: bool,
     },
 
-    /// Lista la página global de highlights.
+    /// List the global highlights page.
     Highlights {
         #[arg(long)]
         query: Option<String>,
@@ -226,42 +226,42 @@ enum Command {
         json: bool,
     },
 
-    /// Añade un highlight a un marcador.
+    /// Add a highlight to a bookmark.
     HighlightAdd {
         id: String,
         text: String,
         #[arg(long)]
         note: Option<String>,
-        /// yellow, red, green, blue, purple, pink u orange.
+        /// yellow, red, green, blue, purple, pink, or orange.
         #[arg(long)]
         color: Option<String>,
     },
 
-    /// Borra un highlight por su id.
+    /// Delete a highlight by its ID.
     HighlightDelete { id: String },
 
-    /// Organiza las carpetas con reglas deterministas y detecta duplicados.
+    /// Organize folders with deterministic rules and detect duplicates.
     Organize {
-        /// Aplica los cambios (sin esto sólo muestra la propuesta).
+        /// Apply changes (without this flag, only shows the proposal).
         #[arg(long)]
         apply: bool,
-        /// Elimina los duplicados exactos al aplicar.
+        /// Remove exact duplicates when applying.
         #[arg(long)]
         dedupe: bool,
         #[arg(long)]
         json: bool,
     },
 
-    /// Crea carpetas a partir de la primera etiqueta de los marcadores sin carpeta.
+    /// Create folders from the first tag of unfiled bookmarks.
     Autofolder {
-        /// Aplica los cambios (sin esto sólo muestra la propuesta).
+        /// Apply changes (without this flag, only shows the proposal).
         #[arg(long)]
         apply: bool,
         #[arg(long)]
         json: bool,
     },
 
-    /// Informe de duplicados y de sitios repetidos.
+    /// Report on duplicates and repeated sites.
     Duplicates {
         #[arg(long, default_value_t = 20)]
         limit: usize,
@@ -269,46 +269,46 @@ enum Command {
         json: bool,
     },
 
-    /// Asistente de IA para organizar los marcadores.
+    /// AI assistant for organizing bookmarks.
     Ai {
         #[command(subcommand)]
         command: AiCommand,
     },
 
-    /// Lista las etiquetas en uso.
+    /// List tags in use.
     Tags {
         #[arg(long)]
         json: bool,
     },
 
-    /// Resumen de la biblioteca, la configuración y Git.
+    /// Summary of the library, configuration, and Git.
     Info {
         #[arg(long)]
         json: bool,
     },
 
-    /// Reconstruye el índice de búsqueda desde los ficheros.
+    /// Rebuild the search index from files on disk.
     Reindex,
 
-    /// Importa los marcadores de Chrome, Edge o Brave (o un fichero Bookmarks).
+    /// Import bookmarks from Chrome, Edge, or Brave (or a Bookmarks file).
     ImportBrowser {
-        /// Navegador: `chrome`, `edge`, `brave`, `chromium`.
+        /// Browser: `chrome`, `edge`, `brave`, `chromium`.
         #[arg(long)]
         browser: Option<String>,
-        /// Fichero `Bookmarks` concreto.
+        /// Specific `Bookmarks` file.
         #[arg(long)]
         file: Option<PathBuf>,
-        /// Importa todos los perfiles detectados.
+        /// Import all detected profiles.
         #[arg(long)]
         all: bool,
-        /// Sólo lista los perfiles encontrados.
+        /// Only list detected profiles.
         #[arg(long)]
         list: bool,
         #[arg(long)]
         json: bool,
     },
 
-    /// Importa un backup JSON, una carpeta exportada o marcadores HTML.
+    /// Import a JSON backup, exported folder, or HTML bookmarks.
     Import {
         path: PathBuf,
         #[arg(long)]
@@ -317,7 +317,7 @@ enum Command {
         json: bool,
     },
 
-    /// Exporta los marcadores (HTML para Chrome, Edge, Brave o Firefox).
+    /// Export bookmarks (HTML for Chrome, Edge, Brave, or Firefox).
     Export {
         path: PathBuf,
         #[arg(long, value_enum, default_value_t = ExportFormat::Auto)]
@@ -328,42 +328,42 @@ enum Command {
         json: bool,
     },
 
-    /// Crea una copia de seguridad completa de la biblioteca.
+    /// Create a full backup of the library.
     Backup {
-        /// Ruta de destino (por defecto `.open-pocket/backups/library-<UTC>`).
+        /// Destination path (defaults to `.open-pocket/backups/library-<UTC>`).
         destination: Option<PathBuf>,
         #[arg(long)]
         json: bool,
     },
 
-    /// Restaura una copia de seguridad completa de la biblioteca.
+    /// Restore a full backup of the library.
     Restore {
-        /// Directorio de la copia de seguridad a restaurar.
+        /// Backup directory to restore from.
         source: PathBuf,
         #[arg(long)]
         json: bool,
     },
 
-    /// Sincroniza con el repositorio Git configurado.
+    /// Sync with the configured Git repository.
     Sync {
-        /// Sólo muestra el estado, sin tocar la red.
+        /// Only show status, without touching the network.
         #[arg(long)]
         status: bool,
     },
 
-    /// Levanta sólo la API local (sin interfaz gráfica).
+    /// Start only the local API server (without GUI).
     Serve {
         #[arg(long, default_value_t = pocket_server::DEFAULT_PORT)]
         port: u16,
-        /// Imprime el token y la URL al arrancar.
+        /// Print the token and URL on startup.
         #[arg(long)]
         print_token: bool,
-        /// No levantar el servidor: sólo valida la configuración.
+        /// Do not start the server: only validate the configuration.
         #[arg(long)]
         check: bool,
     },
 
-    /// Muestra o rota el token de la API local.
+    /// Show or rotate the local API token.
     Token {
         #[arg(long)]
         rotate: bool,
@@ -371,13 +371,13 @@ enum Command {
         print: bool,
     },
 
-    /// Configura el remoto Git (GitHub, GitLab o cualquier repo).
+    /// Configure the Git remote (GitHub, GitLab, or any repo).
     Remote {
-        /// URL del remoto. Omite `--clear` para configurarla.
+        /// Remote URL. Omit `--clear` to set it.
         url: Option<String>,
         #[arg(long)]
         clear: bool,
-        /// Rama a seguir.
+        /// Branch to track.
         #[arg(long)]
         branch: Option<String>,
     },
@@ -385,7 +385,7 @@ enum Command {
 
 #[derive(Debug, Subcommand)]
 enum AiCommand {
-    /// Muestra o cambia la configuración de la IA.
+    /// Show or update the AI configuration.
     Config {
         #[arg(long)]
         provider: Option<String>,
@@ -402,20 +402,20 @@ enum AiCommand {
         #[arg(long)]
         json: bool,
     },
-    /// Lista los modelos disponibles en el servicio configurado.
+    /// List available models from the configured service.
     Models {
         #[arg(long)]
         json: bool,
     },
-    /// Pide al modelo que proponga carpetas, etiquetas y duplicados.
+    /// Ask the model to propose folders, tags, and duplicates.
     Organize {
-        /// Cuántos marcadores enviar como máximo.
+        /// Maximum number of bookmarks to send.
         #[arg(long, default_value_t = 40)]
         limit: usize,
-        /// Solo marcadores que aún no tienen carpeta.
+        /// Only bookmarks that do not have a folder yet.
         #[arg(long)]
         unorganised: bool,
-        /// Aplica el plan sin pedir confirmación (pensado para scripts).
+        /// Apply the plan without asking for confirmation (intended for scripts).
         #[arg(long)]
         apply: bool,
         #[arg(long)]
@@ -480,7 +480,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
         .unwrap_or_else(AppConfig::default_path);
 
     let mut settings = AppConfig::load_or_create(&config_path)
-        .with_context(|| format!("no se pudo leer la configuración {}", config_path.display()))?;
+        .with_context(|| format!("could not read configuration {}", config_path.display()))?;
     if let Some(library) = &cli.library {
         settings.library_dir = library.clone();
     }
@@ -496,7 +496,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                 println!("{}", settings.api.token);
             } else {
                 println!(
-                    "token: {} (usa --print para verlo entero o --rotate para cambiarlo)",
+                    "token: {} (use --print to view the full token or --rotate to change it)",
                     mask(&settings.api.token)
                 );
             }
@@ -506,19 +506,19 @@ fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Remote { url, clear, branch } => {
             if clear {
                 settings.sync.remote = None;
-                println!("Remoto eliminado. Tu biblioteca local no se toca.");
+                println!("Remote removed. Your local library is untouched.");
             } else if let Some(url) = url {
                 pocket_core::config::validate_remote(&url)?;
                 let url = pocket_core::config::normalize_remote(&url);
                 settings.sync.provider = SyncProvider::detect(&url);
                 settings.sync.remote = Some(url.clone());
                 println!(
-                    "Remoto configurado: {url} ({})",
+                    "Remote configured: {url} ({})",
                     settings.sync.provider.label()
                 );
                 println!(
-                    "Credenciales: Open Pocket no las guarda. Git usará tu gestor de \
-                     credenciales o tu clave SSH."
+                    "Credentials: Dewdrop does not store them. Git will use your \
+                     credential manager or SSH key."
                 );
             }
             if let Some(branch) = branch {
@@ -535,8 +535,8 @@ fn run(cli: Cli) -> anyhow::Result<()> {
         } => serve(settings, port, print_token, check),
 
         command => {
-            let mut service = Service::open(settings.clone())
-                .with_context(|| "no se pudo abrir la biblioteca")?;
+            let mut service =
+                Service::open(settings.clone()).with_context(|| "could not open the library")?;
             handle(&mut service, command, &config_path)
         }
     }
@@ -673,28 +673,28 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 println!("{}", stored.meta.display_title());
                 println!("  id:        {}", stored.meta.id);
                 println!("  url:       {}", stored.meta.url);
-                println!("  estado:    {}", stored.meta.status.label());
+                println!("  status:    {}", stored.meta.status.label());
                 println!(
-                    "  favorito:  {}",
-                    if stored.meta.favorite { "sí" } else { "no" }
+                    "  favorite:  {}",
+                    if stored.meta.favorite { "yes" } else { "no" }
                 );
-                println!("  guardado:  {}", stored.meta.saved_at);
+                println!("  saved:     {}", stored.meta.saved_at);
                 if let Some(author) = &stored.meta.author {
-                    println!("  autor:     {author}");
+                    println!("  author:    {author}");
                 }
                 if !stored.meta.tags.is_empty() {
-                    println!("  etiquetas: {}", stored.meta.tags.join(", "));
+                    println!("  tags:      {}", stored.meta.tags.join(", "));
                 }
                 if !stored.meta.notes.is_empty() {
-                    println!("  notas:     {}", stored.meta.notes);
+                    println!("  notes:     {}", stored.meta.notes);
                 }
                 println!(
-                    "  lectura:   {} palabras (~{} min)",
+                    "  reading:   {} words (~{} min)",
                     stored.meta.word_count.unwrap_or(0),
                     stored.meta.reading_minutes.unwrap_or(0)
                 );
                 if stored.meta.sync_excluded {
-                    println!("  sync:      excluido");
+                    println!("  sync:      excluded");
                 }
                 println!();
                 print!("{}", stored.content);
@@ -729,7 +729,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                     ..ArticlePatch::default()
                 },
             )?;
-            println!("Notas actualizadas: {}", article.display_title());
+            println!("Notes updated: {}", article.display_title());
             Ok(())
         }
 
@@ -746,7 +746,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 service.toggle_favorite(&id)?
             };
             println!(
-                "{}: favorito = {}",
+                "{}: favorite = {}",
                 article.display_title(),
                 article.favorite
             );
@@ -757,12 +757,12 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             if !force {
                 let article = service.get(&id)?.meta;
                 return Err(anyhow!(
-                    "para borrar «{}» añade --force (no se puede deshacer)",
+                    "to delete «{}» add --force (cannot be undone)",
                     article.display_title()
                 ));
             }
             service.delete(&id)?;
-            println!("Borrado {id}");
+            println!("Deleted {id}");
             Ok(())
         }
 
@@ -782,7 +782,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 );
             } else {
                 if folders.is_empty() {
-                    println!("Todavía no hay carpetas.");
+                    println!("No folders yet.");
                 }
                 for folder in &folders {
                     let depth = folder.path.matches('/').count();
@@ -853,7 +853,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 );
             } else {
                 if rows.is_empty() {
-                    println!("Todavía no hay colecciones.");
+                    println!("No collections yet.");
                 }
                 let mut sorted: Vec<_> = tree.all().iter().collect();
                 sorted.sort_by_key(|collection| tree.path(&collection.id).unwrap_or_default());
@@ -899,7 +899,10 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                     },
                 )?;
             }
-            println!("Colección creada: {} ({})", collection.title, collection.id);
+            println!(
+                "Collection created: {} ({})",
+                collection.title, collection.id
+            );
             Ok(())
         }
 
@@ -935,7 +938,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                     ..CollectionPatch::default()
                 },
             )?;
-            println!("Colección actualizada: {}", collection.title);
+            println!("Collection updated: {}", collection.title);
             Ok(())
         }
 
@@ -1012,7 +1015,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                     }))?
                 );
             } else if items.is_empty() {
-                println!("La papelera está vacía.");
+                println!("Trash is empty.");
             } else {
                 for article in &items {
                     println!(
@@ -1063,7 +1066,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
             let highlight = Highlight::new(text, note.unwrap_or_default(), color);
             let highlight_id = highlight.id.clone();
             service.add_highlight(&id, highlight)?;
-            println!("Highlight añadido: {highlight_id}");
+            println!("Highlight added: {highlight_id}");
             Ok(())
         }
 
@@ -1220,10 +1223,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                     }))?
                 );
             } else {
-                println!(
-                    "Misma página guardada varias veces: {}",
-                    report.same_url.len()
-                );
+                println!("Same page saved multiple times: {}", report.same_url.len());
                 for group in &report.same_url {
                     println!("  {}", group.key);
                     for article in &group.articles {
@@ -1257,7 +1257,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                     )?
                 );
             } else if tags.is_empty() {
-                println!("Sin etiquetas todavía.");
+                println!("No tags yet.");
             } else {
                 for tag in tags {
                     println!("{:<24} {}", tag.tag, tag.count);
@@ -1299,7 +1299,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 println!("Open Pocket {VERSION}");
                 println!("  biblioteca: {}", service.library().root().display());
                 println!(
-                    "  artículos:  {} ({} pendientes, {} leídos, {} archivados)",
+                    "  bookmarks:  {} ({} unread, {} read, {} archived)",
                     stats.articles, stats.unread, stats.read, stats.archived
                 );
                 println!("  etiquetas:  {}", stats.tags);
@@ -1310,14 +1310,14 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 if let Some(remote) = &sync.remote {
                     println!("  remoto:     {remote} ({})", sync.branch);
                 }
-                println!("  configuración: {}", config_path.display());
+                println!("  config:     {}", config_path.display());
             }
             Ok(())
         }
 
         Command::Reindex => {
             let count = service.reindex()?;
-            println!("Índice reconstruido: {count} artículo(s)");
+            println!("Index rebuilt: {count} bookmark(s)");
             Ok(())
         }
 
@@ -1353,7 +1353,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                         )?
                     );
                 } else if profiles.is_empty() {
-                    println!("No se ha encontrado ningún perfil de Chrome, Edge o Brave.");
+                    println!("No Chrome, Edge, or Brave profiles found.");
                 } else {
                     for profile in &profiles {
                         println!(
@@ -1413,7 +1413,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 );
             } else {
                 println!(
-                    "Importados {} artículo(s), {} omitido(s)",
+                    "Imported {} bookmark(s), {} skipped",
                     summary.imported, summary.skipped
                 );
                 for warning in summary.warnings.iter().take(10) {
@@ -1440,7 +1440,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 );
             } else {
                 println!(
-                    "Exportados {} artículo(s) a {}",
+                    "Exported {} bookmark(s) to {}",
                     summary.articles,
                     summary.destination.display()
                 );
@@ -1460,7 +1460,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 );
             } else {
                 println!(
-                    "Copia de seguridad creada con {} artículo(s) en {}",
+                    "Backup created with {} bookmark(s) at {}",
                     summary.articles,
                     summary.destination.display()
                 );
@@ -1480,7 +1480,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                     }))?
                 );
             } else {
-                println!("Biblioteca restaurada con {} artículo(s)", summary.imported);
+                println!("Library restored with {} bookmark(s)", summary.imported);
                 for warning in summary.warnings.iter().take(10) {
                     println!("  aviso: {warning}");
                 }
@@ -1504,10 +1504,10 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                     status.ahead, status.behind
                 );
                 if let Some(last) = &status.last_success_at {
-                    println!("  última sincronización: {last}");
+                    println!("  last sync: {last}");
                 }
                 if let Some(error) = &status.last_error {
-                    println!("  último error: {error}");
+                    println!("  last error: {error}");
                 }
                 for conflict in status.conflicts {
                     println!("  conflicto: {conflict}");
@@ -1516,7 +1516,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                 let outcome = service.sync_now()?;
                 println!("{}", outcome.message);
                 if outcome.offline {
-                    println!("Se reintentará en la próxima sincronización.");
+                    println!("Will retry on next sync.");
                 }
             }
             Ok(())
@@ -1601,7 +1601,7 @@ fn run_ai(service: &mut Service, command: AiCommand, config_path: &Path) -> anyh
                     }
                 );
                 println!("  proveedor: {}", settings.provider.label());
-                println!("  dirección: {}", settings.base_url);
+                println!("  base URL: {}", settings.base_url);
                 println!(
                     "  modelo:    {}",
                     if settings.model.is_empty() {
@@ -1629,7 +1629,7 @@ fn run_ai(service: &mut Service, command: AiCommand, config_path: &Path) -> anyh
                     )?
                 );
             } else if models.is_empty() {
-                println!("El servicio no devolvió modelos.");
+                println!("The service returned no models.");
             } else {
                 for model in models {
                     if model.name == model.id {
@@ -1722,7 +1722,7 @@ fn run_ai(service: &mut Service, command: AiCommand, config_path: &Path) -> anyh
 
 fn mask_key(key: &str) -> String {
     if key.is_empty() {
-        return "(vacía)".to_string();
+        return "(empty)".to_string();
     }
     if key.len() <= 8 {
         return "…".to_string();
@@ -1801,7 +1801,7 @@ fn import(
         "json" => Ok(service.import_json(path, overwrite)?),
         "html" | "htm" => Ok(service.import_bookmarks(path)?),
         other => Err(anyhow!(
-            "no sé importar «{other}»: usa un .json, un .html de marcadores o una carpeta de biblioteca"
+            "do not know how to import «{other}»: use a .json, a bookmarks .html, or a library folder"
         )),
     }
 }
@@ -1841,7 +1841,7 @@ fn serve(settings: AppConfig, port: u16, print_token: bool, check: bool) -> anyh
     let token = settings.api.token.clone();
     if check {
         settings.validate()?;
-        println!("Configuración válida. La API escucharía en http://127.0.0.1:{port}");
+        println!("Configuration valid. API would listen on http://127.0.0.1:{port}");
         return Ok(());
     }
     let service = Service::open(settings)?;

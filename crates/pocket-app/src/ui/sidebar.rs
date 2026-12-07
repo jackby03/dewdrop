@@ -19,7 +19,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
     // Brand row.
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new("Open Pocket")
+            RichText::new("Dewdrop")
                 .font(FontId::proportional(19.0))
                 .strong()
                 .color(palette.accent),
@@ -40,7 +40,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
     ui.add_space(10.0);
 
     let width = ui.available_width();
-    if primary_button(ui, "+  Nuevo marcador", &look)
+    if primary_button(ui, "+  New bookmark", &look)
         .on_hover_text("Ctrl+N")
         .clicked()
     {
@@ -60,7 +60,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
             let response = ui.add(
                 TextEdit::singleline(app.query_mut())
                     .id(egui::Id::new("sidebar-search"))
-                    .hint_text("Buscar…   Ctrl+K")
+                    .hint_text("Search…   Ctrl+K")
                     .frame(false)
                     .desired_width(f32::INFINITY),
             );
@@ -96,7 +96,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
             nav_row(
                 ui,
                 &look,
-                "Todos",
+                "All",
                 count_all(app),
                 matches!(app.view, View::All),
                 None,
@@ -105,7 +105,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
             let unsorted_drop = nav_row(
                 ui,
                 &look,
-                "Sin clasificar",
+                "Unsorted",
                 app.stats.unsorted,
                 matches!(app.view, View::Unsorted),
                 None,
@@ -127,7 +127,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
             nav_row(
                 ui,
                 &look,
-                "Favoritos",
+                "Favorites",
                 app.stats.favorites,
                 matches!(app.view, View::Favorites),
                 None,
@@ -145,7 +145,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
             nav_row(
                 ui,
                 &look,
-                "Papelera",
+                "Trash",
                 app.stats.trashed,
                 matches!(app.view, View::Trash),
                 None,
@@ -158,7 +158,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
 
             // Collections header, also a drop target for the root.
             ui.horizontal(|ui| {
-                section_label(ui, "Colecciones", &look);
+                section_label(ui, "Collections", &look);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui
                         .add(
@@ -167,7 +167,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
                                 .stroke(Stroke::NONE)
                                 .min_size(vec2(20.0, 18.0)),
                         )
-                        .on_hover_text("Nueva colección")
+                        .on_hover_text("New collection")
                         .clicked()
                     {
                         actions.push(Action::NewCollection);
@@ -207,7 +207,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
             let flattened = flatten(&app.collections, &app.expanded);
             if flattened.is_empty() {
                 ui.label(
-                    RichText::new("Todavía no hay colecciones")
+                    RichText::new("No collections yet")
                         .font(look.ui_small.clone())
                         .color(palette.ink_faint),
                 );
@@ -221,7 +221,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
             ui.add_space(8.0);
 
             // Tags.
-            section_label(ui, "Etiquetas", &look);
+            section_label(ui, "Tags", &look);
             ui.add_space(2.0);
             let limit = if app.show_tags_all {
                 app.tags.len()
@@ -291,7 +291,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
         } else if sync.pending_changes > 0 || sync.ahead > 0 {
             "Cambios pendientes".to_string()
         } else {
-            "Sincronizado".to_string()
+            "Synced".to_string()
         };
         ui.add_space(8.0);
         let response = ui.add(
@@ -306,16 +306,13 @@ pub fn sidebar(ui: &mut Ui, app: &mut PocketApp) {
         );
         let center = egui::pos2(response.rect.left() + 4.0, response.rect.center().y);
         ui.painter().circle_filled(center, 3.0, dot);
-        response
-            .on_hover_text("Sincronizar ahora")
-            .clicked()
-            .then(|| {
-                actions.push(Action::Sync);
-            });
+        response.on_hover_text("Sync now").clicked().then(|| {
+            actions.push(Action::Sync);
+        });
     });
     ui.horizontal(|ui| {
         for (label, action) in [
-            ("Ajustes", Action::OpenSettings),
+            ("Settings", Action::OpenSettings),
             ("IA", Action::OpenAi),
             ("Duplicados", Action::OpenDuplicates),
         ] {
@@ -556,15 +553,15 @@ fn collection_row(
             actions.push(Action::SetView(View::Collection(id.clone())));
             ui.close();
         }
-        if ui.button("Nueva subcolección…").clicked() {
+        if ui.button("New subcollection…").clicked() {
             actions.push(Action::NewSubcollection(id.clone()));
             ui.close();
         }
-        if ui.button("Renombrar…").clicked() {
+        if ui.button("Rename…").clicked() {
             actions.push(Action::EditCollection(id.clone()));
             ui.close();
         }
-        if collection.parent_id.is_some() && ui.button("Mover a la raíz").clicked() {
+        if collection.parent_id.is_some() && ui.button("Move to root").clicked() {
             actions.push(Action::MoveCollection {
                 id: id.clone(),
                 parent: None,
@@ -612,7 +609,7 @@ fn collection_row(
         });
         ui.separator();
         if ui
-            .button(RichText::new("Eliminar colección…").color(palette.error))
+            .button(RichText::new("Delete collection…").color(palette.error))
             .clicked()
         {
             actions.push(Action::AskDeleteCollection(id.clone()));
