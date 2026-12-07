@@ -160,6 +160,8 @@ pocket trash --restore 20261205T120000Z-3f9a2c
 pocket trash --empty
 pocket highlights --query rust
 pocket highlight-add 20261205T120000Z-3f9a2c "texto" --color blue
+pocket backup [destino]                  # copia completa (por defecto .open-pocket/backups/library-<UTC>)
+pocket restore <origen>                  # restaura una copia de seguridad completa
 ```
 
 ## Guardar un artículo

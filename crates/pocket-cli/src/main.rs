@@ -328,6 +328,22 @@ enum Command {
         json: bool,
     },
 
+    /// Crea una copia de seguridad completa de la biblioteca.
+    Backup {
+        /// Ruta de destino (por defecto `.open-pocket/backups/library-<UTC>`).
+        destination: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Restaura una copia de seguridad completa de la biblioteca.
+    Restore {
+        /// Directorio de la copia de seguridad a restaurar.
+        source: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Sincroniza con el repositorio Git configurado.
     Sync {
         /// Sólo muestra el estado, sin tocar la red.
@@ -1428,6 +1444,46 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                     summary.articles,
                     summary.destination.display()
                 );
+            }
+            Ok(())
+        }
+
+        Command::Backup { destination, json } => {
+            let summary = service.backup_library(destination.as_deref())?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "articles": summary.articles,
+                        "destination": summary.destination,
+                    }))?
+                );
+            } else {
+                println!(
+                    "Copia de seguridad creada con {} artículo(s) en {}",
+                    summary.articles,
+                    summary.destination.display()
+                );
+            }
+            Ok(())
+        }
+
+        Command::Restore { source, json } => {
+            let summary = service.restore_backup(&source)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "imported": summary.imported,
+                        "skipped": summary.skipped,
+                        "warnings": summary.warnings,
+                    }))?
+                );
+            } else {
+                println!("Biblioteca restaurada con {} artículo(s)", summary.imported);
+                for warning in summary.warnings.iter().take(10) {
+                    println!("  aviso: {warning}");
+                }
             }
             Ok(())
         }
