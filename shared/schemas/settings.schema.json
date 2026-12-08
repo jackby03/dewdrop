@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://open-pocket.local/schemas/settings.schema.json",
+  "$id": "https://dewdrop.local/schemas/settings.schema.json",
   "title": "Dewdrop settings",
   "description": "Configuración de la aplicación (fuera de la biblioteca; nunca se sincroniza).",
   "type": "object",

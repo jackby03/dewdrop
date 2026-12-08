@@ -41,13 +41,6 @@ jobs:
       - name: Pruebas
         run: cargo test --workspace
 
-      - name: Smoke test de la API
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          cargo build -p pocket-cli
-          pwsh -NoProfile -File scripts/smoke-api.ps1
-
   extension:
     name: Extensión
     runs-on: ubuntu-latest
@@ -95,4 +88,4 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Arranque y búsqueda con 10 000 marcadores
-        run: cargo test -p pocket-core --release --test performance -- --ignored --nocapture
+        run: cargo test -p dewdrop-core --release --test performance -- --ignored --nocapture

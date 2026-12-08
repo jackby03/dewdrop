@@ -19,7 +19,6 @@ parches enormes.
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cd extension && pnpm install && pnpm run typecheck && pnpm test && pnpm run build
-pwsh -NoProfile -File scripts/smoke-api.ps1
 ```
 
 Las instrucciones detalladas están en [`docs/development.md`](docs/development.md).

@@ -3,7 +3,7 @@
 - **Estado:** aceptado
 - **Fecha:** 5 de diciembre de 2026
 - **Decisores:** Tech Lead, a partir de la medición de QA
-- **Ámbito:** `pocket-core` (índice), presupuesto de rendimiento de F7
+- **Ámbito:** `dewdrop-core` (índice), presupuesto de rendimiento de F7
 
 ## Contexto
 
@@ -18,7 +18,7 @@ imperceptible; a 10 000 no cumple el objetivo de F7.
 
 ## Decisión
 
-Añadir un **índice persistente en `.open-pocket/index.redb`** (redb es Rust puro, sin C), tratado
+Añadir un **índice persistente en `.dewdrop/index.redb`** (redb es Rust puro, sin C), tratado
 siempre como caché derivada:
 
 1. **Carga en caliente primero.** Al abrir la biblioteca se carga el snapshot de `index.redb` y la
@@ -33,12 +33,13 @@ siempre como caché derivada:
    etiquetas, notas, descripción, colección, flags y fechas) más `articleMtime`, `articleSize`,
    `contentMtime`, `contentSize` y `contentHash`. Tabla `meta`: versión del formato de caché y
    huella de la biblioteca. La ruta de la biblioteca no se guarda como identidad: cada biblioteca
-   tiene su propio `.open-pocket/`.
+   tiene su propio `.dewdrop/`.
 5. **Invalidación.** Cualquier escritura del `Service` actualiza o elimina la entrada; un cambio
    externo se detecta por `(mtime, tamaño)` en la reconciliación. Un `content.md` cambiado sin
    cambiar `article.json` se detecta por su propio `(mtime, tamaño)`.
 6. **Recuperación.** Si `index.redb` no abre, está corrupto o su versión no coincide, se borra y se
-   reconstruye. `pocket reindex` fuerza el borrado. La caché nunca se sincroniza ni se exporta.
+   reconstruye. Ajustes → Reconstruir índice fuerza el borrado. La caché nunca se sincroniza ni se
+   exporta.
 
 ## Presupuesto
 
@@ -49,12 +50,12 @@ siempre como caché derivada:
 | Búsqueda con 10 000 marcadores | p95 < 100 ms; peor caso < 150 ms |
 | Memoria del índice | < 150 MB con 10 000 marcadores y contenido medio |
 
-La puerta de QA (`cargo test -p pocket-core --release --test performance -- --ignored`) debe medir
+La puerta de QA (`cargo test -p dewdrop-core --release --test performance -- --ignored`) debe medir
 caliente y frío por separado; el presupuesto de 1,5 s aplica al caliente.
 
 ## Consecuencias
 
-- Nueva dependencia `redb` (Rust puro) en `pocket-core`; no rompe la restricción de no-C.
+- Nueva dependencia `redb` (Rust puro) en `dewdrop-core`; no rompe la restricción de no-C.
 - El formato de `index.redb` se versiona aparte del formato de biblioteca; no afecta a
   `article.json` ni a `collections.json`.
 - El arranque deja de ser “reconstruir todo” y pasa a “cargar y reconciliar”; hay que probar

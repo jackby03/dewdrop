@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://open-pocket.local/schemas/article.schema.json",
+  "$id": "https://dewdrop.local/schemas/article.schema.json",
   "title": "article.json",
   "description": "Metadatos de un marcador de Dewdrop (articles/<id>/article.json), formato 2. Los campos nuevos son opcionales; schemaVersion sigue en 1 porque la evolución es aditiva.",
   "type": "object",

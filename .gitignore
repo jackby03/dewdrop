@@ -14,6 +14,7 @@ extension/dist/
 
 # Local application artifacts (a library folder is *data*, never committed here)
 /open-pocket-library/
+/dewdrop-library/
 /.open-pocket-local/
 
 # OS / editor noise

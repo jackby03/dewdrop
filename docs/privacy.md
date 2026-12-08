@@ -7,10 +7,10 @@ exactamente qué se guarda, dónde y qué sale del ordenador.
 
 | Dato                                                   | Ubicación                                                      |
 | ------------------------------------------------------ | -------------------------------------------------------------- |
-| Artículos (metadatos + Markdown + HTML opcional)       | La carpeta de la biblioteca que elijas (`Documentos/Open Pocket` por defecto; el nombre de la carpeta se mantiene aunque el producto sea Dewdrop). |
+| Artículos (metadatos + Markdown + HTML opcional)       | La carpeta de la biblioteca que elijas (`Documentos/Dewdrop` por defecto; si existe `Documentos/Open Pocket` de una versión anterior se sigue usando). |
 | Notas, etiquetas, estados, favoritos                   | En el `article.json` de cada artículo (dentro de la biblioteca). |
-| Dirección de la biblioteca, puerto, token, ajustes de sync | Fichero de configuración del sistema (`%APPDATA%\open-pocket\config.json` en Windows, `~/.config/open-pocket/config.json` en Linux). |
-| Estado de la última sincronización                     | `.open-pocket/sync-state.json`, dentro de la biblioteca.        |
+| Dirección de la biblioteca, puerto, token, ajustes de sync | Fichero de configuración del sistema (`%APPDATA%\dewdrop\config.json` en Windows, `~/.config/dewdrop/config.json` en Linux). |
+| Estado de la última sincronización                     | `.dewdrop/sync-state.json`, dentro de la biblioteca.        |
 | Dirección, token y preferencias de la extensión        | `chrome.storage.local` del navegador.                           |
 | Marcadores importados                                  | Sólo se **leen** del fichero del navegador; el original no se modifica. |
 

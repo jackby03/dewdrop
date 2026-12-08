@@ -23,7 +23,7 @@ mi-biblioteca/
   assets/
     covers/<id>.jpg            portada de un marcador (opcional)
     favicons/<host-hash>.png   favicon por dominio (opcional)
-  .open-pocket/                estado local, nunca se sincroniza
+  .dewdrop/                estado local, nunca se sincroniza
   .gitignore                   generado y gestionado por Dewdrop
 ```
 
@@ -45,7 +45,7 @@ Metadatos de la biblioteca. Identifica el formato y la herramienta que lo creó.
   "schemaVersion": 2,
   "createdAt": "2026-12-04T12:00:00Z",
   "name": null,
-  "generator": "open-pocket/1.0.0"
+  "generator": "dewdrop/1.0.0"
 }
 ```
 
@@ -64,7 +64,7 @@ biblioteca v1 (sin `collections.json`) se migra automáticamente al abrirla (ver
 
 Árbol completo de colecciones. Es un único fichero para que reordenar o mover una colección sea
 una escritura atómica y no queden árboles a medias. El estado de la interfaz (qué colección está
-expandida, seleccionada o desplazada) **no** vive aquí: se guarda en `.open-pocket/ui-state.json`.
+expandida, seleccionada o desplazada) **no** vive aquí: se guarda en `.dewdrop/ui-state.json`.
 
 ```json
 {
@@ -324,7 +324,7 @@ Las imágenes se resuelven en local, nunca con el servicio de capturas de Raindr
 - Si la descarga, el formato o el tamaño fallan, se guarda el marcador sin portada y se informa;
   nunca se bloquea el guardado.
 - Los assets se excluyen de Git por defecto (`sync.includeAssets=false`); con la opción activa se
-  sincronizan. `.open-pocket/` nunca se sincroniza.
+  sincronizan. `.dewdrop/` nunca se sincroniza.
 - Al vaciar la papelera se borran los assets de los marcadores borrados; los favicons se comparten
   por host y se limpian cuando ningún marcador los usa.
 - Hasta F7, el nombre del asset es un **slot estable** (`.jpg` para portada, `.png` para favicon) y
@@ -334,7 +334,7 @@ Las imágenes se resuelven en local, nunca con el servicio de capturas de Raindr
 
 ## Índice y estado local
 
-`.open-pocket/` contiene estado desechable:
+`.dewdrop/` contiene estado desechable:
 
 - `sync-state.json`: última sincronización, último error, commits pendientes.
 - `ui-state.json`: colección expandida/seleccionada, scroll y filtros de la ventana.
@@ -343,8 +343,7 @@ Las imágenes se resuelven en local, nunca con el servicio de capturas de Raindr
 
 El índice de búsqueda vive en memoria y se construye a partir de los ficheros al abrir la
 aplicación. `index.redb` es sólo una caché reconstruible (clave `id` + mtime); nunca es la fuente
-de verdad. Si algo va mal, se borra o se reconstruye (`pocket reindex` o Ajustes → Reconstruir
-índice).
+de verdad. Si algo va mal, se borra o se reconstruye (Ajustes → Reconstruir índice).
 
 ## Migración v1 → v2
 
@@ -352,7 +351,7 @@ Se ejecuta automáticamente al abrir una biblioteca con `library.json` `schemaVe
 `collections.json`. Es **aditiva y sin pérdidas**: no borra `folder`, `content.md` ni
 `original.html`.
 
-1. **Copia de seguridad** en `.open-pocket/backups/pre-v2-<UTC>.json` (export lógico completo con
+1. **Copia de seguridad** en `.dewdrop/backups/pre-v2-<UTC>.json` (export lógico completo con
    todos los metadatos e highlights) y comprobación de que el recuento coincide.
 2. **Árbol de colecciones**: cada ruta `folder` distinta se convierte en colecciones anidadas por
    sus segmentos, reutilizando la colección existente con el mismo título y padre. No se aplican
@@ -371,9 +370,9 @@ el último paso. Si falla la copia de seguridad, no se migra nada.
 ### Restaurar una biblioteca v1
 
 La aplicación no ofrece downgrade automático. Para volver a 0.3.x: cierra la app, restaura la
-biblioteca desde `.open-pocket/backups/pre-v2-<UTC>.json` con `pocket import`, o conserva una copia
-completa de la carpeta antes de migrar. `folder` sigue en los ficheros, así que una copia previa
-abre sin cambios en la versión anterior.
+biblioteca desde `.dewdrop/backups/pre-v2-<UTC>.json` importándola en la app (Ajustes → Datos →
+Importar JSON), o conserva una copia completa de la carpeta antes de migrar. `folder` sigue en los
+ficheros, así que una copia previa abre sin cambios en la versión anterior.
 
 ## Compatibilidad y evolución
 
@@ -390,7 +389,7 @@ abre sin cambios en la versión anterior.
 
 ## Verificación
 
-Las pruebas de `pocket-core` cubren el ida y vuelta de todos estos documentos, la escritura
+Las pruebas de `dewdrop-core` cubren el ida y vuelta de todos estos documentos, la escritura
 atómica, la conservación de campos desconocidos, la normalización de etiquetas, el árbol de
 colecciones (ciclos, orden, borrado), los highlights, la migración v1 → v2 y la reconstrucción del
 índice. Los fixtures están en [`shared/fixtures/`](../shared/fixtures/):
@@ -405,4 +404,4 @@ colecciones (ciclos, orden, borrado), los highlights, la migración v1 → v2 y 
 - `raindrop-export.{html,csv,json}` y `biblioteca-v1/` — importación real de Raindrop y migración.
 
 Los tipos TypeScript equivalentes (para scripts y clientes de la API) están en
-[`shared/types/open-pocket.d.ts`](../shared/types/open-pocket.d.ts).
+[`shared/types/dewdrop.d.ts`](../shared/types/dewdrop.d.ts).

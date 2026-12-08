@@ -1,11 +1,12 @@
-# Full local quality gate for open-raindrop.
+# Full local quality gate for Dewdrop.
 #
 #   pwsh -NoProfile -File scripts/qa-gate.ps1
 #   pwsh -NoProfile -File scripts/qa-gate.ps1 -Performance
 #
 # Runs formatting, clippy, workspace tests (including the Raindrop round-trip
-# fixtures), the extension typecheck/build/tests and the HTTP smoke test. The
-# optional -Performance switch also runs the 10 000 bookmark benchmark.
+# fixtures and the real-socket HTTP smoke test) and the extension
+# typecheck/build/tests. The optional -Performance switch also runs the 10 000
+# bookmark benchmark.
 #
 # It points TEMP/TMP at the workspace because some sandboxes deny the system
 # temp directory to test binaries.
@@ -59,11 +60,9 @@ try {
             Pop-Location
         }
     }
-    Invoke-Gate "Compilar CLI" { cargo build -p pocket-cli }
-    Invoke-Gate "Smoke HTTP v1 + v2" { pwsh -NoProfile -File scripts/smoke-api.ps1 }
     if ($Performance) {
         Invoke-Gate "Rendimiento 10k" {
-            cargo test -p pocket-core --release --test performance -- --ignored --nocapture
+            cargo test -p dewdrop-core --release --test performance -- --ignored --nocapture
         }
     }
 } catch {

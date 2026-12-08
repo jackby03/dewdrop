@@ -1,0 +1,31 @@
+[package]
+name = "dewdrop-core"
+description = "Dewdrop core: portable library format, extraction, search index and Git sync."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+url.workspace = true
+reqwest.workspace = true
+scraper.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+dirs.workspace = true
+log.workspace = true
+getrandom = "0.3"
+redb = "5.0.1"
+
+[dev-dependencies]
+tempfile.workspace = true
+pretty_assertions.workspace = true
+
+[lints]
+workspace = true

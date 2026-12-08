@@ -6,9 +6,24 @@ versionado semántico. La versión del *formato de datos* (`schemaVersion`) se d
 
 ## [Sin publicar]
 
+### Cambiado
+
+- Renombrado completo a **Dewdrop**: crates `dewdrop-*`, carpeta local `.dewdrop/`,
+  configuración `dewdrop/`, variables `DEWDROP_*`, nombre de la API y de la extensión. Las
+  instalaciones antiguas se siguen leyendo: `OPEN_POCKET_*` y `open-pocket/` funcionan como
+  *fallback* y `.open-pocket/` se migra al abrir la biblioteca.
+- `backup`/`restore` pasan del CLI a **Ajustes → Datos** de la app.
+- El smoke test HTTP del CLI pasa a ser la prueba de integración `http_smoke.rs`, que levanta el
+  servidor real en un puerto efímero igual que la extensión.
+
+### Eliminado
+
+- El CLI `pocket` (`crates/pocket-cli`), `scripts/smoke-api.ps1` y `scripts/seed-demo.ps1`: el
+  producto se usa desde la app de escritorio.
+
 ### Corregido
 
-- Clippy: variable sin usar en la prueba de backup/restore de `pocket-core`.
+- Clippy: variable sin usar en la prueba de backup/restore de `dewdrop-core`.
 - Pruebas de integración de la API desalineadas con la versión 1.0.0 y con los mensajes traducidos.
 - Mensajes de la API unificados en inglés en las rutas v1 y v2.
 - Documentación: comando de build de la extensión, recuentos de pruebas, tabla de compatibilidad,
@@ -24,7 +39,7 @@ Cierre de la versión 1.0.0 (F0–F8): copia local completa de Raindrop.io en Ru
 ### Añadido
 
 - **Onboarding en UI**: modal de bienvenida al abrir una biblioteca vacía para importar desde Raindrop o navegador, crear la primera colección/marcador o cargar ejemplos.
-- **Backup y restore completo**: `Service::backup_library` / `Service::restore_backup` en `pocket-core` y comandos `pocket backup [destino]` y `pocket restore <origen>` en el CLI.
+- **Backup y restore completo**: `Service::backup_library` / `Service::restore_backup` en `dewdrop-core` y comandos `pocket backup [destino]` y `pocket restore <origen>` en el CLI.
 
 ## [0.4.0] - 2026-12-06
 
@@ -200,7 +215,7 @@ Primera versión funcional: el MVP completo descrito en el manifiesto del proyec
 - Sin SQLite: el índice es una caché en memoria reconstruible, y el árbol de dependencias se
   mantiene libre de C ([`docs/architecture.md`](docs/architecture.md#compilación-sin-dependencias-nativas)).
 - API HTTP local en lugar de *native messaging*, con token y origen restringido.
-- El escritorio son cuatro crates (`pocket-core`, `pocket-server`, `pocket-app`, `pocket-cli`) en
+- El escritorio son cuatro crates (`dewdrop-core`, `dewdrop-server`, `dewdrop-app`, `pocket-cli`) en
   vez de un único `desktop/`.
 
 ### Pendiente

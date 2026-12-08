@@ -154,16 +154,16 @@ Open Pocket/
 Se mantiene el dibujo actual:
 
 ```text
-Extensión (MV3) ──HTTP 127.0.0.1 + token──▶ pocket-server ──▶ pocket-core ──▶ ficheros
+Extensión (MV3) ──HTTP 127.0.0.1 + token──▶ dewdrop-server ──▶ dewdrop-core ──▶ ficheros
                                                 │                │
                                                 ▼                ├─ índice en memoria
                                           app egui ◀─────────────┘  (opcional: redb cache)
 ```
 
-- **`pocket-core`**: nuevos módulos `collections.rs`, `highlights.rs`, `search/` (parser), `assets.rs`,
+- **`dewdrop-core`**: nuevos módulos `collections.rs`, `highlights.rs`, `search/` (parser), `assets.rs`,
   `migrate.rs`, `import/raindrop.rs`; `organize` pasa a saber de colecciones.
-- **`pocket-server`**: endpoints nuevos (§9); `/v1/articles` se mantiene como alias.
-- **`pocket-app`**: se parte la UI en `ui/sidebar.rs`, `ui/content.rs`, `ui/details.rs`, `ui/modals.rs`.
+- **`dewdrop-server`**: endpoints nuevos (§9); `/v1/articles` se mantiene como alias.
+- **`dewdrop-app`**: se parte la UI en `ui/sidebar.rs`, `ui/content.rs`, `ui/details.rs`, `ui/modals.rs`.
 - **Índice**: caché persistente `redb` (Rust puro, [ADR 0002](adr/0002-indice-persistente.md)) a
   partir de ~5 000 marcadores, o siempre que haga falta cumplir el arranque en caliente de 10 000
   en menos de 1,5 s. Se carga al abrir y se reconcilia en segundo plano por `(mtime, tamaño)`;
@@ -393,7 +393,7 @@ exportar. Las portadas se quedan en favicon/degradado; la escala se valida con 1
 ## 17. Mapa de cambios en el repositorio
 
 ```text
-crates/pocket-core/src/
+crates/dewdrop-core/src/
   collections.rs      nuevo: árbol, orden, ciclos, borrado seguro
   highlights.rs       nuevo: modelo y validación
   search/query.rs     nuevo: parser de sintaxis
@@ -403,8 +403,8 @@ crates/pocket-core/src/
   export/raindrop.rs  nuevo: HTML/CSV/JSON/TXT
   organize.rs         adaptar: carpetas → colecciones
   service.rs          CRUD de colecciones/highlights/trash, búsqueda v2
-crates/pocket-server/src/lib.rs    endpoints §9
-crates/pocket-app/src/
+crates/dewdrop-server/src/lib.rs    endpoints §9
+crates/dewdrop-app/src/
   ui/sidebar.rs       nuevo
   ui/content.rs       nuevo (lista/grid)
   ui/details.rs       nuevo (edición + highlights)
@@ -421,7 +421,7 @@ docs/                 data-format v2, api v2, plan (este), import-export, shortc
 Estado al 6 de diciembre de 2026:
 
 - **F0 cerrada:** modelo v2, ADR 0001, esquemas y migración documentados.
-- **F1 cerrada:** `pocket-core` con colecciones, highlights, búsqueda, migración, assets e
+- **F1 cerrada:** `dewdrop-core` con colecciones, highlights, búsqueda, migración, assets e
   import/export Raindrop; migración real de 275 marcadores a 29 colecciones con copia y sin
   pérdidas; API v2 y CLI conectadas al núcleo; `/v1/articles` sigue como alias.
 - **F2 UI de escritorio completa** (tres paneles, vistas, lote, drag & drop, detalle, highlights);
@@ -436,8 +436,8 @@ Estado al 6 de diciembre de 2026:
 - **Puerta de calidad verde:** 232 pruebas Rust, 35 de extensión, 18 comprobaciones de smoke HTTP y
   el banco de 10 000.
 - **F8 cerrada (1.0.0):**
-  - Onboarding implementado en `pocket-app`.
-  - Backup y restore completo (`backup_library` / `restore_backup` en `pocket-core`, y `pocket backup` / `pocket restore` en `pocket-cli`).
+  - Onboarding implementado en `dewdrop-app`.
+  - Backup y restore completo (`backup_library` / `restore_backup` en `dewdrop-core`, y `pocket backup` / `pocket restore` en `pocket-cli`).
   - Versión `1.0.0` aplicada en workspace, extensión y `CHANGELOG.md`.
 - **Pendiente de verificación manual/entorno:**
   - Ejecutar `backup_and_restore_round_trip` y `performance` (memoria a 10 000 marcadores) fuera del entorno con `0xc0000142` (`STATUS_DLL_INIT_FAILED`).

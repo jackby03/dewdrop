@@ -63,7 +63,7 @@ test("the popup ships the v2 controls", () => {
 });
 
 test("the service worker registers both context menu actions", () => {
-  assert.match(background, /open-pocket-save-page/);
-  assert.match(background, /open-pocket-save-highlight/);
-  assert.match(background, /open-pocket\/save-highlight/);
+  assert.match(background, /dewdrop-save-page/);
+  assert.match(background, /dewdrop-save-highlight/);
+  assert.match(background, /dewdrop\/save-highlight/);
 });

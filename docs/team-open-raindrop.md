@@ -11,9 +11,9 @@ cambio de alcance se acuerda con el usuario y se refleja allí.
 | Agente | Dueño de | Escribe en | No hace |
 |---|---|---|---|
 | Tech Lead raindrop | Arquitectura, modelo v2, roadmap y revisión | `docs/`, ADRs, revisión de diffs | Implementar sin pedido |
-| Core y datos raindrop | Modelo, colecciones, highlights, búsqueda, migración, import/export | `crates/pocket-core`, `shared/fixtures` | API, UI |
-| API y servidor raindrop | API local v2, compatibilidad v1, CLI | `crates/pocket-server`, `crates/pocket-cli` | Core, UI |
-| UI escritorio raindrop | Layout, vistas, detalle, atajos, drag and drop | `crates/pocket-app` | Core, API |
+| Core y datos raindrop | Modelo, colecciones, highlights, búsqueda, migración, import/export | `crates/dewdrop-core`, `shared/fixtures` | API, UI |
+| API y servidor raindrop | API local v2, compatibilidad v1, CLI | `crates/dewdrop-server`, `crates/pocket-cli` | Core, UI |
+| UI escritorio raindrop | Layout, vistas, detalle, atajos, drag and drop | `crates/dewdrop-app` | Core, API |
 | Extensión raindrop | Popup, content scripts, menú contextual, atajo | `extension/` | Core, API |
 | QA raindrop | Pruebas, CI, fixtures y rendimiento | Tests, scripts y workflows de CI | Arreglar producción |
 

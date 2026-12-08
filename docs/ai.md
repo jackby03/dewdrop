@@ -28,14 +28,6 @@ En la app: **Ajustes → Asistente IA**.
 4. Pulsa **Listar modelos** y elige uno (o escribe su identificador).
 5. **Guardar ajustes** y después **Probar el modelo**.
 
-Desde la terminal:
-
-```bash
-pocket ai config --enable --key "oc_..." --model deepseek-v4-flash
-pocket ai models                     # catálogo del proveedor
-pocket ai config                     # estado (la clave se muestra enmascarada)
-```
-
 La clave se guarda en el fichero de configuración del sistema (fuera de la biblioteca, con permisos
 de usuario). No se escribe en los artículos, no se sincroniza con Git y no aparece en los logs.
 
@@ -51,14 +43,6 @@ En la app: botón **IA** de la barra superior.
 
 Nada se escribe hasta que pulsas Aplicar, y los duplicados **nunca** se borran solos: se listan
 para que los revises en **Salud**.
-
-```bash
-pocket ai organize                        # propuesta, sin tocar nada
-pocket ai organize --unorganised          # sólo los que no tienen carpeta
-pocket ai organize --limit 80
-pocket ai organize --apply                # aplica la propuesta (para scripts)
-pocket ai organize --json                 # plan completo en JSON
-```
 
 ## Qué se envía
 
@@ -89,6 +73,6 @@ se muestra como error y no modifica nada.
 
 ## Alternativas sin clave
 
-Las carpetas también se pueden crear a mano (campo **Carpeta** en el detalle o
-`pocket folder <id> "Trabajo/Clientes"`), y los marcadores importados de un navegador ya llegan con
-la jerarquía de carpetas del navegador convertida en etiquetas.
+Las carpetas también se pueden crear a mano (campo **Carpeta** en el detalle), y los marcadores
+importados de un navegador ya llegan con la jerarquía de carpetas del navegador convertida en
+etiquetas.

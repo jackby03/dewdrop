@@ -114,7 +114,7 @@ async function main(): Promise<void> {
   });
 
   const [inspect, recents] = await Promise.all([
-    send<InspectResult>({ type: "open-pocket/inspect" }),
+    send<InspectResult>({ type: "dewdrop/inspect" }),
     loadRecentCollections(),
   ]);
   recentIds = recents;
@@ -219,7 +219,7 @@ async function main(): Promise<void> {
     if (!isHttp(url)) {
       return;
     }
-    const response = await send<LookupResponse>({ type: "open-pocket/lookup", url });
+    const response = await send<LookupResponse>({ type: "dewdrop/lookup", url });
     if (!response?.ok || !response.result || collectionTouched) {
       return;
     }
@@ -238,9 +238,9 @@ async function main(): Promise<void> {
     setDot("");
     dot.title = "Checking connection…";
     const [healthResponse, collectionsResponse, tagsResponse] = await Promise.all([
-      send<HealthResponse>({ type: "open-pocket/health" }),
-      send<CollectionsResponse>({ type: "open-pocket/collections" }),
-      send<TagsResponse>({ type: "open-pocket/tags" }),
+      send<HealthResponse>({ type: "dewdrop/health" }),
+      send<CollectionsResponse>({ type: "dewdrop/collections" }),
+      send<TagsResponse>({ type: "dewdrop/tags" }),
     ]);
     handleHealth(healthResponse);
     handleCollections(collectionsResponse);
@@ -250,7 +250,7 @@ async function main(): Promise<void> {
   }
 
   async function reloadCollections(): Promise<void> {
-    const response = await send<CollectionsResponse>({ type: "open-pocket/collections" });
+    const response = await send<CollectionsResponse>({ type: "dewdrop/collections" });
     handleCollections(response);
   }
 
@@ -519,8 +519,8 @@ async function main(): Promise<void> {
       shared.collectionId = selectedCollection;
     }
     const payload: PopupMessage = highlight
-      ? { type: "open-pocket/save-highlight", ...shared, color: selectedColor }
-      : { type: "open-pocket/save", ...shared };
+      ? { type: "dewdrop/save-highlight", ...shared, color: selectedColor }
+      : { type: "dewdrop/save", ...shared };
 
     const response = await send<SaveResponse>(payload);
     if (!response) {

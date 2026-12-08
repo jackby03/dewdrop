@@ -716,6 +716,61 @@ dependencies = [
 ]
 
 [[package]]
+name = "dewdrop-app"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "dewdrop-core",
+ "dewdrop-server",
+ "dirs",
+ "eframe",
+ "egui",
+ "env_logger",
+ "image",
+ "log",
+ "png",
+ "serde_json",
+]
+
+[[package]]
+name = "dewdrop-core"
+version = "1.0.0"
+dependencies = [
+ "chrono",
+ "dirs",
+ "getrandom 0.3.4",
+ "log",
+ "pretty_assertions",
+ "redb",
+ "reqwest",
+ "scraper",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "url",
+]
+
+[[package]]
+name = "dewdrop-server"
+version = "1.0.0"
+dependencies = [
+ "axum",
+ "dewdrop-core",
+ "http-body-util",
+ "log",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tower",
+]
+
+[[package]]
 name = "diff"
 version = "0.1.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2547,73 +2602,6 @@ dependencies = [
  "fdeflate",
  "flate2",
  "miniz_oxide 0.8.9",
-]
-
-[[package]]
-name = "pocket-app"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "clap",
- "dirs",
- "eframe",
- "egui",
- "env_logger",
- "image",
- "log",
- "png",
- "pocket-core",
- "pocket-server",
- "serde_json",
-]
-
-[[package]]
-name = "pocket-cli"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "clap",
- "pocket-core",
- "pocket-server",
- "serde_json",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "pocket-core"
-version = "1.0.0"
-dependencies = [
- "chrono",
- "dirs",
- "getrandom 0.3.4",
- "log",
- "pretty_assertions",
- "redb",
- "reqwest",
- "scraper",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.21",
- "url",
-]
-
-[[package]]
-name = "pocket-server"
-version = "1.0.0"
-dependencies = [
- "axum",
- "http-body-util",
- "log",
- "pocket-core",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tower",
 ]
 
 [[package]]

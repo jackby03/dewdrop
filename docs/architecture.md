@@ -28,31 +28,25 @@ y están desactivados por defecto.
                │ HTTP loopback + Bearer                │ llamadas directas
                ▼                                       ▼
       ┌────────────────────────────────────────────────────────┐
-      │  pocket-server · API axum (127.0.0.1, token, CORS)     │
+      │  dewdrop-server · API axum (127.0.0.1, token, CORS)     │
       └───────────────────────────┬────────────────────────────┘
                                   │ Arc<Mutex<Service>>
                                   ▼
       ┌────────────────────────────────────────────────────────┐
-      │  pocket-core                                           │
+      │  dewdrop-core                                           │
       │  model · library · extract · index · sync · import/export │
-      └────────────────────────────────────────────────────────┘
-                                  ▲
-                                  │ misma API
-      ┌───────────────────────────┴────────────────────────────┐
-      │  pocket-cli · `pocket` (headless, scripts, pruebas)     │
       └────────────────────────────────────────────────────────┘
 ```
 
 | Crate           | Responsabilidad                                                                 |
 | --------------- | ------------------------------------------------------------------------------- |
-| `pocket-core`   | Modelo, lectura/escritura de la biblioteca, colecciones, highlights, extracción, índice, Git, assets, migración, import/export. Sin interfaz ni red saliente salvo descargas explícitas. |
-| `pocket-server` | API HTTP local: enrutado, token, CORS, ciclo de vida del servidor.               |
-| `pocket-app`    | Ventana nativa (eframe/egui), vistas de lista/tarjetas, detalle, ajustes, trabajos en segundo plano. |
-| `pocket-cli`    | Todo lo anterior sin ventana: añadir, buscar, exportar, sincronizar, servir.     |
+| `dewdrop-core`   | Modelo, lectura/escritura de la biblioteca, colecciones, highlights, extracción, índice, Git, assets, migración, import/export. Sin interfaz ni red saliente salvo descargas explícitas. |
+| `dewdrop-server` | API HTTP local: enrutado, token, CORS, ciclo de vida del servidor.               |
+| `dewdrop-app`    | Ventana nativa (eframe/egui), vistas de lista/tarjetas, detalle, ajustes, trabajos en segundo plano. |
 
 La especificación original hablaba de `desktop/` y `shared/`. En este repositorio el escritorio
-son cuatro crates (`crates/pocket-*`) porque el código se comparte entre la ventana, la API y la
-CLI; `shared/` mantiene lo que no es Rust (esquemas y fixtures).
+son tres crates (`crates/dewdrop-*`) porque el código se comparte entre la ventana y la API;
+`shared/` mantiene lo que no es Rust (esquemas y fixtures).
 
 ## Modelo v2
 
@@ -60,7 +54,7 @@ El formato está especificado en [`data-format.md`](data-format.md) y congelado 
 [ADR 0001](adr/0001-formato-v2.md). En resumen:
 
 - **`collections.json`** guarda el árbol completo (id, padre, orden, icono, color, vista). El
-  estado de la interfaz (expandido, scroll) vive en `.open-pocket/ui-state.json`.
+  estado de la interfaz (expandido, scroll) vive en `.dewdrop/ui-state.json`.
 - **`article.json`** gana campos opcionales: `collectionId`, `description`, `type`, `cover`,
   `favicon`, `highlights`, `trashedAt`, `broken` y `reminder`. `article.json` sigue en
   `schemaVersion: 1`; `library.json` pasa a `2`, que es la barrera de versión.
@@ -70,7 +64,7 @@ El formato está especificado en [`data-format.md`](data-format.md) y congelado 
   automático de `content.md` y se reconstruye.
 - **Assets** (`assets/covers`, `assets/favicons`) se descargan sólo por acción explícita y se
   excluyen de Git por defecto. La biblioteca sigue siendo portable sin ellos.
-- **Migración v1 → v2** aditiva, con copia en `.open-pocket/backups/`, rutas `folder` convertidas
+- **Migración v1 → v2** aditiva, con copia en `.dewdrop/backups/`, rutas `folder` convertidas
   en colecciones sin reinterpretarlas y `folder` conservado como campo heredado.
 - **Índice**: memoria al arrancar; caché `redb` opcional (reconstruible) a partir de ~5 000
   marcadores. Nunca es la fuente de verdad.
@@ -126,8 +120,6 @@ hilos de trabajo ── descarga + extracción, sincronización, import/export
   recarga la lista: así aparece un artículo guardado desde el navegador sin reiniciar.
 - Las operaciones lentas (red, Git, disco) corren en hilos de trabajo y comunican resultados por
   canales; la interfaz nunca se bloquea con una descarga.
-- La CLI usa el mismo `Service`, y `pocket serve` levanta sólo la API (útil para un equipo sin
-  entorno gráfico o para el smoke test).
 
 ## Flujo de guardado
 
@@ -153,7 +145,7 @@ la importación de enlaces.
 
 ## Importación desde navegadores
 
-`pocket-core::browser_bookmarks` lee el fichero `Bookmarks` de cada perfil de Chrome, Edge, Brave,
+`dewdrop-core::browser_bookmarks` lee el fichero `Bookmarks` de cada perfil de Chrome, Edge, Brave,
 Chromium, Vivaldi u Opera:
 
 - Chrome lo guarda en `%LOCALAPPDATA%\<navegador>\User Data\<perfil>\Bookmarks` (macOS y Linux
@@ -180,7 +172,7 @@ fixtures reales. Los navegadores siguen importando el HTML por su menú habitual
 
 El índice es una caché en memoria: una lista de documentos con los campos aplanados y su texto
 plano. Con 10 000 marcadores, reconstruirlo en cada arranque no cumple el presupuesto
-([ADR 0002](adr/0002-indice-persistente.md)): se persiste en `.open-pocket/index.redb`, se carga
+([ADR 0002](adr/0002-indice-persistente.md)): se persiste en `.dewdrop/index.redb`, se carga
 primero para que la ventana responda y después se reconcilia en segundo plano por `(mtime, tamaño)`
 leyendo sólo lo cambiado. La caché es reconstruible y nunca la fuente de verdad.
 
@@ -193,7 +185,7 @@ leyendo sólo lo cambiado. La caché es reconstruible y nunca la fuente de verda
   por fecha.
 - Filtros: etiqueta, colección (incluido su subárbol), estado, favoritos, archivados y papelera.
 - Objetivo: menos de 100 ms con 10 000 marcadores y debounce de 150 ms.
-- Reconstruible: `pocket reindex`, Ajustes → Reconstruir índice, o borrar `.open-pocket/`.
+- Reconstruible: Ajustes → Reconstruir índice, o borrar `.dewdrop/`.
 
 **Decisión: sin SQLite.** El MVP compila sin dependencias en C (ver más abajo), y a esta escala
 —bibliotecas personales de miles de artículos— un índice en memoria con `contains` es más simple,
@@ -220,7 +212,7 @@ Consecuencia práctica: en Linux hace falta OpenSSL instalado (habitual) y no ha
 - La migración v1 → v2 hace copia previa, es idempotente y actualiza `library.json` al final.
 - Los errores se modelan en un enum con `code()` estable (`invalid_url`, `not_found`,
   `sync_conflict`, `git_unavailable`, `collection_not_found`, `collection_cycle`,
-  `highlight_not_found`…), que la API traduce a códigos HTTP y la CLI a mensajes.
+  `highlight_not_found`…), que la API traduce a códigos HTTP y la app a mensajes.
 - La sincronización nunca fuerza: ante conflictos hace `merge --abort` y devuelve los ficheros en
   conflicto, dejando la copia local intacta.
 

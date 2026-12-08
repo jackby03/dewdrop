@@ -20,7 +20,7 @@ import type { HighlightColorName } from "./config.js";
 export type Wrapped<T> = { ok: true; result: T } | { ok: false; error: ApiFailure };
 
 export interface SaveMessage {
-  type: "open-pocket/save";
+  type: "dewdrop/save";
   tags?: string[];
   notes?: string;
   /** `null` is Unsorted; omit to let the server decide. */
@@ -28,7 +28,7 @@ export interface SaveMessage {
 }
 
 export interface SaveHighlightMessage {
-  type: "open-pocket/save-highlight";
+  type: "dewdrop/save-highlight";
   tags?: string[];
   notes?: string;
   collectionId?: string | null;
@@ -36,23 +36,23 @@ export interface SaveHighlightMessage {
 }
 
 export interface HealthMessage {
-  type: "open-pocket/health";
+  type: "dewdrop/health";
 }
 
 export interface InspectMessage {
-  type: "open-pocket/inspect";
+  type: "dewdrop/inspect";
 }
 
 export interface CollectionsMessage {
-  type: "open-pocket/collections";
+  type: "dewdrop/collections";
 }
 
 export interface TagsMessage {
-  type: "open-pocket/tags";
+  type: "dewdrop/tags";
 }
 
 export interface LookupMessage {
-  type: "open-pocket/lookup";
+  type: "dewdrop/lookup";
   url: string;
 }
 

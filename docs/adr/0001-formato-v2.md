@@ -3,7 +3,7 @@
 - **Estado:** aceptado
 - **Fecha:** 5 de diciembre de 2026
 - **Decisores:** Tech Lead, con el alcance aprobado por el usuario («desarrollo completo»)
-- **Ámbito:** `pocket-core`, formatos de `shared/schemas`, migración y documentación
+- **Ámbito:** `dewdrop-core`, formatos de `shared/schemas`, migración y documentación
 
 ## Contexto
 
@@ -31,7 +31,7 @@ autoritativa.
 
 El árbol completo (id, padre, orden, icono, color, vista, fechas) vive en un fichero pequeño.
 Reordenar o mover es una escritura atómica, no una operación sobre N ficheros. El estado de la
-interfaz (expandido, seleccionado, scroll) queda fuera, en `.open-pocket/ui-state.json`, para no
+interfaz (expandido, seleccionado, scroll) queda fuera, en `.dewdrop/ui-state.json`, para no
 generar ruido ni conflictos de Git.
 
 **Alternativas descartadas:**
@@ -71,7 +71,7 @@ recorre el índice.
 Las rutas `folder` se convierten en colecciones por sus segmentos, **sin** aplicar sinónimos ni el
 organizador: la migración conserva la estructura, no la reinterpreta. `folder` no se borra; se
 conserva como campo heredado de sólo lectura. Antes de tocar nada se escribe un export completo en
-`.open-pocket/backups/pre-v2-<UTC>.json`; si la copia falla, no se migra. El proceso es idempotente
+`.dewdrop/backups/pre-v2-<UTC>.json`; si la copia falla, no se migra. El proceso es idempotente
 y `library.json` pasa a `schemaVersion: 2` en el último paso.
 
 **Consecuencia:** una biblioteca v2 no se abre con 0.3.x (el lector rechaza versiones mayores). Es

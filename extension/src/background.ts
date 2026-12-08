@@ -46,10 +46,10 @@ const MAX_NOTE_CHARS = 2_000;
 const MAX_HTML_CHARS = 900_000;
 const MAX_SELECTION_CHARS = 10_000;
 
-const MENU_ROOT = "open-pocket-root";
-const MENU_SAVE = "open-pocket-save-page";
-const MENU_HIGHLIGHT = "open-pocket-save-highlight";
-const MENU_OPTIONS = "open-pocket-options";
+const MENU_ROOT = "dewdrop-root";
+const MENU_SAVE = "dewdrop-save-page";
+const MENU_HIGHLIGHT = "dewdrop-save-highlight";
+const MENU_OPTIONS = "dewdrop-options";
 
 /** The menus API is `menus` in Firefox and `contextMenus` in Chromium. */
 const chromeMenus = chrome.contextMenus;
@@ -63,25 +63,25 @@ const menusUsePromises = !chromeMenus && Boolean(browserMenus);
 chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
   const request = message as Partial<PopupMessage> | undefined;
   switch (request?.type) {
-    case "open-pocket/save":
+    case "dewdrop/save":
       void saveFromMessage(request as SaveMessage).then(sendResponse);
       return true;
-    case "open-pocket/save-highlight":
+    case "dewdrop/save-highlight":
       void saveFromMessage(request as SaveHighlightMessage).then(sendResponse);
       return true;
-    case "open-pocket/health":
+    case "dewdrop/health":
       void handleHealth().then(sendResponse);
       return true;
-    case "open-pocket/inspect":
+    case "dewdrop/inspect":
       void handleInspect().then(sendResponse);
       return true;
-    case "open-pocket/collections":
+    case "dewdrop/collections":
       void handleCollections().then(sendResponse);
       return true;
-    case "open-pocket/tags":
+    case "dewdrop/tags":
       void handleTags().then(sendResponse);
       return true;
-    case "open-pocket/lookup":
+    case "dewdrop/lookup":
       void handleLookup((request as LookupMessage).url).then(sendResponse);
       return true;
     default:
@@ -116,7 +116,7 @@ async function saveFromMessage(
     return fail(invalid("No active tab to save."));
   }
 
-  const wantsHighlight = message.type === "open-pocket/save-highlight";
+  const wantsHighlight = message.type === "dewdrop/save-highlight";
   const capture = await capturePage(tab.id, settings.sendHtml);
   const url = capture?.url || tab.url || "";
   if (!isSavableUrl(url)) {
@@ -171,7 +171,7 @@ async function saveFromMessage(
   }
 
   const color =
-    message.type === "open-pocket/save-highlight" && isHighlightColor(message.color)
+    message.type === "dewdrop/save-highlight" && isHighlightColor(message.color)
       ? message.color
       : settings.defaultHighlightColor;
   try {
@@ -421,24 +421,24 @@ async function handleMenuClick(
   const response = highlight
     ? await saveFromMessage(
         {
-          type: "open-pocket/save-highlight",
+          type: "dewdrop/save-highlight",
         },
         tab,
         info.selectionText,
       )
-    : await saveFromMessage({ type: "open-pocket/save" }, tab);
+    : await saveFromMessage({ type: "dewdrop/save" }, tab);
   await report(tab?.id, response, highlight ? "highlight" : "save");
 }
 
 async function handleCommand(command: string, tab?: chrome.tabs.Tab): Promise<void> {
   if (command === "save-page") {
-    const response = await saveFromMessage({ type: "open-pocket/save" }, tab);
+    const response = await saveFromMessage({ type: "dewdrop/save" }, tab);
     await report(tab?.id, response, "save");
     return;
   }
   if (command === "highlight-selection") {
     const response = await saveFromMessage(
-      { type: "open-pocket/save-highlight" },
+      { type: "dewdrop/save-highlight" },
       tab,
     );
     await report(tab?.id, response, "highlight");
@@ -514,7 +514,7 @@ async function showToast(
     await chrome.scripting.executeScript({
       target: { tabId },
       func: (text: string, tone: string) => {
-        const id = "open-pocket-toast-host";
+        const id = "dewdrop-toast-host";
         document.getElementById(id)?.remove();
         const host = document.createElement("div");
         host.id = id;

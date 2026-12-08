@@ -12,16 +12,14 @@ que sirve Dewdrop.
 
 ## Arranque
 
-```powershell
-# La app de escritorio arranca la API automáticamente.
-cargo run -p pocket-app
+La API se levanta con la aplicación de escritorio:
 
-# Sólo la API, sin ventana (útil en un servidor doméstico o para pruebas):
-cargo run -p pocket-cli -- serve --print-token
+```powershell
+cargo run -p dewdrop-app
 ```
 
-`pocket serve --print-token` imprime una línea JSON con `baseUrl`, `token` y `version` y se queda
-en primer plano; `Ctrl+C` la detiene.
+El puerto, el host y el token se configuran en **Ajustes → API local**. La API escucha sólo en
+loopback y todas las rutas requieren el token.
 
 ## Rutas
 
@@ -145,25 +143,6 @@ is:favorite   is:unsorted   is:trash   has:highlight   highlight:"texto"
 - Si `/v1/bookmarks` responde `404 not_found` (app v1), la extensión reintenta `POST /v1/articles`
   sin colección.
 
-### CLI v2
-
-La CLI usa las mismas operaciones que la API:
-
-```bash
-pocket collections                       # árbol con recuentos
-pocket collection-add "Seguridad" --color "#e5484d" --view grid
-pocket collection-update c_7f3a2b91 --title "Security" --parent root
-pocket move 20261205T120000Z-3f9a2c c_7f3a2b91
-pocket collection-delete c_7f3a2b91 --trash
-pocket trash                             # lista la papelera
-pocket trash --restore 20261205T120000Z-3f9a2c
-pocket trash --empty
-pocket highlights --query rust
-pocket highlight-add 20261205T120000Z-3f9a2c "texto" --color blue
-pocket backup [destino]                  # copia completa (por defecto .open-pocket/backups/library-<UTC>)
-pocket restore <origen>                  # restaura una copia de seguridad completa
-```
-
 ## Guardar un artículo
 
 ```http
@@ -265,13 +244,13 @@ Authorization: Bearer <token>
 - `OPTIONS` responde `204` con `Access-Control-Allow-Origin` reflejado, métodos, cabeceras,
   `Access-Control-Max-Age` y `Access-Control-Allow-Private-Network: true` (necesario para que
   Chrome permita a una extensión llamar a loopback).
-- Las peticiones sin `Origin` (curl, PowerShell, la CLI) son aceptadas si llevan el token.
+- Las peticiones sin `Origin` (curl, PowerShell) son aceptadas si llevan el token.
 
 ## Ejemplos
 
 ```bash
 # PowerShell
-$token = (Get-Content "$env:APPDATA\open-pocket\config.json" | ConvertFrom-Json).api.token
+$token = (Get-Content "$env:APPDATA\dewdrop\config.json" | ConvertFrom-Json).api.token
 Invoke-RestMethod http://127.0.0.1:47821/v1/health -Headers @{ Authorization = "Bearer $token" }
 ```
 
@@ -283,9 +262,9 @@ curl -s http://127.0.0.1:47821/v1/articles \
   -d '{"url":"https://example.com/articulo","tags":["lectura"]}'
 ```
 
-El script [`scripts/smoke-api.ps1`](../scripts/smoke-api.ps1) ejecuta la secuencia completa
-(salud, 401, preflight CORS, origen no permitido, guardado con HTML, búsqueda, PATCH y errores)
-contra un servidor real.
+La prueba [`crates/dewdrop-server/tests/http_smoke.rs`](../crates/dewdrop-server/tests/http_smoke.rs)
+ejecuta la secuencia completa (salud, 401, preflight CORS, origen no permitido, guardado con HTML,
+búsqueda, colecciones, highlights y papelera) contra un servidor real en un puerto efímero.
 
 ## Versionado
 

@@ -49,7 +49,7 @@ cargarlas. Es lo esperado en modo desarrollo y no requiere firma.
 
 ## 3. Conectar con la aplicación
 
-1. Abre Dewdrop (`cargo run -p pocket-app` o el binario compilado).
+1. Abre Dewdrop (`cargo run -p dewdrop-app` o el binario compilado).
 2. Ve a **Ajustes → API local** y comprueba que está activada.
 3. Copia la **dirección** (`http://127.0.0.1:47821`) y el **token**.
 4. En la extensión: clic derecho → **Opciones** (o el enlace *Ajustes de la extensión* del popup).
@@ -137,7 +137,7 @@ vuelve a cargar el complemento temporal.
 cabeceras, cuerpo de guardado, caída a `/v1/articles`, resaltados y error 401. También comprueba el
 manifiesto y la estructura del popup.
 
-El script `scripts/smoke-api.ps1` reproduce las peticiones de la extensión (con
+La prueba `crates/dewdrop-server/tests/http_smoke.rs` reproduce las peticiones de la extensión (con
 `Origin: chrome-extension://…`, preflight incluido) contra una API real. Es la forma rápida de
 comprobar que el backend sigue aceptando lo que envía la extensión.
 

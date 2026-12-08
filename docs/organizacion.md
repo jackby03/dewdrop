@@ -22,25 +22,15 @@ a una taxonomía estable.
 ## Cómo se usa
 
 En la app: **Salud → Organizar automáticamente (N)**. Muestra cuántos cambios propone; al pulsar se
-aplican. Los duplicados se eliminan aparte, grupo a grupo, o con `--dedupe` desde la terminal.
+aplican. Los duplicados se eliminan aparte, grupo a grupo, desde la misma página de Salud.
 
-```bash
-pocket organize                  # propuesta: carpetas y duplicados
-pocket organize --json           # plan completo en JSON
-pocket organize --apply          # mueve carpetas
-pocket organize --apply --dedupe # además borra los duplicados exactos
-```
-
-`pocket organize` es idempotente: si ya está todo aplicado, informa de **0 cambios**.
+La operación es idempotente: si ya está todo aplicado, informa de **0 cambios**.
 
 ## Antes de aplicar
 
-El organizador **mueve** carpetas y, con `--dedupe`, **borra** marcadores. Haz una copia:
+El organizador **mueve** carpetas y, desde Salud, puedes **borrar** duplicados. Haz una copia:
 
-```bash
-pocket export antes.json          # copia lógica (JSON)
-# o copia la carpeta entera de la biblioteca
-```
+**Ajustes → Datos → Copia de seguridad…** (o copia la carpeta entera de la biblioteca).
 
 ## Qué no toca
 

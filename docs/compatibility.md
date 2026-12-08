@@ -7,12 +7,12 @@ significa que nadie lo ha verificado en este repositorio y que no debe anunciars
 
 ## Sistemas operativos
 
-| Sistema                     | Aplicación de escritorio | CLI | API local | Notas |
-| --------------------------- | ------------------------ | --- | --------- | ----- |
-| Windows 11 (build 26300)    | ✅ probado                | ✅  | ✅        | Compilación, 200 pruebas de `pocket-core`, 24 de API, smoke HTTP, capturas de la interfaz y **importación real de perfiles de Chrome (126 marcadores) y Brave (121)**. |
-| Windows 10 (21H2 o superior)| ⏳ esperado               | ⏳  | ⏳        | Mismo código y WebView no interviene (egui dibuja con glow/OpenGL). Sin verificar. |
-| Linux (Ubuntu 24.04)        | ⏳ esperado               | ✅  | ✅        | La CI compila y ejecuta las pruebas en `ubuntu-latest`; la ventana no se ha probado a mano. Requiere OpenSSL del sistema. |
-| macOS (13+)                 | ⏳ esperado               | ⏳  | ⏳        | Sin probar. La CI no incluye macOS. |
+| Sistema                     | Aplicación de escritorio | API local | Notas |
+| --------------------------- | ------------------------ | --------- | ----- |
+| Windows 11 (build 26300)    | ✅ probado                | ✅        | Compilación, 200 pruebas de `dewdrop-core`, 25 de API (incluida la prueba HTTP real), capturas de la interfaz y **importación real de perfiles de Chrome (126 marcadores) y Brave (121)**. |
+| Windows 10 (21H2 o superior)| ⏳ esperado               | ⏳        | Mismo código y WebView no interviene (egui dibuja con glow/OpenGL). Sin verificar. |
+| Linux (Ubuntu 24.04)        | ⏳ esperado               | ✅        | La CI compila y ejecuta las pruebas en `ubuntu-latest`; la ventana no se ha probado a mano. Requiere OpenSSL del sistema. |
+| macOS (13+)                 | ⏳ esperado               | ⏳        | Sin probar. La CI no incluye macOS. |
 
 Requisitos: Rust 1.92 o superior para compilar, Git 2.20 o superior para sincronizar (opcional),
 OpenGL 3.3 o superior para la ventana (cualquier equipo de la última década).
@@ -30,8 +30,8 @@ OpenGL 3.3 o superior para la ventana (cualquier equipo de la última década).
 Leyenda: ✅ probado · 🟡 parcialmente verificado o pendiente de prueba manual · ⏳ esperado · ⛔ no soportado.
 
 Qué significa «contrato verificado»: las peticiones exactas que hace la extensión (incluido el
-`Origin: chrome-extension://…` y el preflight de red privada) se prueban contra una API real con
-`scripts/smoke-api.ps1`. Lo que falta es completar la lista de comprobación de
+`Origin: chrome-extension://…` y el preflight de red privada) se prueban contra una API real en
+`crates/dewdrop-server/tests/http_smoke.rs`. Lo que falta es completar la lista de comprobación de
 [`extension-dev-mode.md`](extension-dev-mode.md#lista-de-comprobación-manual) en cada navegador con
 la app real.
 

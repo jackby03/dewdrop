@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://open-pocket.local/schemas/export.schema.json",
+  "$id": "https://dewdrop.local/schemas/export.schema.json",
   "title": "Dewdrop JSON bundle",
-  "description": "Copia de seguridad en un único fichero (`pocket export backup.json`). La versión 2 añade el árbol de colecciones; los bundles v1 siguen siendo legibles.",
+  "description": "Copia de seguridad en un único fichero (Ajustes → Datos → Exportar JSON). La versión 2 añade el árbol de colecciones; los bundles v1 siguen siendo legibles.",
   "type": "object",
   "required": ["schemaVersion", "exportedAt", "generator", "articles"],
   "properties": {
@@ -17,7 +17,7 @@
     "collections": {
       "type": "array",
       "default": [],
-      "items": { "$ref": "https://open-pocket.local/schemas/collections.schema.json#/$defs/collection" }
+      "items": { "$ref": "https://dewdrop.local/schemas/collections.schema.json#/$defs/collection" }
     },
     "articles": {
       "type": "array",
@@ -25,7 +25,7 @@
         "type": "object",
         "required": ["article", "content"],
         "properties": {
-          "article": { "$ref": "https://open-pocket.local/schemas/article.schema.json" },
+          "article": { "$ref": "https://dewdrop.local/schemas/article.schema.json" },
           "content": { "type": "string" },
           "originalHtml": { "type": ["string", "null"] }
         },

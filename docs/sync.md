@@ -21,14 +21,7 @@ el secreto no acabe en `config.json` ni en la biblioteca.
 
 ## Configurar
 
-Desde la aplicación: **Ajustes → Sincronización** (proveedor, remoto, rama, automatismo) o desde
-la terminal:
-
-```bash
-pocket remote git@github.com:tu-usuario/open-pocket-library.git
-pocket sync --status
-pocket sync
-```
+Desde la aplicación: **Ajustes → Sincronización** (proveedor, remoto, rama, automatismo).
 
 También puedes sincronizar con un repositorio local o de red (`D:\respaldo\biblioteca.git`): las
 rutas relativas se convierten a absolutas al guardarlas.
@@ -41,10 +34,10 @@ rutas relativas se convierten a absolutas al guardarlas.
 | `articles/<id>/content.md`            | Sí                                                |
 | `articles/<id>/original.html`         | Sólo si `sync.includeOriginalHtml` está activo    |
 | `library.json`, `.gitignore`          | Sí                                                |
-| `.open-pocket/`                       | No (estado local)                                 |
+| `.dewdrop/`                       | No (estado local)                                 |
 | Artículos con `syncExcluded: true`    | No                                                |
 
-`.gitignore` contiene un bloque delimitado por `# open-pocket-sync` que Dewdrop reescribe en
+`.gitignore` contiene un bloque delimitado por `# dewdrop-sync` que Dewdrop reescribe en
 cada sincronización; tus propias líneas se conservan. Los ficheros que dejan de estar incluidos se
 desmarcan con `git rm --cached` (siguen en disco).
 
@@ -68,7 +61,7 @@ Si el merge produce conflictos:
 - se ejecuta `git merge --abort`, así que la copia local **no** se modifica;
 - la operación devuelve la lista de ficheros en conflicto y un mensaje explícito;
 - la interfaz lo muestra en Ajustes → Sincronización y en la barra inferior;
-- la CLI sale con error y lista los ficheros.
+- los ficheros en conflicto se listan en el aviso.
 
 Resolución manual:
 
@@ -78,8 +71,9 @@ git status                 # ficheros en conflicto
 # resuelve a mano, normalmente elige una versión de article.json
 git add .
 git commit -m "Resolver conflicto de notas"
-pocket sync
 ```
+
+Después vuelve a sincronizar desde **Ajustes → Sincronización**.
 
 La causa habitual es que dos dispositivos editen el **mismo** `article.json` (notas, etiquetas o
 estado). Editar artículos distintos no genera conflictos: cada artículo es una carpeta con nombre
@@ -91,8 +85,7 @@ estado). Editar artículos distintos no genera conflictos: cada artículo es una
   `syncExcluded`). Desaparece del repositorio en la siguiente sincronización y sigue en tu disco.
 - **HTML original**: Ajustes → Sincronización → *Incluir el HTML original*. Desactivado por
   defecto.
-- **Todo**: Ajustes → Sincronización → borra el remoto (`pocket remote --clear`). La biblioteca
-  local no se toca.
+- **Todo**: Ajustes → Sincronización → borra el remoto. La biblioteca local no se toca.
 
 ## Sincronización automática
 
@@ -106,7 +99,7 @@ Dos opciones:
 
 1. **Recomendada:** clona el repositorio como biblioteca y apunta Dewdrop ahí.
    ```bash
-   git clone git@github.com:tu-usuario/open-pocket-library.git "Documentos/Open Pocket"
+   git clone git@github.com:tu-usuario/dewdrop-library.git "Documentos/Dewdrop"
    ```
 2. **Unir**: si ya tienes artículos locales, la primera sincronización hace un merge con
    historias no relacionadas. Si `library.json` o `.gitignore` chocan, se aborta y tendrás que
@@ -114,15 +107,14 @@ Dos opciones:
 
 ## Comprobar que funciona
 
-```bash
-# Estado sin tocar la red
-pocket sync --status
+**Ajustes → Sincronización** muestra el estado sin tocar la red.
 
+```bash
 # Ver qué hay en el remoto tras una sincronización
 git --git-dir=D:\respaldo\biblioteca.git ls-tree -r --name-only main
 ```
 
-Las pruebas de `pocket-core` levantan repositorios bare locales y verifican: primera subida,
+Las pruebas de `dewdrop-core` levantan repositorios bare locales y verifican: primera subida,
 sincronización entre dos dispositivos, detección de conflictos sin sobrescribir, funcionamiento
 sin conexión y exclusiones.
 

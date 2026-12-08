@@ -1,5 +1,5 @@
 {
-  "name": "open-pocket-extension",
+  "name": "dewdrop-extension",
   "private": true,
   "version": "1.0.0",
   "description": "Dewdrop browser extension: save the page with a collection, tags and a note, and highlight selections.",

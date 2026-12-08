@@ -1,12 +1,11 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/pocket-core",
-    "crates/pocket-server",
-    "crates/pocket-app",
-    "crates/pocket-cli",
+    "crates/dewdrop-core",
+    "crates/dewdrop-server",
+    "crates/dewdrop-app",
 ]
-default-members = ["crates/pocket-app", "crates/pocket-cli"]
+default-members = ["crates/dewdrop-app"]
 
 [workspace.package]
 version = "1.0.0"
