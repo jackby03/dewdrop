@@ -568,6 +568,7 @@ impl DewdropApp {
         let show_duplicates = dialog == Some("duplicates");
         let show_ai = dialog == Some("ai");
         let ai_limit = config.ai.max_items;
+        let sidebar_open = config.ui.sidebar_open;
         let mut app = Self {
             service,
             api_state,
@@ -589,7 +590,7 @@ impl DewdropApp {
             sort_desc: true,
             page: 1,
             show_details: true,
-            sidebar_open: true,
+            sidebar_open,
             show_tags_all: false,
             expanded: BTreeSet::new(),
             hits: Vec::new(),
@@ -2449,10 +2450,10 @@ impl eframe::App for DewdropApp {
                 ui::status_bar(ui, self);
             });
 
-        egui::SidePanel::left("sidebar")
+        let sidebar = egui::SidePanel::left("sidebar")
             .resizable(true)
-            .default_width(260.0)
-            .width_range(220.0..=360.0)
+            .default_width(self.config.ui.sidebar_width)
+            .width_range(dewdrop_core::config::UiConfig::SIDEBAR_RANGE)
             .frame(
                 egui::Frame::NONE
                     .fill(paper_alt)
@@ -2461,12 +2462,15 @@ impl eframe::App for DewdropApp {
             .show_animated(ctx, self.sidebar_open, |ui| {
                 ui::sidebar(ui, self);
             });
+        if let Some(sidebar) = sidebar {
+            self.config.ui.sidebar_width = sidebar.response.rect.width().max(1.0);
+        }
 
         if self.show_details && self.selected.is_some() {
-            egui::SidePanel::right("details")
+            let details = egui::SidePanel::right("details")
                 .resizable(true)
-                .default_width(392.0)
-                .width_range(320.0..=620.0)
+                .default_width(self.config.ui.details_width)
+                .width_range(dewdrop_core::config::UiConfig::DETAILS_RANGE)
                 .frame(
                     egui::Frame::NONE
                         .fill(paper)
@@ -2475,6 +2479,7 @@ impl eframe::App for DewdropApp {
                 .show(ctx, |ui| {
                     ui::details(ui, self);
                 });
+            self.config.ui.details_width = details.response.rect.width().max(1.0);
         }
 
         egui::CentralPanel::default()
@@ -2501,6 +2506,13 @@ impl eframe::App for DewdropApp {
         }
         if self.status_line.is_some() {
             ctx.request_repaint_after(Duration::from_secs(1));
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.config.ui.sidebar_open = self.sidebar_open;
+        if let Err(err) = self.config.save_to(&self.config_path) {
+            log::warn!("could not save the UI preferences: {err}");
         }
     }
 }

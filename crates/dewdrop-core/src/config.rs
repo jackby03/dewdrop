@@ -271,6 +271,53 @@ impl Default for NetworkConfig {
     }
 }
 
+/// Desktop window preferences (panel layout). Purely cosmetic: the API and
+/// the library never read them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UiConfig {
+    /// Whether the left sidebar is visible.
+    pub sidebar_open: bool,
+    /// Sidebar width in points.
+    pub sidebar_width: f32,
+    /// Width of the details panel in points.
+    pub details_width: f32,
+}
+
+impl UiConfig {
+    /// Supported sidebar width.
+    pub const SIDEBAR_RANGE: std::ops::RangeInclusive<f32> = 220.0..=360.0;
+    /// Supported details width.
+    pub const DETAILS_RANGE: std::ops::RangeInclusive<f32> = 320.0..=620.0;
+
+    /// Clamp the widths to the supported range.
+    pub fn normalize(&mut self) {
+        let default = UiConfig::default();
+        if !self.sidebar_width.is_finite() {
+            self.sidebar_width = default.sidebar_width;
+        }
+        if !self.details_width.is_finite() {
+            self.details_width = default.details_width;
+        }
+        self.sidebar_width = self
+            .sidebar_width
+            .clamp(*Self::SIDEBAR_RANGE.start(), *Self::SIDEBAR_RANGE.end());
+        self.details_width = self
+            .details_width
+            .clamp(*Self::DETAILS_RANGE.start(), *Self::DETAILS_RANGE.end());
+    }
+}
+
+impl Default for UiConfig {
+    fn default() -> Self {
+        Self {
+            sidebar_open: true,
+            sidebar_width: 260.0,
+            details_width: 392.0,
+        }
+    }
+}
+
 /// The whole configuration file.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -285,6 +332,7 @@ pub struct AppConfig {
     pub storage: StorageConfig,
     pub network: NetworkConfig,
     pub ai: crate::ai::AiSettings,
+    pub ui: UiConfig,
 }
 
 impl Default for AppConfig {
@@ -298,6 +346,7 @@ impl Default for AppConfig {
             storage: StorageConfig::default(),
             network: NetworkConfig::default(),
             ai: crate::ai::AiSettings::default(),
+            ui: UiConfig::default(),
         }
     }
 }
@@ -388,6 +437,7 @@ impl AppConfig {
             self.sync.interval_minutes = 30;
         }
         self.ai.normalize();
+        self.ui.normalize();
         if let Some(remote) = self.sync.remote.as_deref() {
             self.sync.remote = Some(normalize_remote(remote));
             if let Some(remote) = self.sync.remote.as_deref() {
@@ -575,6 +625,26 @@ mod tests {
         assert_ne!(a, b);
         assert_eq!(a.len(), 48);
         assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn ui_preferences_default_clamp_and_round_trip() {
+        // Old files without the section keep the defaults.
+        let config: AppConfig = serde_json::from_str(r#"{"schemaVersion":3}"#).unwrap();
+        assert_eq!(config.ui, UiConfig::default());
+
+        let mut ui = UiConfig {
+            sidebar_open: false,
+            sidebar_width: 10.0,
+            details_width: 9999.0,
+        };
+        ui.normalize();
+        assert_eq!(ui.sidebar_width, *UiConfig::SIDEBAR_RANGE.start());
+        assert_eq!(ui.details_width, *UiConfig::DETAILS_RANGE.end());
+
+        let json = serde_json::to_string(&ui).unwrap();
+        let back: UiConfig = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, ui);
     }
 
     #[test]

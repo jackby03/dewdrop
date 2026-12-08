@@ -8,7 +8,7 @@
   "properties": {
     "schemaVersion": {
       "type": "integer",
-      "const": 2
+      "const": 3
     },
     "libraryDir": {
       "type": "string",
@@ -79,6 +79,30 @@
         "userAgent": { "type": "string" },
         "timeoutSecs": { "type": "integer", "minimum": 5, "maximum": 120 },
         "offline": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "ai": {
+      "type": "object",
+      "description": "Asistente de IA opcional. La clave se guarda aquí, nunca en la biblioteca.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "provider": { "type": "string", "enum": ["open-code-go", "open-ai-compatible"] },
+        "baseUrl": { "type": "string" },
+        "apiKey": { "type": "string" },
+        "model": { "type": "string" },
+        "maxItems": { "type": "integer", "minimum": 5, "maximum": 200 },
+        "temperature": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "ui": {
+      "type": "object",
+      "description": "Preferencias visuales de la ventana (no afectan a la biblioteca ni a la API).",
+      "properties": {
+        "sidebarOpen": { "type": "boolean" },
+        "sidebarWidth": { "type": "number", "minimum": 220, "maximum": 360 },
+        "detailsWidth": { "type": "number", "minimum": 320, "maximum": 620 }
       },
       "additionalProperties": false
     }
