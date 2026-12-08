@@ -7,7 +7,7 @@ use egui::{
 };
 
 use crate::app::{Action, DewdropApp, DragItem, View};
-use crate::theme::Look;
+use crate::theme::{Look, RADIUS_MEDIUM, RADIUS_SMALL};
 use crate::ui::{hairline, primary_button, section_label, truncate};
 
 /// Draw the whole sidebar.
@@ -20,14 +20,13 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
     ui.horizontal(|ui| {
         ui.label(
             RichText::new("Dewdrop")
-                .font(FontId::proportional(19.0))
-                .strong()
+                .font(FontId::new(20.0, crate::fonts::serif_family()))
                 .color(palette.accent),
         );
         ui.add_space(2.0);
         egui::Frame::NONE
             .fill(palette.paper)
-            .corner_radius(CornerRadius::same(5))
+            .corner_radius(CornerRadius::same(RADIUS_SMALL))
             .inner_margin(Margin::symmetric(5, 1))
             .show(ui, |ui| {
                 ui.label(
@@ -52,7 +51,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
     let focus = app.consume_focus_search();
     let search = egui::Frame::NONE
         .fill(palette.paper)
-        .corner_radius(CornerRadius::same(9))
+        .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
         .stroke(Stroke::new(1.0, palette.line))
         .inner_margin(Margin::symmetric(9, 5))
         .show(ui, |ui| {
@@ -99,7 +98,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
                 "All",
                 count_all(app),
                 matches!(app.view, View::All),
-                None,
+                View::All,
                 &mut actions,
             );
             let unsorted_drop = nav_row(
@@ -108,7 +107,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
                 "Unsorted",
                 app.stats.unsorted,
                 matches!(app.view, View::Unsorted),
-                None,
+                View::Unsorted,
                 &mut actions,
             );
             if let Some(item) = unsorted_drop.dnd_release_payload::<DragItem>() {
@@ -130,7 +129,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
                 "Favorites",
                 app.stats.favorites,
                 matches!(app.view, View::Favorites),
-                None,
+                View::Favorites,
                 &mut actions,
             );
             nav_row(
@@ -139,7 +138,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
                 "Highlights",
                 app.stats.highlights,
                 matches!(app.view, View::Highlights),
-                None,
+                View::Highlights,
                 &mut actions,
             );
             nav_row(
@@ -148,7 +147,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
                 "Trash",
                 app.stats.trashed,
                 matches!(app.view, View::Trash),
-                None,
+                View::Trash,
                 &mut actions,
             );
 
@@ -173,11 +172,11 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
                         actions.push(Action::NewCollection);
                     }
                     ui.menu_button(RichText::new("…").color(palette.ink_faint), |ui| {
-                        if ui.button("Expandir todo").clicked() {
+                        if ui.button("Expand all").clicked() {
                             actions.push(Action::ExpandAll);
                             ui.close();
                         }
-                        if ui.button("Contraer todo").clicked() {
+                        if ui.button("Collapse all").clicked() {
                             actions.push(Action::CollapseAll);
                             ui.close();
                         }
@@ -187,8 +186,11 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
             let header = ui.allocate_response(vec2(ui.available_width(), 4.0), Sense::hover());
             if header.dnd_hover_payload::<DragItem>().is_some() {
                 let rect = header.rect.expand2(vec2(0.0, 3.0));
-                ui.painter()
-                    .rect_filled(rect, CornerRadius::same(3), palette.accent_soft);
+                ui.painter().rect_filled(
+                    rect,
+                    CornerRadius::same(RADIUS_SMALL),
+                    palette.accent_soft,
+                );
             }
             if let Some(item) = header.dnd_release_payload::<DragItem>() {
                 match &*item {
@@ -230,7 +232,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
             };
             if app.tags.is_empty() {
                 ui.label(
-                    RichText::new("Sin etiquetas")
+                    RichText::new("No tags yet")
                         .font(look.ui_small.clone())
                         .color(palette.ink_faint),
                 );
@@ -249,9 +251,9 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
             }
             if app.tags.len() > 12 {
                 let label = if app.show_tags_all {
-                    "Ver menos".to_string()
+                    "Show less".to_string()
                 } else {
-                    format!("Ver las {} etiquetas", app.tags.len())
+                    format!("Show all {} tags", app.tags.len())
                 };
                 if ui
                     .add(
@@ -283,13 +285,13 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
             palette.ok
         };
         let text = if !sync.git_available {
-            "Git no disponible".to_string()
+            "Git unavailable".to_string()
         } else if !sync.has_remote {
-            "Solo local".to_string()
+            "Local only".to_string()
         } else if !sync.conflicts.is_empty() {
-            format!("{} conflictos", sync.conflicts.len())
+            format!("{} conflicts", sync.conflicts.len())
         } else if sync.pending_changes > 0 || sync.ahead > 0 {
-            "Cambios pendientes".to_string()
+            "Pending changes".to_string()
         } else {
             "Synced".to_string()
         };
@@ -313,8 +315,8 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
     ui.horizontal(|ui| {
         for (label, action) in [
             ("Settings", Action::OpenSettings),
-            ("IA", Action::OpenAi),
-            ("Duplicados", Action::OpenDuplicates),
+            ("AI", Action::OpenAi),
+            ("Duplicates", Action::OpenDuplicates),
         ] {
             if ui
                 .add(
@@ -350,7 +352,7 @@ fn nav_row(
     label: &str,
     count: usize,
     active: bool,
-    color: Option<Color32>,
+    target: View,
     actions: &mut Vec<Action>,
 ) -> egui::Response {
     let palette = look.palette;
@@ -359,14 +361,10 @@ fn nav_row(
     let hovered = response.hovered();
     if active {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(7), palette.accent_soft);
+            .rect_filled(rect, CornerRadius::same(RADIUS_MEDIUM), palette.accent_soft);
     } else if hovered {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(7), palette.paper);
-    }
-    if let Some(color) = color {
-        ui.painter()
-            .circle_filled(egui::pos2(rect.left() + 10.0, rect.center().y), 3.2, color);
+            .rect_filled(rect, CornerRadius::same(RADIUS_MEDIUM), palette.paper);
     }
     ui.painter().text(
         egui::pos2(rect.left() + 14.0, rect.center().y),
@@ -383,15 +381,7 @@ fn nav_row(
         palette.ink_faint,
     );
     if response.clicked() {
-        let view = match label {
-            "Todos" => View::All,
-            "Sin clasificar" => View::Unsorted,
-            "Favoritos" => View::Favorites,
-            "Highlights" => View::Highlights,
-            "Papelera" => View::Trash,
-            _ => View::All,
-        };
-        actions.push(Action::SetView(view));
+        actions.push(Action::SetView(target));
     }
     if hovered {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
@@ -405,10 +395,10 @@ fn tag_row(ui: &mut Ui, look: &Look, tag: &str, count: usize, active: bool) -> e
     let (rect, response) = ui.allocate_exact_size(vec2(width, 24.0), Sense::click());
     if active {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(6), palette.accent_soft);
+            .rect_filled(rect, CornerRadius::same(RADIUS_MEDIUM), palette.accent_soft);
     } else if response.hovered() {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(6), palette.paper);
+            .rect_filled(rect, CornerRadius::same(RADIUS_MEDIUM), palette.paper);
     }
     ui.painter().text(
         egui::pos2(rect.left() + 14.0, rect.center().y),
@@ -453,15 +443,15 @@ fn collection_row(
 
     if active {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(6), palette.accent_soft);
+            .rect_filled(rect, CornerRadius::same(RADIUS_MEDIUM), palette.accent_soft);
     } else if hovered {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(6), palette.paper);
+            .rect_filled(rect, CornerRadius::same(RADIUS_MEDIUM), palette.paper);
     }
     if drop_hover {
         ui.painter().rect_stroke(
             rect.shrink(1.0),
-            CornerRadius::same(6),
+            CornerRadius::same(RADIUS_MEDIUM),
             Stroke::new(1.5, palette.accent),
             egui::StrokeKind::Inside,
         );
@@ -549,7 +539,7 @@ fn collection_row(
         ui.set_min_width(210.0);
         ui.label(RichText::new(&title).strong().color(palette.ink));
         ui.separator();
-        if ui.button("Abrir").clicked() {
+        if ui.button("Open").clicked() {
             actions.push(Action::SetView(View::Collection(id.clone())));
             ui.close();
         }
@@ -568,15 +558,15 @@ fn collection_row(
             });
             ui.close();
         }
-        ui.menu_button("Ordenar", |ui| {
-            if ui.button("Subir").clicked() {
+        ui.menu_button("Sort", |ui| {
+            if ui.button("Move up").clicked() {
                 actions.push(Action::ReorderCollection {
                     id: id.clone(),
                     delta: -1,
                 });
                 ui.close();
             }
-            if ui.button("Bajar").clicked() {
+            if ui.button("Move down").clicked() {
                 actions.push(Action::ReorderCollection {
                     id: id.clone(),
                     delta: 1,
@@ -599,7 +589,7 @@ fn collection_row(
                     response.on_hover_text(color.0);
                 }
             });
-            if ui.button("Sin color").clicked() {
+            if ui.button("No color").clicked() {
                 actions.push(Action::SetCollectionColor {
                     id: id.clone(),
                     color: None,

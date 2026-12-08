@@ -46,11 +46,11 @@ impl View {
     /// Simple label; collections and tags need their own name.
     pub fn label(&self) -> String {
         match self {
-            View::All => "Todos".to_string(),
-            View::Unsorted => "Sin clasificar".to_string(),
-            View::Favorites => "Favoritos".to_string(),
+            View::All => "All".to_string(),
+            View::Unsorted => "Unsorted".to_string(),
+            View::Favorites => "Favorites".to_string(),
             View::Highlights => "Highlights".to_string(),
-            View::Trash => "Papelera".to_string(),
+            View::Trash => "Trash".to_string(),
             View::Collection(id) => format!("Collection {id}"),
             View::Tag(tag) => format!("#{tag}"),
             View::Domain(domain) => domain.clone(),
@@ -119,7 +119,7 @@ impl SortKey {
     pub fn label(self) -> &'static str {
         match self {
             SortKey::Relevance => "Relevancia",
-            SortKey::Saved => "Fecha de guardado",
+            SortKey::Saved => "Date saved",
             SortKey::Title => "Title",
             SortKey::Domain => "Dominio",
         }
@@ -129,7 +129,7 @@ impl SortKey {
     pub fn short_label(self) -> &'static str {
         match self {
             SortKey::Relevance => "Relevancia",
-            SortKey::Saved => "Fecha",
+            SortKey::Saved => "Date",
             SortKey::Title => "Title",
             SortKey::Domain => "Dominio",
         }
@@ -170,7 +170,7 @@ impl SettingsTab {
     /// Tab label.
     pub fn label(self) -> &'static str {
         match self {
-            SettingsTab::Library => "Biblioteca",
+            SettingsTab::Library => "Library",
             SettingsTab::Api => "API local",
             SettingsTab::Sync => "Sync",
             SettingsTab::Ai => "Asistente IA",
@@ -253,6 +253,7 @@ pub enum Action {
     SelectAll,
     ClearSelection,
     ToggleDetails,
+    ToggleSidebar,
     OpenHighlight(String),
 
     // Collections
@@ -461,6 +462,7 @@ pub struct DewdropApp {
     pub(crate) sort_desc: bool,
     pub(crate) page: usize,
     pub(crate) show_details: bool,
+    pub(crate) sidebar_open: bool,
     pub(crate) show_tags_all: bool,
     pub(crate) expanded: BTreeSet<String>,
 
@@ -587,6 +589,7 @@ impl DewdropApp {
             sort_desc: true,
             page: 1,
             show_details: true,
+            sidebar_open: true,
             show_tags_all: false,
             expanded: BTreeSet::new(),
             hits: Vec::new(),
@@ -1065,9 +1068,7 @@ impl DewdropApp {
             Action::FolderFromTags => {
                 match self.with_service(|service| service.folder_from_tags()) {
                     Ok(moved) => {
-                        self.note(format!(
-                            "{moved} marcadores organizados con su primera etiqueta"
-                        ));
+                        self.note(format!("{moved} bookmarks organized by their first tag"));
                         self.reload_all();
                     }
                     Err(err) => self.note_error(err),
@@ -1096,6 +1097,7 @@ impl DewdropApp {
                 self.anchor = None;
             }
             Action::ToggleDetails => self.show_details = !self.show_details,
+            Action::ToggleSidebar => self.sidebar_open = !self.sidebar_open,
             Action::OpenHighlight(article_id) => {
                 self.view = View::All;
                 self.page = 1;
@@ -1201,7 +1203,7 @@ impl DewdropApp {
                         if let Some(parent) = &collection.parent_id {
                             self.expanded.insert(parent.clone());
                         }
-                        self.note(format!("«{}» movida de sitio", collection.title));
+                        self.note(format!("“{}” moved", collection.title));
                         self.reload_collections();
                         self.reload_hits();
                     }
@@ -1240,8 +1242,8 @@ impl DewdropApp {
                     .as_deref()
                     .and_then(|id| self.collections.get(id))
                     .map(|collection| collection.title.clone())
-                    .unwrap_or_else(|| "Sin clasificar".to_string());
-                self.note(format!("{moved} marcador(es) movidos a «{name}»"));
+                    .unwrap_or_else(|| "Unsorted".to_string());
+                self.note(format!("{moved} bookmark(s) moved to “{name}”"));
                 self.reload_all();
             }
             Action::TagSelection(tag) => {
@@ -1289,7 +1291,7 @@ impl DewdropApp {
                 self.note(if favorite {
                     "Marcados como favoritos"
                 } else {
-                    "Quitados de favoritos"
+                    "Removed from favorites"
                 });
                 self.reload_all();
             }
@@ -1303,7 +1305,7 @@ impl DewdropApp {
                 }
                 self.selected_ids.clear();
                 self.anchor = None;
-                self.note(format!("{trashed} marcador(es) movidos a la papelera"));
+                self.note(format!("{trashed} bookmark(s) moved to trash"));
                 self.reload_all();
             }
             Action::AskDeleteBookmarks(ids) => self.confirm = Some(Confirm::DeleteBookmarks(ids)),
@@ -1322,12 +1324,12 @@ impl DewdropApp {
                     self.selected = None;
                     self.reader.clear();
                 }
-                self.note(format!("{removed} marcador(es) eliminados definitivamente"));
+                self.note(format!("{removed} bookmark(s) permanently deleted"));
                 self.reload_all();
             }
             Action::Restore(id) => match self.with_service(|service| service.restore(&id)) {
                 Ok(_) => {
-                    self.note("Marcador restaurado");
+                    self.note("Bookmark restored");
                     self.reload_all();
                 }
                 Err(err) => self.note_error(err),
@@ -1337,9 +1339,9 @@ impl DewdropApp {
                 match result {
                     Ok(article) => {
                         self.note(if article.favorite {
-                            "Marcado como favorito"
+                            "Marked as favorite"
                         } else {
-                            "Quitado de favoritos"
+                            "Removed from favorites"
                         });
                         self.after_metadata_change(&id);
                     }
@@ -1358,9 +1360,9 @@ impl DewdropApp {
                         match self.with_service(|service| service.set_status(&id, target)) {
                             Ok(_) => {
                                 self.note(if target == Status::Archived {
-                                    "Marcador archivado"
+                                    "Bookmark archived"
                                 } else {
-                                    "Marcador desarchivado"
+                                    "Bookmark unarchived"
                                 });
                                 self.after_metadata_change(&id);
                             }
@@ -1372,7 +1374,7 @@ impl DewdropApp {
             }
             Action::Trash(id) => match self.with_service(|service| service.trash(&id)) {
                 Ok(_) => {
-                    self.note("Marcador movido a la papelera");
+                    self.note("Bookmark moved to trash");
                     self.selected_ids.remove(&id);
                     self.reload_all();
                 }
@@ -1498,7 +1500,7 @@ impl DewdropApp {
                         stored.meta = article;
                     }
                     self.textures.clear();
-                    self.note("Portada quitada");
+                    self.note("Cover removed");
                 }
                 Err(err) => self.note_error(err),
             },
@@ -1620,7 +1622,7 @@ impl DewdropApp {
                     self.selected = None;
                     self.selected_ids.clear();
                     self.reader.clear();
-                    self.note(format!("Papelera vaciada: {removed} marcador(es) borrados"));
+                    self.note(format!("Trash emptied: {removed} bookmark(s) deleted"));
                     self.reload_all();
                 }
                 Err(err) => self.note_error(err),
@@ -1630,7 +1632,7 @@ impl DewdropApp {
 
             Action::OpenUrl(url) => open_external(&url),
             Action::CopyText(text) => {
-                self.note("Texto copiado al portapapeles");
+                self.note("Text copied to the clipboard");
                 self.pending_copy_text = Some(text);
             }
             Action::Sync => {
@@ -1682,7 +1684,7 @@ impl DewdropApp {
                 favorite,
             } => {
                 if url.trim().is_empty() {
-                    self.add_message = Some(("Escribe una URL".to_string(), true));
+                    self.add_message = Some(("Type a URL".to_string(), true));
                     return;
                 }
                 let request = SaveRequest {
@@ -1738,10 +1740,7 @@ impl DewdropApp {
             }
             Action::RefreshProfiles => {
                 self.profiles = self.with_service(|service| service.browser_profiles());
-                self.note(format!(
-                    "{} perfiles de navegador encontrados",
-                    self.profiles.len()
-                ));
+                self.note(format!("{} browser profiles found", self.profiles.len()));
             }
             Action::ImportRaindrop(path) => {
                 self.spawn(move |service| Message::Imported(service.import_raindrop(&path, false)));
@@ -1769,7 +1768,7 @@ impl DewdropApp {
             Action::OpenFolder(path) => open_folder(&path),
             Action::Refresh => {
                 self.reload_all();
-                self.note("Biblioteca recargada desde los ficheros");
+                self.note("Library reloaded from files");
             }
 
             Action::OpenDuplicates => {
@@ -1798,8 +1797,7 @@ impl DewdropApp {
                     self.show_settings = true;
                     self.settings_tab = SettingsTab::Ai;
                     self.settings_message = Some((
-                        "Configura el proveedor, la clave y el modelo para usar el asistente."
-                            .to_string(),
+                        "Configure the provider, key and model to use the assistant.".to_string(),
                         true,
                     ));
                     return;
@@ -1982,7 +1980,7 @@ impl DewdropApp {
                     self.look = theme::apply(&ctx, theme_for(self.config.reading.theme));
                     ctx.request_repaint();
                 }
-                self.settings_message = Some(("Ajustes guardados".to_string(), false));
+                self.settings_message = Some(("Settings saved".to_string(), false));
             }
             Err(err) => self.settings_message = Some((err.to_string(), true)),
         }
@@ -2033,9 +2031,9 @@ impl DewdropApp {
                                     "Saved link \"{title}\" without extracted content"
                                 ));
                             } else if outcome.already_existed {
-                                self.note(format!("«{title}» actualizado"));
+                                self.note(format!("“{title}” updated"));
                             } else {
-                                self.note(format!("«{title}» guardado"));
+                                self.note(format!("“{title}” saved"));
                             }
                             self.add_open = false;
                             self.add_url.clear();
@@ -2084,7 +2082,7 @@ impl DewdropApp {
                 },
                 Message::Imported(result) => match result {
                     Ok(summary) => {
-                        let mut parts = vec![format!("{} marcadores", summary.imported)];
+                        let mut parts = vec![format!("{} bookmarks", summary.imported)];
                         if summary.collections > 0 {
                             parts.push(format!("{} colecciones", summary.collections));
                         }
@@ -2126,7 +2124,7 @@ impl DewdropApp {
                     match result {
                         Ok(report) => {
                             self.note(format!(
-                                "IA aplicada: {} marcadores ({} carpetas, {} etiquetas)",
+                                "AI applied: {} bookmarks ({} collections, {} tags)",
                                 report.updated, report.folders, report.tags
                             ));
                             self.ai_plan = None;
@@ -2148,7 +2146,7 @@ impl DewdropApp {
                 Message::BrowserImported(result) => match result {
                     Ok(summary) => {
                         self.note(format!(
-                            "Importados {} marcadores ({} ya estaban)",
+                            "Imported {} bookmarks ({} already existed)",
                             summary.imported, summary.skipped
                         ));
                         self.reload_all();
@@ -2400,7 +2398,7 @@ impl DewdropApp {
             if let Some(path) = self.pending_screenshot_path.take()
                 && let Err(err) = save_screenshot(&path, &image)
             {
-                eprintln!("no se pudo guardar la captura: {err}");
+                eprintln!("could not save the screenshot: {err}");
             }
             self.close_at_frame = Some(self.frames + 2);
         }
@@ -2452,14 +2450,15 @@ impl eframe::App for DewdropApp {
             });
 
         egui::SidePanel::left("sidebar")
-            .resizable(false)
-            .exact_width(252.0)
+            .resizable(true)
+            .default_width(260.0)
+            .width_range(220.0..=360.0)
             .frame(
                 egui::Frame::NONE
                     .fill(paper_alt)
                     .inner_margin(egui::Margin::symmetric(12, 12)),
             )
-            .show(ctx, |ui| {
+            .show_animated(ctx, self.sidebar_open, |ui| {
                 ui::sidebar(ui, self);
             });
 
@@ -2490,6 +2489,13 @@ impl eframe::App for DewdropApp {
 
         ui::dialogs(ctx, self);
 
+        if self.screenshot.is_some()
+            || self.pending_screenshot_path.is_some()
+            || self.close_at_frame.is_some()
+        {
+            // Screenshot mode must advance frames even when the UI is idle.
+            ctx.request_repaint();
+        }
         if self.jobs > 0 {
             ctx.request_repaint_after(Duration::from_millis(120));
         }
@@ -2770,7 +2776,7 @@ pub(crate) fn open_external(url: &str) {
         std::process::Command::new("xdg-open").arg(url).spawn()
     };
     if let Err(err) = result {
-        log::warn!("no se pudo abrir {url}: {err}");
+        log::warn!("could not open {url}: {err}");
     }
 }
 
@@ -2784,7 +2790,7 @@ pub(crate) fn open_folder(path: &Path) {
         std::process::Command::new("xdg-open").arg(path).spawn()
     };
     if let Err(err) = result {
-        log::warn!("no se pudo abrir {}: {err}", path.display());
+        log::warn!("could not open {}: {err}", path.display());
     }
 }
 
@@ -2813,9 +2819,9 @@ mod tests {
 
     #[test]
     fn view_labels_are_stable() {
-        assert_eq!(View::All.label(), "Todos");
-        assert_eq!(View::Unsorted.label(), "Sin clasificar");
-        assert_eq!(View::Favorites.label(), "Favoritos");
+        assert_eq!(View::All.label(), "All");
+        assert_eq!(View::Unsorted.label(), "Unsorted");
+        assert_eq!(View::Favorites.label(), "Favorites");
         assert_eq!(View::Tag("rust".into()).label(), "#rust");
         assert!(View::Trash.is_trash());
         assert!(!View::All.is_trash());

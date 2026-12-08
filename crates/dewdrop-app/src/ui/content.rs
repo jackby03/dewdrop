@@ -7,7 +7,7 @@ use egui::{
 };
 
 use crate::app::{Action, DewdropApp, DragItem, SortKey, View, ViewMode};
-use crate::theme::Look;
+use crate::theme::{Look, RADIUS_LARGE, RADIUS_MEDIUM, RADIUS_SMALL};
 use crate::ui::{
     chip, domain_color, ghost_button, hairline, initial, paint_placeholder, paint_texture, plural,
     primary_button, truncate, url_host,
@@ -70,21 +70,26 @@ fn header(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut Vec<Acti
     ui.add_space(10.0);
     ui.horizontal(|ui| {
         ui.set_width(ui.available_width());
+        if ghost_button(ui, "☰", look)
+            .on_hover_text("Toggle sidebar")
+            .clicked()
+        {
+            actions.push(Action::ToggleSidebar);
+        }
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             let title = truncate(&app.view_title(), 52);
             ui.label(
                 RichText::new(title)
-                    .font(FontId::proportional(22.0))
-                    .strong()
+                    .font(look.heading_large.clone())
                     .color(palette.ink),
             );
             let total = app.view_count();
             let loaded = app.hits.len();
             let summary = if loaded < total {
-                format!("{} de {}", plural(loaded, "marcador", "marcadores"), total)
+                format!("{} of {}", plural(loaded, "bookmark", "bookmarks"), total)
             } else {
-                plural(total, "marcador", "marcadores")
+                plural(total, "bookmark", "bookmarks")
             };
             ui.label(
                 RichText::new(summary)
@@ -129,9 +134,9 @@ fn sort_menu(ui: &mut Ui, app: &DewdropApp, look: &Look, actions: &mut Vec<Actio
         ui.separator();
         if ui
             .button(if app.sort_desc {
-                "Orden ascendente"
+                "Ascending order"
             } else {
-                "Orden descendente"
+                "Descending order"
             })
             .clicked()
         {
@@ -150,7 +155,7 @@ fn filters(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut Vec<Act
     }
     ui.horizontal_wrapped(|ui| {
         if !query.trim().is_empty() {
-            let label = format!("Buscar: {}", truncate(&query, 42));
+            let label = format!("Search: {}", truncate(&query, 42));
             if chip(ui, &label, look, true)
                 .on_hover_text("Clear search")
                 .clicked()
@@ -171,7 +176,7 @@ fn filters(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut Vec<Act
             }
             View::Collection(_) => {
                 ui.label(
-                    RichText::new("Incluye subcolecciones")
+                    RichText::new("Includes subcollections")
                         .font(look.ui_small.clone())
                         .color(palette.ink_faint),
                 );
@@ -187,13 +192,13 @@ fn selection_bar(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut V
     let count = app.selected_ids.len();
     egui::Frame::NONE
         .fill(palette.accent_soft)
-        .corner_radius(CornerRadius::same(9))
+        .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
         .inner_margin(Margin::symmetric(10, 6))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new(format!("{count} seleccionados"))
+                    RichText::new(format!("{count} selected"))
                         .font(look.ui_small.clone())
                         .strong()
                         .color(palette.accent),
@@ -201,7 +206,7 @@ fn selection_bar(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut V
                 ui.add_space(6.0);
                 ui.menu_button("Move to…", |ui| {
                     ui.set_min_width(220.0);
-                    if ui.button("Sin clasificar").clicked() {
+                    if ui.button("Unsorted").clicked() {
                         actions.push(Action::MoveSelection(None));
                         ui.close();
                     }
@@ -217,7 +222,7 @@ fn selection_bar(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut V
                     ui.set_min_width(220.0);
                     let response = ui.add(
                         TextEdit::singleline(&mut app.batch_tag)
-                            .hint_text("etiqueta")
+                            .hint_text("tag")
                             .desired_width(200.0),
                     );
                     let submitted = response.lost_focus()
@@ -248,7 +253,7 @@ fn selection_bar(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut V
                     actions.push(Action::TrashSelection);
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("Deseleccionar").clicked() {
+                    if ui.button("Clear selection").clicked() {
                         actions.push(Action::ClearSelection);
                     }
                 });
@@ -273,15 +278,15 @@ fn list_row(
 
     if selected {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(8), palette.accent_soft);
+            .rect_filled(rect, CornerRadius::same(RADIUS_MEDIUM), palette.accent_soft);
         ui.painter().rect_filled(
             egui::Rect::from_min_size(rect.left_top(), vec2(3.0, rect.height())),
-            CornerRadius::same(2),
+            CornerRadius::same(RADIUS_SMALL),
             palette.accent,
         );
     } else if hovered {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(8), palette.paper_alt);
+            .rect_filled(rect, CornerRadius::same(RADIUS_MEDIUM), palette.paper_alt);
     }
 
     let thumb = egui::Rect::from_min_size(rect.left_top() + vec2(10.0, 11.0), vec2(40.0, 40.0));
@@ -318,10 +323,10 @@ fn list_row(
         meta.push(tags.join(" "));
     }
     if hit.trashed {
-        meta.push("en papelera".to_string());
+        meta.push("in trash".to_string());
     }
     if hit.status == dewdrop_core::Status::Archived {
-        meta.push("archivado".to_string());
+        meta.push("archived".to_string());
     }
     let meta = truncate(&meta.join("  ·  "), (text_width / 6.2) as usize);
     ui.painter().text(
@@ -356,7 +361,7 @@ fn list_row(
         let marker = egui::pos2(rect.right() - 62.0, rect.center().y);
         ui.painter().rect_filled(
             egui::Rect::from_center_size(marker, vec2(9.0, 4.0)),
-            CornerRadius::same(2),
+            CornerRadius::same(RADIUS_SMALL),
             Color32::from_rgb(0xf2, 0xd0, 0x4c),
         );
         ui.painter().text(
@@ -388,10 +393,10 @@ fn simple_row(
     let (rect, response) = ui.allocate_exact_size(vec2(width, 27.0), Sense::click_and_drag());
     if selected {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(5), palette.accent_soft);
+            .rect_filled(rect, CornerRadius::same(RADIUS_SMALL), palette.accent_soft);
     } else if response.hovered() {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(5), palette.paper_alt);
+            .rect_filled(rect, CornerRadius::same(RADIUS_SMALL), palette.paper_alt);
     }
     let title = if hit.title.trim().is_empty() {
         hit.url.as_str()
@@ -452,15 +457,18 @@ fn grid(
             let (rect, response) =
                 ui.allocate_exact_size(vec2(card_width, 184.0), Sense::click_and_drag());
             if selected {
-                ui.painter()
-                    .rect_filled(rect, CornerRadius::same(10), palette.accent_soft);
+                ui.painter().rect_filled(
+                    rect,
+                    CornerRadius::same(RADIUS_LARGE),
+                    palette.accent_soft,
+                );
             } else if response.hovered() {
                 ui.painter()
-                    .rect_filled(rect, CornerRadius::same(10), palette.paper_alt);
+                    .rect_filled(rect, CornerRadius::same(RADIUS_LARGE), palette.paper_alt);
             } else {
                 ui.painter().rect_stroke(
                     rect,
-                    CornerRadius::same(10),
+                    CornerRadius::same(RADIUS_LARGE),
                     Stroke::new(1.0, palette.line),
                     egui::StrokeKind::Inside,
                 );
@@ -594,17 +602,17 @@ fn context_menu(
             actions.push(Action::OpenUrl(hit.url.clone()));
             ui.close();
         }
-        if ui.button("Ver detalle").clicked() {
+        if ui.button("Show details").clicked() {
             actions.push(Action::Select(hit.id.clone()));
             ui.close();
         }
-        if ui.button("Copiar URL").clicked() {
+        if ui.button("Copy URL").clicked() {
             actions.push(Action::CopyText(hit.url.clone()));
             ui.close();
         }
         if ui
             .button(if hit.favorite {
-                "Quitar de favoritos"
+                "Remove from favorites"
             } else {
                 "Add to favorites"
             })
@@ -615,7 +623,7 @@ fn context_menu(
         }
         ui.menu_button("Move to", |ui| {
             ui.set_min_width(210.0);
-            if ui.button("Sin clasificar").clicked() {
+            if ui.button("Unsorted").clicked() {
                 actions.push(Action::MoveBookmarks(vec![hit.id.clone()], None));
                 ui.close();
             }
@@ -631,7 +639,7 @@ fn context_menu(
             }
         });
         if !app.view.is_trash() {
-            if ui.button("Archivar").clicked() {
+            if ui.button("Archive").clicked() {
                 actions.push(Action::Archive(hit.id.clone()));
                 ui.close();
             }
@@ -643,7 +651,7 @@ fn context_menu(
                 ui.close();
             }
         } else {
-            if ui.button("Restaurar").clicked() {
+            if ui.button("Restore").clicked() {
                 actions.push(Action::Restore(hit.id.clone()));
                 ui.close();
             }
@@ -666,7 +674,8 @@ fn cover_thumb(ui: &mut Ui, app: &mut DewdropApp, hit: &SearchHit, rect: egui::R
         return;
     }
     let color = domain_color(&hit.domain);
-    ui.painter().rect_filled(rect, CornerRadius::same(7), color);
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(RADIUS_MEDIUM), color);
     ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,
@@ -686,14 +695,14 @@ fn empty_state(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut Vec
     ui.vertical_centered(|ui| {
         if !app.query.trim().is_empty() {
             ui.label(
-                RichText::new("Sin resultados")
+                RichText::new("No results")
                     .font(FontId::proportional(20.0))
                     .strong()
                     .color(palette.ink),
             );
             ui.label(
                 RichText::new(format!(
-                    "No hay marcadores que coincidan con «{}».",
+                    "No bookmarks match “{}”.",
                     truncate(&app.query, 60)
                 ))
                 .font(look.ui.clone())
@@ -746,7 +755,7 @@ fn empty_state(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut Vec
             }
             View::Tag(tag) => {
                 ui.label(
-                    RichText::new(format!("Nada con #{tag}"))
+                    RichText::new(format!("Nothing with #{tag}"))
                         .font(FontId::proportional(21.0))
                         .strong()
                         .color(palette.ink),
@@ -759,7 +768,7 @@ fn empty_state(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut Vec
             }
             View::Domain(domain) => {
                 ui.label(
-                    RichText::new(format!("Nada de {domain}"))
+                    RichText::new(format!("Nothing from {domain}"))
                         .font(FontId::proportional(21.0))
                         .strong()
                         .color(palette.ink),
@@ -800,8 +809,8 @@ fn empty_state(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut Vec
                 );
                 ui.label(
                     RichText::new(
-                        "Guarda un enlace o importa tu biblioteca de Raindrop. \
-                         Nada sale de este ordenador.",
+                        "Save a link or import your Raindrop library. \
+                         Nothing leaves this computer.",
                     )
                     .font(look.ui.clone())
                     .color(palette.ink_soft),
@@ -811,13 +820,13 @@ fn empty_state(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut Vec
                     if primary_button(ui, "Add bookmark", look).clicked() {
                         actions.push(Action::OpenAdd);
                     }
-                    if ghost_button(ui, "Importar…", look).clicked() {
+                    if ghost_button(ui, "Import…", look).clicked() {
                         actions.push(Action::OpenDataSettings);
                     }
                 });
                 ui.add_space(18.0);
                 ui.label(
-                    RichText::new("Ctrl+K buscar · Ctrl+N nuevo · ? atajos")
+                    RichText::new("Ctrl+K search · Ctrl+N new · ? shortcuts")
                         .font(look.ui_small.clone())
                         .color(palette.ink_faint),
                 );
@@ -848,5 +857,5 @@ fn choices(collections: &dewdrop_core::CollectionTree) -> Vec<(dewdrop_core::Col
 
 /// Hint kept for the status bar.
 pub fn shortcut_hint() -> &'static str {
-    "Ctrl+K buscar · J/K navegar · X seleccionar · F favorito · E editar · Del papelera"
+    "Ctrl+K search · J/K navigate · X select · F favorite · E edit · Del trash"
 }

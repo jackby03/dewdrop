@@ -8,7 +8,7 @@ use egui::{
 };
 
 use crate::app::{Action, DewdropApp};
-use crate::theme::Look;
+use crate::theme::{Look, RADIUS_MEDIUM, RADIUS_SMALL};
 use crate::ui::{
     chip, ghost_button, hairline, highlight_color, paint_placeholder, paint_texture,
     primary_button, truncate, url_host,
@@ -64,28 +64,28 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                             &look,
                             meta.favorite,
                         )
-                        .on_hover_text("Favorito (F)")
+                        .on_hover_text("Favorite (F)")
                         .clicked()
                         {
                             actions.push(Action::ToggleFavorite(id.clone()));
                         }
-                        if small_action(ui, "Archivar", &look, archived)
-                            .on_hover_text("Archivar o desarchivar")
+                        if small_action(ui, "Archive", &look, archived)
+                            .on_hover_text("Archive or unarchive")
                             .clicked()
                         {
                             actions.push(Action::Archive(id.clone()));
                         }
                         if trashed {
-                            if small_action(ui, "Restaurar", &look, false).clicked() {
+                            if small_action(ui, "Restore", &look, false).clicked() {
                                 actions.push(Action::Restore(id.clone()));
                             }
-                        } else if small_action(ui, "Papelera", &look, false)
-                            .on_hover_text("Mover a la papelera (Del)")
+                        } else if small_action(ui, "Trash", &look, false)
+                            .on_hover_text("Move to trash (Del)")
                             .clicked()
                         {
                             actions.push(Action::Trash(id.clone()));
                         }
-                        if small_action(ui, "Abrir", &look, false).clicked() {
+                        if small_action(ui, "Open", &look, false).clicked() {
                             actions.push(Action::OpenUrl(meta.url.clone()));
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -100,7 +100,7 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                                     .stroke(Stroke::NONE)
                                     .min_size(vec2(24.0, 24.0)),
                                 )
-                                .on_hover_text("Ocultar el detalle")
+                                .on_hover_text("Hide details")
                                 .clicked()
                             {
                                 actions.push(Action::ToggleDetails);
@@ -111,16 +111,16 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                     if trashed {
                         egui::Frame::NONE
                             .fill(palette.accent_soft)
-                            .corner_radius(CornerRadius::same(8))
+                            .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
                             .inner_margin(Margin::symmetric(10, 7))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     ui.label(
-                                        RichText::new("En la papelera")
+                                        RichText::new("In trash")
                                             .font(look.ui_small.clone())
                                             .color(palette.accent),
                                     );
-                                    if ui.button("Restaurar").clicked() {
+                                    if ui.button("Restore").clicked() {
                                         actions.push(Action::Restore(id.clone()));
                                     }
                                     if ui
@@ -165,8 +165,7 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                         if ghost_button(ui, "Portada desde URL…", &look).clicked() {
                             actions.push(Action::OpenCoverDialog(id.clone()));
                         }
-                        if cover_path.is_some()
-                            && ghost_button(ui, "Quitar portada", &look).clicked()
+                        if cover_path.is_some() && ghost_button(ui, "Remove cover", &look).clicked()
                         {
                             actions.push(Action::ClearCover(id.clone()));
                         }
@@ -196,13 +195,13 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                             )
                             .sense(Sense::click()),
                         );
-                        if response.on_hover_text("Abrir en el navegador").clicked() {
+                        if response.on_hover_text("Open in browser").clicked() {
                             actions.push(Action::OpenUrl(meta.url.clone()));
                         }
                         if ui
                             .add(
                                 Button::new(
-                                    RichText::new("copiar")
+                                    RichText::new("copy")
                                         .font(FontId::proportional(10.5))
                                         .color(palette.ink_faint),
                                 )
@@ -217,16 +216,16 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
 
                     let mut info = vec![
                         url_host(&meta.url),
-                        format!("guardado el {saved}"),
+                        format!("saved on {saved}"),
                         meta.kind.label().to_string(),
                     ];
                     if let Some(minutes) = meta.reading_minutes
                         && minutes > 0
                     {
-                        info.push(format!("{minutes} min de lectura"));
+                        info.push(format!("{minutes} min read"));
                     }
                     if archived {
-                        info.push("archivado".to_string());
+                        info.push("archived".to_string());
                     }
                     ui.label(
                         RichText::new(info.join("  ·  "))
@@ -239,14 +238,14 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                         ui.add_space(2.0);
                         egui::Frame::NONE
                             .fill(palette.accent_soft)
-                            .corner_radius(CornerRadius::same(8))
+                            .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
                             .inner_margin(Margin::symmetric(8, 5))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    if primary_button(ui, "Guardar cambios", &look).clicked() {
+                                    if primary_button(ui, "Save changes", &look).clicked() {
                                         save = true;
                                     }
-                                    if ghost_button(ui, "Descartar", &look).clicked() {
+                                    if ghost_button(ui, "Discard", &look).clicked() {
                                         discard = true;
                                     }
                                     ui.label(
@@ -268,12 +267,12 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                             .margin(Margin::symmetric(8, 6)),
                     );
 
-                    field_label(ui, "Notas", &look);
+                    field_label(ui, "Notes", &look);
                     ui.add(
                         TextEdit::multiline(&mut app.reader.notes)
                             .desired_rows(3)
                             .desired_width(f32::INFINITY)
-                            .hint_text("Tus notas")
+                            .hint_text("Your notes")
                             .margin(Margin::symmetric(8, 6)),
                     );
 
@@ -286,7 +285,7 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                     collection_picker(ui, app, &look, &id, &mut actions);
 
                     // Tags.
-                    field_label(ui, "Etiquetas", &look);
+                    field_label(ui, "Tags", &look);
                     tags_editor(ui, app, &look, &id, &mut actions);
 
                     ui.add_space(6.0);
@@ -327,7 +326,7 @@ fn empty(ui: &mut Ui, look: &Look) {
     ui.add_space(80.0);
     ui.vertical_centered(|ui| {
         ui.label(
-            RichText::new("Elige un marcador")
+            RichText::new("Pick a bookmark")
                 .font(FontId::proportional(20.0))
                 .strong()
                 .color(look.palette.ink),
@@ -386,15 +385,12 @@ fn collection_picker(
     let selected = current
         .as_deref()
         .and_then(|collection| app.collections.path(collection).ok())
-        .unwrap_or_else(|| "Sin clasificar".to_string());
+        .unwrap_or_else(|| "Unsorted".to_string());
     egui::ComboBox::from_id_salt("detail-collection")
         .selected_text(RichText::new(selected).font(look.ui.clone()))
         .width(ui.available_width())
         .show_ui(ui, |ui| {
-            if ui
-                .selectable_label(current.is_none(), "Sin clasificar")
-                .clicked()
-            {
+            if ui.selectable_label(current.is_none(), "Unsorted").clicked() {
                 actions.push(Action::SetArticleCollection {
                     id: id.to_string(),
                     collection: None,
@@ -431,7 +427,7 @@ fn tags_editor(
         .unwrap_or_default();
     if tags.is_empty() {
         ui.label(
-            RichText::new("Sin etiquetas")
+            RichText::new("No tags")
                 .font(look.ui_small.clone())
                 .color(palette.ink_faint),
         );
@@ -439,7 +435,7 @@ fn tags_editor(
     ui.horizontal_wrapped(|ui| {
         for tag in &tags {
             if chip(ui, &format!("#{tag} ×"), look, true)
-                .on_hover_text("Quitar la etiqueta")
+                .on_hover_text("Remove tag")
                 .clicked()
             {
                 actions.push(Action::RemoveTag(id.to_string(), tag.clone()));
@@ -450,7 +446,7 @@ fn tags_editor(
         let response = ui.add(
             TextEdit::singleline(&mut app.reader.tags_draft)
                 .id(egui::Id::new(("tag-draft", id)))
-                .hint_text("nueva etiqueta")
+                .hint_text("new tag")
                 .desired_width(160.0)
                 .margin(Margin::symmetric(7, 4)),
         );
@@ -520,14 +516,14 @@ fn highlights_editor(
         }
         egui::Frame::NONE
             .fill(palette.paper_alt)
-            .corner_radius(CornerRadius::same(8))
+            .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
             .inner_margin(Margin::symmetric(9, 7))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     let bar = egui::Rect::from_min_size(ui.cursor().min, vec2(3.0, 52.0));
                     ui.painter().rect_filled(
                         bar,
-                        CornerRadius::same(2),
+                        CornerRadius::same(RADIUS_SMALL),
                         highlight_color(highlight.color),
                     );
                     ui.add_space(8.0);
@@ -555,7 +551,7 @@ fn highlights_editor(
                             if ui
                                 .add(
                                     Button::new(
-                                        RichText::new("Editar")
+                                        RichText::new("Edit")
                                             .font(FontId::proportional(10.5))
                                             .color(palette.ink_soft),
                                     )
@@ -572,7 +568,7 @@ fn highlights_editor(
                             if ui
                                 .add(
                                     Button::new(
-                                        RichText::new("Borrar")
+                                        RichText::new("Delete")
                                             .font(FontId::proportional(10.5))
                                             .color(palette.error),
                                     )
@@ -596,11 +592,11 @@ fn highlights_editor(
         ui.add_space(4.0);
         egui::Frame::NONE
             .fill(palette.paper_alt)
-            .corner_radius(CornerRadius::same(8))
+            .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
             .inner_margin(Margin::same(9))
             .show(ui, |ui| {
                 ui.label(
-                    RichText::new("Nuevo highlight")
+                    RichText::new("New highlight")
                         .font(look.ui_small.clone())
                         .strong()
                         .color(palette.ink),
@@ -609,20 +605,20 @@ fn highlights_editor(
                     TextEdit::multiline(&mut app.reader.highlight_text)
                         .desired_rows(2)
                         .desired_width(f32::INFINITY)
-                        .hint_text("Texto resaltado")
+                        .hint_text("Highlighted text")
                         .margin(Margin::symmetric(7, 5)),
                 );
                 ui.add(
                     TextEdit::singleline(&mut app.reader.highlight_note)
                         .desired_width(f32::INFINITY)
-                        .hint_text("Nota (opcional)")
+                        .hint_text("Note (optional)")
                         .margin(Margin::symmetric(7, 5)),
                 );
                 color_picker(ui, &mut app.reader.highlight_color);
                 ui.horizontal(|ui| {
                     let ready = !app.reader.highlight_text.trim().is_empty();
                     if ui
-                        .add_enabled(ready, egui::Button::new("Guardar highlight"))
+                        .add_enabled(ready, egui::Button::new("Save highlight"))
                         .clicked()
                     {
                         actions.push(Action::AddHighlight {
@@ -633,7 +629,7 @@ fn highlights_editor(
                         });
                         app.reader.adding_highlight = false;
                     }
-                    if ui.button("Cancelar").clicked() {
+                    if ui.button("Cancel").clicked() {
                         app.reader.adding_highlight = false;
                         app.reader.highlight_text.clear();
                         app.reader.highlight_note.clear();
@@ -656,7 +652,7 @@ fn edit_highlight(
     let palette = look.palette;
     egui::Frame::NONE
         .fill(palette.paper_alt)
-        .corner_radius(CornerRadius::same(8))
+        .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
         .inner_margin(Margin::same(9))
         .show(ui, |ui| {
             ui.add(
@@ -668,12 +664,12 @@ fn edit_highlight(
             ui.add(
                 TextEdit::singleline(&mut app.reader.edit_note)
                     .desired_width(f32::INFINITY)
-                    .hint_text("Nota")
+                    .hint_text("Note")
                     .margin(Margin::symmetric(7, 5)),
             );
             color_picker(ui, &mut app.reader.edit_color);
             ui.horizontal(|ui| {
-                if ui.button("Guardar").clicked() {
+                if ui.button("Save").clicked() {
                     actions.push(Action::UpdateHighlight {
                         article_id: article_id.to_string(),
                         highlight_id: highlight_id.to_string(),
@@ -682,7 +678,7 @@ fn edit_highlight(
                         color: app.reader.edit_color,
                     });
                 }
-                if ui.button("Cancelar").clicked() {
+                if ui.button("Cancel").clicked() {
                     actions.push(Action::CancelEditHighlight);
                 }
             });
@@ -735,12 +731,12 @@ fn metadata(
         parts.push(site.clone());
     }
     if let Some(words) = meta.word_count {
-        parts.push(format!("{words} palabras"));
+        parts.push(format!("{words} words"));
     }
     if let Some(folder) = &meta.folder
         && meta.collection_id.is_none()
     {
-        parts.push(format!("carpeta antigua: {folder}"));
+        parts.push(format!("legacy folder: {folder}"));
     }
     if !parts.is_empty() {
         ui.label(
@@ -750,8 +746,8 @@ fn metadata(
         );
     }
     ui.horizontal(|ui| {
-        if ghost_button(ui, "Ver contenido", look)
-            .on_hover_text("Abrir el Markdown guardado en el explorador de archivos")
+        if ghost_button(ui, "View content", look)
+            .on_hover_text("Open the saved Markdown in the file explorer")
             .clicked()
         {
             let path = app.article_dir(id);
@@ -759,11 +755,11 @@ fn metadata(
                 actions.push(Action::OpenFolder(path));
             }
         }
-        if ghost_button(ui, "Copiar URL", look).clicked() {
+        if ghost_button(ui, "Copy URL", look).clicked() {
             actions.push(Action::CopyText(meta.url.clone()));
         }
         ui.label(
-            RichText::new(format!("tipo: {}", kind_label(meta.kind)))
+            RichText::new(format!("type: {}", kind_label(meta.kind)))
                 .font(FontId::proportional(10.5))
                 .color(palette.ink_faint),
         );

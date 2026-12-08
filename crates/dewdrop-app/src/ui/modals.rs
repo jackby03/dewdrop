@@ -6,6 +6,7 @@ use egui::{
 };
 
 use crate::app::{Action, Confirm, DewdropApp};
+use crate::theme::{RADIUS_MEDIUM, RADIUS_MODAL};
 use crate::ui::{hairline, primary_button, settings, truncate};
 
 /// Draw every modal that may be open.
@@ -43,7 +44,7 @@ fn modal_frame(app: &DewdropApp) -> egui::Frame {
     let palette = app.look().palette;
     egui::Frame::NONE
         .fill(palette.card)
-        .corner_radius(CornerRadius::same(16))
+        .corner_radius(CornerRadius::same(RADIUS_MODAL))
         .inner_margin(Margin::same(22))
         .stroke(Stroke::new(1.0, palette.line))
 }
@@ -80,7 +81,7 @@ fn add_modal(ctx: &egui::Context, app: &mut DewdropApp) {
         .show(ctx, |ui| {
             ui.set_width(500.0);
             ui.spacing_mut().item_spacing.y = 9.0;
-            heading(ui, "Guardar un marcador", app);
+            heading(ui, "Save a bookmark", app);
             hint(
                 ui,
                 "The link and its metadata are saved to your local library; the page opens in your browser.",
@@ -91,7 +92,7 @@ fn add_modal(ctx: &egui::Context, app: &mut DewdropApp) {
             let response = ui.add(
                 TextEdit::singleline(&mut app.add_url)
                     .id(url_id)
-                    .hint_text("https://ejemplo.com/articulo")
+                    .hint_text("https://example.com/article")
                     .desired_width(f32::INFINITY)
                     .margin(Margin::symmetric(10, 8)),
             );
@@ -119,13 +120,13 @@ fn add_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                     .add_collection
                     .as_deref()
                     .and_then(|id| app.collections.path(id).ok())
-                    .unwrap_or_else(|| "Sin clasificar".to_string());
+                    .unwrap_or_else(|| "Unsorted".to_string());
                 egui::ComboBox::from_id_salt("add-collection")
                     .selected_text(selected)
                     .width(260.0)
                     .show_ui(ui, |ui| {
                         if ui
-                            .selectable_label(app.add_collection.is_none(), "Sin clasificar")
+                            .selectable_label(app.add_collection.is_none(), "Unsorted")
                             .clicked()
                         {
                             app.add_collection = None;
@@ -148,7 +149,7 @@ fn add_modal(ctx: &egui::Context, app: &mut DewdropApp) {
 
             ui.add(
                 TextEdit::singleline(&mut app.add_tags)
-                    .hint_text("etiquetas separadas por comas")
+                    .hint_text("comma-separated tags")
                     .desired_width(f32::INFINITY)
                     .margin(Margin::symmetric(10, 7)),
             );
@@ -160,7 +161,7 @@ fn add_modal(ctx: &egui::Context, app: &mut DewdropApp) {
             );
             ui.add(
                 TextEdit::multiline(&mut app.add_notes)
-                    .hint_text("Notas (opcional)")
+                    .hint_text("Notes (optional)")
                     .desired_rows(2)
                     .desired_width(f32::INFINITY)
                     .margin(Margin::symmetric(10, 7)),
@@ -180,15 +181,15 @@ fn add_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let save = ui.add_enabled(
                         !app.add_url.trim().is_empty(),
-                        Button::new(RichText::new("Guardar").color(Color32::WHITE))
+                        Button::new(RichText::new("Save").color(Color32::WHITE))
                             .fill(palette.accent)
-                            .corner_radius(CornerRadius::same(9))
+                            .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
                             .min_size(vec2(108.0, 32.0)),
                     );
                     if save.clicked() || (submit && !app.add_url.trim().is_empty()) {
                         submit = true;
                     }
-                    if ui.button("Cancelar").clicked() {
+                    if ui.button("Cancel").clicked() {
                         cancel = true;
                     }
                 });
@@ -257,7 +258,7 @@ fn collection_modal(ctx: &egui::Context, app: &mut DewdropApp) {
 
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("Dentro de")
+                    RichText::new("Inside")
                         .font(look.ui_small.clone())
                         .color(palette.ink_soft),
                 );
@@ -312,7 +313,7 @@ fn collection_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                         dialog.color = Some(hex.to_string());
                     }
                 }
-                if ui.button("Sin color").clicked() {
+                if ui.button("No color").clicked() {
                     dialog.color = None;
                 }
             });
@@ -328,18 +329,18 @@ fn collection_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                         .add_enabled(
                             ready,
                             Button::new(
-                                RichText::new(if editing { "Guardar" } else { "Crear" })
+                                RichText::new(if editing { "Save" } else { "Create" })
                                     .color(Color32::WHITE),
                             )
                             .fill(palette.accent)
-                            .corner_radius(CornerRadius::same(9))
+                            .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
                             .min_size(vec2(100.0, 32.0)),
                         )
                         .clicked()
                     {
                         save = true;
                     }
-                    if ui.button("Cancelar").clicked() {
+                    if ui.button("Cancel").clicked() {
                         cancel = true;
                     }
                 });
@@ -384,7 +385,7 @@ fn confirm_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                     "{count} bookmark(s) will be removed from the library: article.json, content.md \
                      y sus ficheros asociados. No se puede deshacer."
                 ),
-                "Eliminar",
+                "Delete",
             )
         }
         Confirm::DeleteCollection(id) => {
@@ -410,7 +411,7 @@ fn confirm_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                  ficheros. No se puede deshacer.",
                 app.stats.trashed
             ),
-            "Vaciar papelera",
+            "Empty trash",
         ),
         Confirm::DeleteHighlight {
             article_id,
@@ -437,7 +438,7 @@ fn confirm_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                 } else {
                     format!("\"{quote}\" will be removed from this bookmark.")
                 },
-                "Borrar",
+                "Delete",
             )
         }
     };
@@ -460,14 +461,14 @@ fn confirm_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                         .add(
                             Button::new(RichText::new(action).color(Color32::WHITE))
                                 .fill(palette.error)
-                                .corner_radius(CornerRadius::same(9))
+                                .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
                                 .min_size(vec2(120.0, 32.0)),
                         )
                         .clicked()
                     {
                         confirmed = true;
                     }
-                    if ui.button("Cancelar").clicked() {
+                    if ui.button("Cancel").clicked() {
                         cancel = true;
                     }
                 });
@@ -495,7 +496,7 @@ fn cover_modal(ctx: &egui::Context, app: &mut DewdropApp) {
         .show(ctx, |ui| {
             ui.set_width(440.0);
             ui.spacing_mut().item_spacing.y = 10.0;
-            heading(ui, "Portada desde una URL", app);
+            heading(ui, "Cover from a URL", app);
             hint(
                 ui,
                 "Paste an image URL (jpg, png, webp, or gif). It is downloaded once and \
@@ -504,7 +505,7 @@ fn cover_modal(ctx: &egui::Context, app: &mut DewdropApp) {
             );
             let response = ui.add(
                 TextEdit::singleline(&mut app.cover_url)
-                    .hint_text("https://ejemplo.com/imagen.jpg")
+                    .hint_text("https://example.com/image.jpg")
                     .desired_width(f32::INFINITY)
                     .margin(Margin::symmetric(10, 8)),
             );
@@ -519,16 +520,16 @@ fn cover_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                     if ui
                         .add_enabled(
                             !app.cover_url.trim().is_empty(),
-                            Button::new(RichText::new("Descargar portada").color(Color32::WHITE))
+                            Button::new(RichText::new("Download cover").color(Color32::WHITE))
                                 .fill(palette.accent)
-                                .corner_radius(CornerRadius::same(9))
+                                .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
                                 .min_size(vec2(150.0, 32.0)),
                         )
                         .clicked()
                     {
                         save = true;
                     }
-                    if ui.button("Cancelar").clicked() {
+                    if ui.button("Cancel").clicked() {
                         cancel = true;
                     }
                 });
@@ -556,23 +557,23 @@ fn shortcuts_modal(ctx: &egui::Context, app: &mut DewdropApp) {
         .frame(frame)
         .show(ctx, |ui| {
             ui.set_width(470.0);
-            heading(ui, "Atajos", app);
+            heading(ui, "Shortcuts", app);
             ui.add_space(4.0);
             ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
                 let rows = [
-                    ("Ctrl+K  /  /", "Buscar"),
-                    ("Ctrl+N", "Nuevo marcador"),
-                    ("Ctrl+,", "Ajustes"),
-                    ("Ctrl+S", "Guardar el detalle"),
-                    ("Ctrl+A", "Seleccionar todo"),
-                    ("J  /  K", "Siguiente / anterior"),
-                    ("X", "Seleccionar el marcador actual"),
-                    ("F", "Favorito"),
+                    ("Ctrl+K  /  /", "Search"),
+                    ("Ctrl+N", "New bookmark"),
+                    ("Ctrl+,", "Settings"),
+                    ("Ctrl+S", "Save details"),
+                    ("Ctrl+A", "Select all"),
+                    ("J  /  K", "Next / previous"),
+                    ("X", "Select the current bookmark"),
+                    ("F", "Favorite"),
                     ("E", "Edit title"),
-                    ("Enter", "Abrir en el navegador"),
-                    ("Del", "A la papelera (definitivo en la papelera)"),
+                    ("Enter", "Open in browser"),
+                    ("Del", "Move to trash (permanent in trash)"),
                     ("Esc", "Close dialog, clear search or selection"),
-                    ("?", "Esta ayuda"),
+                    ("?", "This help"),
                 ];
                 for (keys, description) in rows {
                     ui.horizontal(|ui| {
@@ -605,7 +606,7 @@ fn shortcuts_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                 );
             });
             ui.add_space(6.0);
-            if primary_button(ui, "Cerrar", &look).clicked() {
+            if primary_button(ui, "Close", &look).clicked() {
                 close = true;
             }
         });

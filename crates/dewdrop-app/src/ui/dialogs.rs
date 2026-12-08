@@ -5,6 +5,7 @@ use dewdrop_core::config::{SyncProvider, Theme as ThemeChoice, is_loopback_host}
 use egui::{Align, CornerRadius, Layout, Margin, RichText, ScrollArea, TextEdit, Ui, vec2};
 
 use crate::app::{Action, DewdropApp, SettingsTab};
+use crate::theme::{RADIUS_LARGE, RADIUS_MEDIUM, RADIUS_MODAL};
 use crate::ui::hairline;
 
 /// Settings modal.
@@ -22,7 +23,7 @@ pub fn settings(ctx: &egui::Context, app: &mut DewdropApp) {
 
     let frame = egui::Frame::NONE
         .fill(palette.card)
-        .corner_radius(CornerRadius::same(16))
+        .corner_radius(CornerRadius::same(RADIUS_MODAL))
         .inner_margin(Margin::same(22))
         .stroke(egui::Stroke::new(1.0, palette.line));
 
@@ -32,12 +33,12 @@ pub fn settings(ctx: &egui::Context, app: &mut DewdropApp) {
             ui.set_width(760.0);
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("Ajustes")
+                    RichText::new("Settings")
                         .font(look.heading_large.clone())
                         .color(palette.ink),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("Cerrar").clicked() {
+                    if ui.button("Close").clicked() {
                         close = true;
                     }
                 });
@@ -110,9 +111,9 @@ pub fn settings(ctx: &egui::Context, app: &mut DewdropApp) {
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let save_button = ui.add(
-                        egui::Button::new(RichText::new("Guardar ajustes").color(palette.paper))
+                        egui::Button::new(RichText::new("Save settings").color(palette.paper))
                             .fill(palette.accent)
-                            .corner_radius(CornerRadius::same(9))
+                            .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
                             .min_size(vec2(140.0, 32.0)),
                     );
                     if save_button.clicked() {
@@ -154,10 +155,10 @@ fn library_tab(
     );
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if ui.button("Abrir carpeta").clicked() {
+        if ui.button("Open folder").clicked() {
             actions.push(Action::OpenFolder(config.library_path()));
         }
-        if ui.button("Recargar desde los ficheros").clicked() {
+        if ui.button("Reload from files").clicked() {
             actions.push(Action::Refresh);
         }
         if ui.button("Rebuild index").clicked() {
@@ -168,14 +169,14 @@ fn library_tab(
     let stats = app.stats();
     ui.label(
         RichText::new(format!(
-            "{} marcadores · {} favoritos · {} archivados · {} etiquetas",
+            "{} bookmarks · {} favorites · {} archived · {} tags",
             stats.articles, stats.favorites, stats.archived, stats.tags
         ))
         .small()
         .color(palette.ink_soft),
     );
     ui.add_space(12.0);
-    ui.label(RichText::new("Formato").strong());
+    ui.label(RichText::new("Format").strong());
     ui.label(
         RichText::new(
             "Each item is a folder with article.json and content.md. If you uninstall Dewdrop, \
@@ -220,7 +221,7 @@ fn api_tab(
                 .desired_width(140.0)
                 .char_limit(40),
         );
-        ui.label("Puerto");
+        ui.label("Port");
         let mut port = i64::from(config.api.port);
         if ui
             .add(egui::DragValue::new(&mut port).range(1024..=65535).speed(1))
@@ -245,10 +246,10 @@ fn api_tab(
                 .font(look.mono.clone())
                 .color(palette.ink),
         );
-        if ui.button("Copiar").clicked() {
+        if ui.button("Copy").clicked() {
             ui.ctx().copy_text(config.api.token.clone());
         }
-        if ui.button("Renovar").clicked() {
+        if ui.button("Rotate").clicked() {
             // The action rotates on the app side so the new token is persisted.
             config.rotate_token();
         }
@@ -265,8 +266,8 @@ fn api_tab(
     ui.add_space(10.0);
     ui.label(
         RichText::new(format!(
-            "Estado actual: {}",
-            app.api_error().unwrap_or("escuchando")
+            "Current status: {}",
+            app.api_error().unwrap_or("listening")
         ))
         .small()
         .color(if app.api_error().is_some() {
@@ -277,7 +278,7 @@ fn api_tab(
     );
     ui.add_space(10.0);
     ui.label(
-        RichText::new("Los cambios de puerto o de token requieren reiniciar la API.")
+        RichText::new("Port or token changes require restarting the API.")
             .small()
             .color(palette.ink_faint),
     );
@@ -290,7 +291,7 @@ fn sync_tab(
     actions: &mut Vec<Action>,
 ) {
     let palette = look.palette;
-    ui.label(RichText::new("Repositorio Git opcional").strong());
+    ui.label(RichText::new("Optional Git repository").strong());
     ui.add_space(4.0);
     ui.label(
         RichText::new(
@@ -303,7 +304,7 @@ fn sync_tab(
     ui.add_space(10.0);
 
     ui.horizontal(|ui| {
-        ui.label("Proveedor");
+        ui.label("Provider");
         egui::ComboBox::from_id_salt("sync-provider")
             .selected_text(config.sync.provider.label())
             .width(180.0)
@@ -319,7 +320,7 @@ fn sync_tab(
     });
 
     ui.add_space(6.0);
-    ui.label("Remoto");
+    ui.label("Remote");
     ui.add(
         TextEdit::singleline(config.sync.remote.get_or_insert_with(String::new))
             .hint_text("git@github.com:tu-usuario/dewdrop.git")
@@ -338,7 +339,7 @@ fn sync_tab(
 
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        ui.label("Rama");
+        ui.label("Branch");
         ui.add(
             TextEdit::singleline(&mut config.sync.branch)
                 .desired_width(120.0)
@@ -350,7 +351,7 @@ fn sync_tab(
 
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        ui.label("Cada");
+        ui.label("Every");
         ui.add(
             egui::DragValue::new(&mut config.sync.interval_minutes)
                 .range(5..=720)
@@ -359,7 +360,7 @@ fn sync_tab(
         ui.add_space(12.0);
         ui.checkbox(
             &mut config.sync.include_original_html,
-            "Incluir el HTML original",
+            "Include the original HTML",
         );
     });
     ui.label(
@@ -373,10 +374,10 @@ fn sync_tab(
 
     ui.add_space(10.0);
     ui.horizontal(|ui| {
-        if ui.button("Sincronizar ahora").clicked() {
+        if ui.button("Sync now").clicked() {
             actions.push(Action::Sync);
         }
-        if ui.button("Guardar y reiniciar API").clicked() {
+        if ui.button("Save and restart API").clicked() {
             actions.push(Action::RestartApi);
         }
     });
@@ -389,19 +390,19 @@ fn reading_tab(
     app: &DewdropApp,
 ) {
     let palette = look.palette;
-    ui.label(RichText::new("Apariencia").strong());
+    ui.label(RichText::new("Appearance").strong());
     ui.add_space(4.0);
     ui.label(
-        RichText::new("El tema de la interfaz; por defecto sigue al sistema.")
+        RichText::new("Interface theme; follows the system by default.")
             .small()
             .color(palette.ink_soft),
     );
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         for (choice, label) in [
-            (ThemeChoice::System, "Sistema"),
-            (ThemeChoice::Light, "Claro"),
-            (ThemeChoice::Dark, "Oscuro"),
+            (ThemeChoice::System, "System"),
+            (ThemeChoice::Light, "Light"),
+            (ThemeChoice::Dark, "Dark"),
         ] {
             ui.selectable_value(&mut config.reading.theme, choice, label);
         }
@@ -411,16 +412,13 @@ fn reading_tab(
     ui.label(RichText::new("Detected fonts").strong());
     let fonts = app.fonts();
     for (label, value) in [
-        ("Interfaz", fonts.sans.as_deref()),
-        ("Monoespaciada", fonts.mono.as_deref()),
+        ("Interface", fonts.sans.as_deref()),
+        ("Monospace", fonts.mono.as_deref()),
     ] {
         ui.label(
-            RichText::new(format!(
-                "{label}: {}",
-                value.unwrap_or("fuente por defecto de egui")
-            ))
-            .small()
-            .color(palette.ink_soft),
+            RichText::new(format!("{label}: {}", value.unwrap_or("egui default font")))
+                .small()
+                .color(palette.ink_soft),
         );
     }
 }
@@ -434,7 +432,7 @@ fn data_tab(
 ) {
     let palette = look.palette;
 
-    ui.label(RichText::new("Importar marcadores del navegador").strong());
+    ui.label(RichText::new("Import browser bookmarks").strong());
     ui.add_space(4.0);
     ui.label(
         RichText::new(
@@ -458,7 +456,7 @@ fn data_tab(
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(format!(
-                        "{} · {} · {} marcadores",
+                        "{} · {} · {} bookmarks",
                         profile.browser_label, profile.profile_name, profile.bookmark_count
                     ))
                     .small()
@@ -467,9 +465,9 @@ fn data_tab(
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui
                         .add(
-                            egui::Button::new(RichText::new("Importar").small())
+                            egui::Button::new(RichText::new("Import").small())
                                 .fill(palette.accent)
-                                .corner_radius(CornerRadius::same(14)),
+                                .corner_radius(CornerRadius::same(RADIUS_LARGE)),
                         )
                         .clicked()
                     {
@@ -481,11 +479,11 @@ fn data_tab(
     }
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.button("Volver a buscar perfiles").clicked() {
+        if ui.button("Scan for profiles again").clicked() {
             actions.push(Action::RefreshProfiles);
         }
         ui.label(
-            RichText::new("Los duplicados se omiten; las carpetas se convierten en etiquetas.")
+            RichText::new("Duplicates are skipped; folders become tags.")
                 .small()
                 .color(palette.ink_faint),
         );
@@ -494,7 +492,7 @@ fn data_tab(
     ui.add_space(14.0);
     ui.separator();
     ui.add_space(10.0);
-    ui.label(RichText::new("Exportar a cualquier navegador").strong());
+    ui.label(RichText::new("Export to any browser").strong());
     ui.add_space(4.0);
     ui.label(
         RichText::new(
@@ -505,11 +503,11 @@ fn data_tab(
         .color(palette.ink_soft),
     );
     ui.add_space(8.0);
-    ui.label("Ruta");
+    ui.label("Path");
     ui.add(
         TextEdit::singleline(data_path)
             .desired_width(f32::INFINITY)
-            .hint_text("ruta del fichero o carpeta"),
+            .hint_text("file or folder path"),
     );
     ui.add_space(10.0);
     ui.label(RichText::new("Raindrop").strong());
@@ -524,29 +522,29 @@ fn data_tab(
     );
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Importar de Raindrop…").clicked() {
+        if ui.button("Import from Raindrop…").clicked() {
             actions.push(Action::ImportRaindrop(std::path::PathBuf::from(
                 data_path.clone(),
             )));
         }
-        if ui.button("Exportar JSON de Raindrop").clicked() {
+        if ui.button("Export Raindrop JSON").clicked() {
             let mut path = std::path::PathBuf::from(data_path.as_str());
             path.set_extension("json");
             actions.push(Action::ExportRaindropJson(path));
         }
-        if ui.button("Exportar CSV de Raindrop").clicked() {
+        if ui.button("Export Raindrop CSV").clicked() {
             let mut path = std::path::PathBuf::from(data_path.as_str());
             path.set_extension("csv");
             actions.push(Action::ExportRaindropCsv(path));
         }
-        if ui.button("Exportar TXT de Raindrop").clicked() {
+        if ui.button("Export Raindrop TXT").clicked() {
             let mut path = std::path::PathBuf::from(data_path.as_str());
             path.set_extension("txt");
             actions.push(Action::ExportRaindropTxt(path));
         }
     });
     ui.add_space(12.0);
-    ui.label(RichText::new("Exportar a cualquier navegador").strong());
+    ui.label(RichText::new("Export to any browser").strong());
     ui.add_space(4.0);
     ui.label(
         RichText::new(
@@ -558,12 +556,12 @@ fn data_tab(
     );
     ui.add_space(8.0);
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Exportar para navegadores (HTML)").clicked() {
+        if ui.button("Export for browsers (HTML)").clicked() {
             let mut path = std::path::PathBuf::from(data_path.as_str());
             path.set_extension("html");
             actions.push(Action::ExportBookmarks(path));
         }
-        if ui.button("Importar marcadores HTML").clicked() {
+        if ui.button("Import HTML bookmarks").clicked() {
             actions.push(Action::ImportBookmarks(std::path::PathBuf::from(
                 data_path.clone(),
             )));
@@ -571,17 +569,17 @@ fn data_tab(
     });
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Exportar JSON").clicked() {
+        if ui.button("Export JSON").clicked() {
             actions.push(Action::ExportJson(std::path::PathBuf::from(
                 data_path.clone(),
             )));
         }
-        if ui.button("Exportar carpeta").clicked() {
+        if ui.button("Export folder").clicked() {
             actions.push(Action::ExportFolder(std::path::PathBuf::from(
                 data_path.clone(),
             )));
         }
-        if ui.button("Importar JSON").clicked() {
+        if ui.button("Import JSON").clicked() {
             actions.push(Action::ImportBundle(std::path::PathBuf::from(
                 data_path.clone(),
             )));
@@ -589,10 +587,10 @@ fn data_tab(
     });
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Copia de seguridad…").clicked() {
+        if ui.button("Back up library…").clicked() {
             actions.push(Action::Backup(std::path::PathBuf::from(data_path.clone())));
         }
-        if ui.button("Restaurar copia…").clicked() {
+        if ui.button("Restore backup…").clicked() {
             actions.push(Action::RestoreBackup(std::path::PathBuf::from(
                 data_path.clone(),
             )));
@@ -626,7 +624,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
 
     let frame = egui::Frame::NONE
         .fill(palette.card)
-        .corner_radius(CornerRadius::same(16))
+        .corner_radius(CornerRadius::same(RADIUS_MODAL))
         .inner_margin(Margin::same(22))
         .stroke(egui::Stroke::new(1.0, palette.line));
 
@@ -636,13 +634,13 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
             ui.set_width(820.0);
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("Salud de la biblioteca")
+                    RichText::new("Library health")
                         .font(look.heading_large.clone())
                         .strong()
                         .color(palette.ink),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("Cerrar").clicked() {
+                    if ui.button("Close").clicked() {
                         actions.push(Action::CloseDuplicates);
                     }
                 });
@@ -669,9 +667,9 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = 18.0;
                         stat(ui, "Duplicate pages", report.same_url.len(), &look);
-                        stat(ui, "Sitios repetidos", report.same_domain.len(), &look);
-                        stat(ui, "Sin carpeta", report.without_folder, &look);
-                        stat(ui, "Sin etiquetas", report.without_tags, &look);
+                        stat(ui, "Repeated sites", report.same_domain.len(), &look);
+                        stat(ui, "No collection", report.without_folder, &look);
+                        stat(ui, "No tags", report.without_tags, &look);
                     });
                     ui.add_space(10.0);
                     egui::ScrollArea::vertical()
@@ -682,7 +680,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
                             ui.label(RichText::new("SAME PAGE").small().color(palette.ink_faint));
                             if report.same_url.is_empty() {
                                 ui.label(
-                                    RichText::new("No hay duplicados exactos.")
+                                    RichText::new("No exact duplicates.")
                                         .small()
                                         .color(palette.ink_soft),
                                 );
@@ -690,7 +688,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
                             for group in &report.same_url {
                                 egui::Frame::NONE
                                     .fill(palette.paper_alt)
-                                    .corner_radius(CornerRadius::same(10))
+                                    .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
                                     .inner_margin(Margin::symmetric(12, 8))
                                     .show(ui, |ui| {
                                         ui.set_width(ui.available_width());
@@ -709,7 +707,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
                                                 ui.with_layout(
                                                     Layout::right_to_left(Align::Center),
                                                     |ui| {
-                                                        if ui.small_button("Abrir").clicked() {
+                                                        if ui.small_button("Open").clicked() {
                                                             actions.push(Action::OpenUrl(
                                                                 article.url.clone(),
                                                             ));
@@ -720,7 +718,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
                                         }
                                         if group.articles.len() > 1
                                             && ui
-                                                .button(RichText::new("Eliminar los duplicados").small())
+                                                .button(RichText::new("Delete duplicates").small())
                                                 .clicked()
                                         {
                                             let ids = group
@@ -756,12 +754,12 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
                                             .color(palette.ink),
                                     );
                                     ui.label(
-                                        RichText::new(format!("{} marcadores", group.articles.len()))
+                                        RichText::new(format!("{} bookmarks", group.articles.len()))
                                             .small()
                                             .color(palette.ink_faint),
                                     );
                                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                        if ui.small_button("Ver").clicked() {
+                                        if ui.small_button("View").clicked() {
                                             actions.push(Action::FilterDomain(Some(
                                                 group.domain.clone(),
                                             )));
@@ -780,10 +778,10 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
                 if ui
                     .add(
                         egui::Button::new(
-                            RichText::new("Organizar con IA").color(egui::Color32::WHITE),
+                            RichText::new("Organize with AI").color(egui::Color32::WHITE),
                         )
                         .fill(palette.accent)
-                        .corner_radius(CornerRadius::same(16)),
+                        .corner_radius(CornerRadius::same(RADIUS_MODAL)),
                     )
                     .clicked()
                 {
@@ -795,7 +793,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
                     && ui
                         .button(RichText::new(format!("Auto-organize ({changes})")))
                         .on_hover_text(format!(
-                            "Reagrupa los marcadores en {} carpetas con reglas (sin IA)",
+                            "Regroups bookmarks into {} collections with rules (no AI)",
                             app.organize_folders()
                         ))
                         .clicked()
@@ -806,10 +804,10 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
                 if ready > 0
                     && ui
                         .button(RichText::new(format!(
-                            "Crear carpetas desde etiquetas ({ready})"
+                            "Create collections from tags ({ready})"
                         )))
                         .on_hover_text(
-                            "Usa la primera etiqueta de cada marcador sin carpeta como carpeta",
+                            "Uses the first tag of each bookmark without a collection as its collection",
                         )
                         .clicked()
                 {
@@ -855,7 +853,7 @@ pub fn ai(ctx: &egui::Context, app: &mut DewdropApp) {
 
     let frame = egui::Frame::NONE
         .fill(palette.card)
-        .corner_radius(CornerRadius::same(16))
+        .corner_radius(CornerRadius::same(RADIUS_MODAL))
         .inner_margin(Margin::same(22))
         .stroke(egui::Stroke::new(1.0, palette.line));
 
@@ -865,13 +863,13 @@ pub fn ai(ctx: &egui::Context, app: &mut DewdropApp) {
             ui.set_width(780.0);
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("Organizar con IA")
+                    RichText::new("Organize with AI")
                         .font(look.heading_large.clone())
                         .strong()
                         .color(palette.ink),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("Cerrar").clicked() {
+                    if ui.button("Close").clicked() {
                         actions.push(Action::CloseAi);
                     }
                 });
@@ -891,10 +889,10 @@ pub fn ai(ctx: &egui::Context, app: &mut DewdropApp) {
                 if ui
                     .add(
                         egui::Button::new(
-                            RichText::new("Configurar el asistente").color(egui::Color32::WHITE),
+                            RichText::new("Configure the assistant").color(egui::Color32::WHITE),
                         )
                         .fill(palette.accent)
-                        .corner_radius(CornerRadius::same(16)),
+                        .corner_radius(CornerRadius::same(RADIUS_MODAL)),
                     )
                     .clicked()
                 {
@@ -912,8 +910,8 @@ pub fn ai(ctx: &egui::Context, app: &mut DewdropApp) {
             );
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut scope, false, "Toda la biblioteca");
-                ui.selectable_value(&mut scope, true, "Solo sin carpeta");
+                ui.selectable_value(&mut scope, false, "Whole library");
+                ui.selectable_value(&mut scope, true, "Only without collection");
                 ui.add_space(12.0);
                 ui.label("Bookmarks per request");
                 if ui
@@ -925,9 +923,9 @@ pub fn ai(ctx: &egui::Context, app: &mut DewdropApp) {
                 ui.add_space(10.0);
                 let run = ui.add_enabled(
                     !busy,
-                    egui::Button::new(RichText::new("Analizar").color(egui::Color32::WHITE))
+                    egui::Button::new(RichText::new("Analyze").color(egui::Color32::WHITE))
                         .fill(palette.accent)
-                        .corner_radius(CornerRadius::same(16)),
+                        .corner_radius(CornerRadius::same(RADIUS_MODAL)),
                 );
                 if run.clicked() {
                     if scope != scope_unfiled {
@@ -970,7 +968,7 @@ pub fn ai(ctx: &egui::Context, app: &mut DewdropApp) {
                     ui.add_space(6.0);
                     ui.label(
                         RichText::new(format!(
-                            "{} cambios de carpeta/etiquetas · {} grupos de duplicados",
+                            "{} collection/tag changes · {} duplicate groups",
                             plan.changes.len(),
                             plan.duplicates.len()
                         ))
@@ -1008,7 +1006,7 @@ pub fn ai(ctx: &egui::Context, app: &mut DewdropApp) {
                             if !plan.duplicates.is_empty() {
                                 ui.add_space(8.0);
                                 ui.label(
-                                    RichText::new("POSIBLES DUPLICADOS")
+                                    RichText::new("POSSIBLE DUPLICATES")
                                         .small()
                                         .color(palette.ink_faint),
                                 );
@@ -1035,20 +1033,20 @@ pub fn ai(ctx: &egui::Context, app: &mut DewdropApp) {
                         let apply = ui.add_enabled(
                             !busy && !plan.changes.is_empty(),
                             egui::Button::new(
-                                RichText::new(format!("Aplicar {} cambios", plan.changes.len()))
+                                RichText::new(format!("Apply {} changes", plan.changes.len()))
                                     .color(egui::Color32::WHITE),
                             )
                             .fill(palette.accent)
-                            .corner_radius(CornerRadius::same(16)),
+                            .corner_radius(CornerRadius::same(RADIUS_MODAL)),
                         );
                         if apply.clicked() {
                             actions.push(Action::AiApply);
                         }
-                        if ui.button("Descartar propuesta").clicked() {
+                        if ui.button("Discard proposal").clicked() {
                             actions.push(Action::CloseAi);
                         }
                         ui.label(
-                            RichText::new("Los duplicados no se borran solos.")
+                            RichText::new("Duplicates are never deleted automatically.")
                                 .small()
                                 .color(palette.ink_faint),
                         );
@@ -1070,7 +1068,7 @@ fn ai_tab(
     actions: &mut Vec<Action>,
 ) {
     let palette = look.palette;
-    ui.label(RichText::new("Asistente para organizar").strong());
+    ui.label(RichText::new("Organization assistant").strong());
     ui.add_space(4.0);
     ui.label(
         RichText::new(
@@ -1082,11 +1080,11 @@ fn ai_tab(
         .color(palette.ink_soft),
     );
     ui.add_space(10.0);
-    ui.checkbox(&mut config.ai.enabled, "Activar el asistente");
+    ui.checkbox(&mut config.ai.enabled, "Enable the assistant");
 
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.label("Proveedor");
+        ui.label("Provider");
         let previous = config.ai.provider;
         egui::ComboBox::from_id_salt("ai-provider")
             .selected_text(config.ai.provider.label())
@@ -1113,7 +1111,7 @@ fn ai_tab(
     );
 
     ui.add_space(6.0);
-    ui.label("Clave de API");
+    ui.label("API key");
     ui.add(
         TextEdit::singleline(&mut config.ai.api_key)
             .password(true)
@@ -1122,19 +1120,19 @@ fn ai_tab(
     );
 
     ui.add_space(6.0);
-    ui.label("Modelo");
+    ui.label("Model");
     ui.horizontal(|ui| {
         ui.add(
             TextEdit::singleline(&mut config.ai.model)
                 .desired_width(260.0)
                 .hint_text("deepseek-v4-flash"),
         );
-        if ui.button("Listar modelos").clicked() {
+        if ui.button("List models").clicked() {
             actions.push(Action::AiSaveAndModels(Box::new(config.ai.clone())));
         }
         if !app.ai_models().is_empty() {
             egui::ComboBox::from_id_salt("ai-model-pick")
-                .selected_text("Elegir de la lista")
+                .selected_text("Pick from the list")
                 .width(260.0)
                 .show_ui(ui, |ui| {
                     for model in app.ai_models() {
@@ -1148,16 +1146,16 @@ fn ai_tab(
 
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.label("Marcadores por petición");
+        ui.label("Bookmarks per request");
         ui.add(egui::DragValue::new(&mut config.ai.max_items).range(5..=200));
         ui.add_space(12.0);
-        ui.label("Temperatura");
+        ui.label("Temperature");
         ui.add(egui::Slider::new(&mut config.ai.temperature, 0.0..=1.0).fixed_decimals(1));
     });
 
     ui.add_space(10.0);
     ui.horizontal(|ui| {
-        if ui.button("Probar el modelo").clicked() {
+        if ui.button("Test the model").clicked() {
             actions.push(Action::AiSaveAndTest(Box::new(config.ai.clone())));
         }
         ui.label(
@@ -1209,7 +1207,7 @@ fn extension_tab(
     });
     ui.horizontal(|ui| {
         ui.label(RichText::new("3.").strong());
-        ui.label("Elige esta carpeta:");
+        ui.label("Choose this folder:");
     });
     ui.horizontal(|ui| {
         let path = app.extension_dir();
@@ -1218,7 +1216,7 @@ fn extension_tab(
                 .font(look.mono.clone())
                 .color(palette.ink_soft),
         );
-        if ui.small_button("Abrir").clicked() {
+        if ui.small_button("Open").clicked() {
             actions.push(Action::OpenFolder(path));
         }
     });
@@ -1243,7 +1241,7 @@ fn extension_tab(
                 .font(look.mono.clone())
                 .color(palette.ink),
         );
-        if ui.small_button("Copiar token").clicked() {
+        if ui.small_button("Copy token").clicked() {
             actions.push(Action::CopyText(app.config().api.token.clone()));
         }
     });

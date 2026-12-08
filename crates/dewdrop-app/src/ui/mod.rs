@@ -142,7 +142,7 @@ pub fn primary_button(ui: &mut Ui, label: &str, look: &Look) -> Response {
     ui.add(
         egui::Button::new(RichText::new(label).color(Color32::WHITE))
             .fill(look.palette.accent)
-            .corner_radius(CornerRadius::same(9))
+            .corner_radius(CornerRadius::same(crate::theme::RADIUS_MEDIUM))
             .min_size(vec2(0.0, 30.0)),
     )
 }
@@ -153,7 +153,7 @@ pub fn ghost_button(ui: &mut Ui, label: &str, look: &Look) -> Response {
         egui::Button::new(RichText::new(label).color(look.palette.ink_soft))
             .fill(Color32::TRANSPARENT)
             .stroke(Stroke::NONE)
-            .corner_radius(CornerRadius::same(8))
+            .corner_radius(CornerRadius::same(crate::theme::RADIUS_MEDIUM))
             .min_size(vec2(0.0, 28.0)),
     )
 }
@@ -176,17 +176,17 @@ pub fn chip(ui: &mut Ui, label: &str, look: &Look, active: bool) -> Response {
                     look.palette.line
                 },
             ))
-            .corner_radius(CornerRadius::same(11))
+            .corner_radius(CornerRadius::same(crate::theme::RADIUS_SMALL))
             .min_size(vec2(0.0, 22.0)),
     )
 }
 
-/// Uppercase caption used above every sidebar section.
+/// Section caption used above sidebar groups and settings blocks.
 pub fn section_label(ui: &mut Ui, label: &str, look: &Look) {
     ui.label(
-        RichText::new(label.to_uppercase())
-            .font(FontId::proportional(10.5))
-            .color(look.palette.ink_faint)
+        RichText::new(label)
+            .font(FontId::proportional(11.5))
+            .color(look.palette.ink_soft)
             .strong(),
     );
 }
@@ -266,7 +266,7 @@ pub fn status_bar(ui: &mut Ui, app: &mut crate::app::DewdropApp) {
             if ui
                 .add(
                     egui::Button::new(
-                        RichText::new("? Atajos")
+                        RichText::new("? Shortcuts")
                             .font(FontId::proportional(10.5))
                             .color(palette.ink_faint),
                     )
@@ -283,11 +283,11 @@ pub fn status_bar(ui: &mut Ui, app: &mut crate::app::DewdropApp) {
                     .color(palette.ink_faint),
             );
             let api = if app.api_error().is_some() {
-                "API con error".to_string()
+                "API error".to_string()
             } else if app.api_enabled() {
                 app.api_info().base_url.clone()
             } else {
-                "API desactivada".to_string()
+                "API off".to_string()
             };
             ui.label(RichText::new(api).font(FontId::monospace(10.5)).color(
                 if app.api_error().is_some() {
@@ -298,7 +298,7 @@ pub fn status_bar(ui: &mut Ui, app: &mut crate::app::DewdropApp) {
             ));
             if app.selected_ids.len() > 1 {
                 ui.label(
-                    RichText::new(format!("{} seleccionados", app.selected_ids.len()))
+                    RichText::new(format!("{} selected", app.selected_ids.len()))
                         .font(FontId::proportional(10.5))
                         .color(palette.accent),
                 );

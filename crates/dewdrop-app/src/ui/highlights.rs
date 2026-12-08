@@ -6,7 +6,7 @@ use egui::{
 };
 
 use crate::app::{Action, DewdropApp};
-use crate::theme::Look;
+use crate::theme::{Look, RADIUS_LARGE, RADIUS_MEDIUM, RADIUS_SMALL};
 use crate::ui::{ghost_button, hairline, highlight_color, plural, truncate};
 
 /// Draw the global highlights page.
@@ -29,8 +29,8 @@ pub fn highlights_page(ui: &mut Ui, app: &mut DewdropApp) {
             ui.label(
                 RichText::new(plural(
                     app.highlight_entries.len(),
-                    "resaltado en toda la biblioteca",
-                    "resaltados en toda la biblioteca",
+                    "highlight across the library",
+                    "highlights across the library",
                 ))
                 .font(look.ui_small.clone())
                 .color(palette.ink_faint),
@@ -39,7 +39,7 @@ pub fn highlights_page(ui: &mut Ui, app: &mut DewdropApp) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             egui::Frame::NONE
                 .fill(palette.paper_alt)
-                .corner_radius(CornerRadius::same(9))
+                .corner_radius(CornerRadius::same(RADIUS_MEDIUM))
                 .stroke(Stroke::new(1.0, palette.line))
                 .inner_margin(Margin::symmetric(9, 5))
                 .show(ui, |ui| {
@@ -102,7 +102,7 @@ pub fn highlights_page(ui: &mut Ui, app: &mut DewdropApp) {
             for entry in &entries {
                 let card = egui::Frame::NONE
                     .fill(palette.paper_alt)
-                    .corner_radius(CornerRadius::same(10))
+                    .corner_radius(CornerRadius::same(RADIUS_LARGE))
                     .inner_margin(Margin::symmetric(12, 10))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
@@ -111,7 +111,7 @@ pub fn highlights_page(ui: &mut Ui, app: &mut DewdropApp) {
                                 egui::Rect::from_min_size(ui.cursor().min, vec2(3.0, 70.0));
                             ui.painter().rect_filled(
                                 bar_rect,
-                                CornerRadius::same(2),
+                                CornerRadius::same(RADIUS_SMALL),
                                 highlight_color(entry.highlight.color),
                             );
                             ui.add_space(10.0);
@@ -150,7 +150,7 @@ pub fn highlights_page(ui: &mut Ui, app: &mut DewdropApp) {
                                     if ui
                                         .add(
                                             Button::new(
-                                                RichText::new("Ir al marcador")
+                                                RichText::new("Go to bookmark")
                                                     .font(FontId::proportional(10.5))
                                                     .color(palette.accent),
                                             )
@@ -165,7 +165,7 @@ pub fn highlights_page(ui: &mut Ui, app: &mut DewdropApp) {
                                     if ui
                                         .add(
                                             Button::new(
-                                                RichText::new("Borrar")
+                                                RichText::new("Delete")
                                                     .font(FontId::proportional(10.5))
                                                     .color(palette.error),
                                             )
@@ -210,7 +210,7 @@ fn legend(ui: &mut Ui, look: &Look) {
                 .circle_filled(rect.center(), 4.0, highlight_color(color));
         }
         ui.label(
-            RichText::new("cada color agrupa un tipo de cita")
+            RichText::new("each color groups one kind of quote")
                 .font(FontId::proportional(10.5))
                 .color(look.palette.ink_faint),
         );

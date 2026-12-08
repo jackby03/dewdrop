@@ -25,31 +25,31 @@ use dewdrop_server::ApiState;
 
 use crate::app::{DewdropApp, ScreenshotRequest};
 
-/// Dewdrop: gestor de marcadores local-first.
+/// Dewdrop: local-first bookmark manager.
 #[derive(Debug, Parser)]
 #[command(name = "dewdrop", version, about)]
 struct Args {
-    /// Biblioteca alternativa (sobrescribe la configuración).
+    /// Alternative library (overrides the configuration).
     #[arg(long)]
     library: Option<PathBuf>,
 
-    /// Fichero de configuración alternativo.
+    /// Alternative configuration file.
     #[arg(long)]
     config: Option<PathBuf>,
 
-    /// Puerto de la API local (por defecto el de la configuración).
+    /// Local API port (defaults to the configured one).
     #[arg(long)]
     port: Option<u16>,
 
-    /// No levantar la API local en esta sesión.
+    /// Do not start the local API in this session.
     #[arg(long)]
     no_api: bool,
 
-    /// Guarda una captura de la ventana en esa ruta y sale (para pruebas).
+    /// Save a window screenshot to that path and exit (for tests).
     #[arg(long, hide = true)]
     screenshot: Option<PathBuf>,
 
-    /// Abre un diálogo al arrancar: `add` o `settings` (para capturas).
+    /// Open a dialog on startup: `add` or `settings` (for screenshots).
     #[arg(long, hide = true)]
     dialog: Option<String>,
 }
@@ -83,7 +83,7 @@ fn main() -> anyhow::Result<()> {
 
     let service = Service::open(config.clone()).with_context(|| {
         format!(
-            "no se pudo abrir la biblioteca {}",
+            "could not open the library {}",
             config.library_dir.display()
         )
     })?;
@@ -95,7 +95,7 @@ fn main() -> anyhow::Result<()> {
         match dewdrop_server::spawn(state.clone(), &config.api.host, config.api.port) {
             Ok(server) => Some(server),
             Err(err) => {
-                log::error!("no se pudo iniciar la API local: {err}");
+                log::error!("could not start the local API: {err}");
                 api_error = Some(err.to_string());
                 None
             }
@@ -125,7 +125,7 @@ fn main() -> anyhow::Result<()> {
             let loaded = fonts::install(&cc.egui_ctx);
             let look = theme::apply(&cc.egui_ctx, theme_preference(theme_choice));
             log::info!(
-                "tipografías: serif={:?} sans={:?} mono={:?}",
+                "fonts: serif={:?} sans={:?} mono={:?}",
                 loaded.serif,
                 loaded.sans,
                 loaded.mono
@@ -144,7 +144,7 @@ fn main() -> anyhow::Result<()> {
             )))
         }),
     )
-    .map_err(|err| anyhow::anyhow!("no se pudo abrir la ventana: {err}"))?;
+    .map_err(|err| anyhow::anyhow!("could not open the window: {err}"))?;
 
     Ok(())
 }
