@@ -46,7 +46,7 @@ pub fn highlights_page(ui: &mut Ui, app: &mut DewdropApp) {
                     ui.set_width(240.0);
                     let response = ui.add(
                         TextEdit::singleline(&mut app.highlight_query)
-                            .hint_text("Buscar en los highlights…")
+                            .hint_text("Search highlights…")
                             .frame(false)
                             .desired_width(f32::INFINITY),
                     );

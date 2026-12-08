@@ -124,7 +124,7 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                                         actions.push(Action::Restore(id.clone()));
                                     }
                                     if ui
-                                        .button(RichText::new("Eliminar…").color(palette.error))
+                                        .button(RichText::new("Delete…").color(palette.error))
                                         .clicked()
                                     {
                                         actions.push(Action::AskDeleteBookmarks(vec![id.clone()]));
@@ -162,7 +162,7 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                     }
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        if ghost_button(ui, "Portada desde URL…", &look).clicked() {
+                        if ghost_button(ui, "Cover from URL…", &look).clicked() {
                             actions.push(Action::OpenCoverDialog(id.clone()));
                         }
                         if cover_path.is_some() && ghost_button(ui, "Remove cover", &look).clicked()

@@ -514,8 +514,8 @@ fn data_tab(
     ui.add_space(4.0);
     ui.label(
         RichText::new(
-            "Importa el HTML, CSV o JSON que exporta Raindrop.io (Ajustes → Exportar) y vuelve a \
-             exportar en los mismos formatos. Se conservan colecciones, etiquetas, notas y highlights.",
+            "Import the HTML, CSV or JSON exported by Raindrop.io (Settings → Export) and export \
+             again in the same formats. Collections, tags, notes and highlights are preserved.",
         )
         .small()
         .color(palette.ink_soft),
@@ -735,7 +735,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
 
                             ui.add_space(8.0);
                             ui.label(
-                                RichText::new("SITIOS CON VARIOS MARCADORES")
+                                RichText::new("SITES WITH SEVERAL BOOKMARKS")
                                     .small()
                                     .color(palette.ink_faint),
                             );

@@ -1289,7 +1289,7 @@ impl DewdropApp {
                     }
                 }
                 self.note(if favorite {
-                    "Marcados como favoritos"
+                    "Marked as favorites"
                 } else {
                     "Removed from favorites"
                 });
@@ -1395,7 +1395,7 @@ impl DewdropApp {
                 match self.with_service(|service| service.update(&id, patch)) {
                     Ok(article) => {
                         self.reader.dirty = false;
-                        self.note("Cambios guardados");
+                        self.note("Changes saved");
                         if let Some(stored) = &mut self.reader.article {
                             stored.meta = article;
                         }
@@ -1488,7 +1488,7 @@ impl DewdropApp {
                 if url.is_empty() {
                     return;
                 }
-                self.note("Descargando portada…");
+                self.note("Downloading cover…");
                 self.spawn(move |service| {
                     let _ = service.set_cover_from_url(&target, &url);
                     Message::Refreshed(service.refresh())
@@ -1720,7 +1720,7 @@ impl DewdropApp {
             }
             Action::ImportBundle(path) => {
                 self.spawn(move |service| Message::Imported(service.import_json(&path, false)));
-                self.note("Importando…");
+                self.note("Importing…");
             }
             Action::Backup(path) => {
                 self.spawn(move |service| Message::Exported(service.backup_library(Some(&path))));
@@ -1732,11 +1732,11 @@ impl DewdropApp {
             }
             Action::ImportBookmarks(path) => {
                 self.spawn(move |service| Message::Imported(service.import_bookmarks(&path)));
-                self.note("Importando marcadores…");
+                self.note("Importing bookmarks…");
             }
             Action::ImportBrowser(path) => {
                 self.spawn(move |service| Message::BrowserImported(service.import_browser(&path)));
-                self.note("Importando los marcadores del navegador…");
+                self.note("Importing browser bookmarks…");
             }
             Action::RefreshProfiles => {
                 self.profiles = self.with_service(|service| service.browser_profiles());
@@ -1744,7 +1744,7 @@ impl DewdropApp {
             }
             Action::ImportRaindrop(path) => {
                 self.spawn(move |service| Message::Imported(service.import_raindrop(&path, false)));
-                self.note("Importando desde Raindrop…");
+                self.note("Importing from Raindrop…");
             }
             Action::ExportRaindropJson(path) => {
                 self.spawn(move |service| Message::Exported(service.export_raindrop_json(&path)));
@@ -2003,7 +2003,7 @@ impl DewdropApp {
                 self.server = Some(server);
                 self.api_error = None;
                 self.settings_message = Some((
-                    format!("API escuchando en {}", self.api_info.base_url),
+                    format!("API listening on {}", self.api_info.base_url),
                     false,
                 ));
             }
@@ -2084,7 +2084,7 @@ impl DewdropApp {
                     Ok(summary) => {
                         let mut parts = vec![format!("{} bookmarks", summary.imported)];
                         if summary.collections > 0 {
-                            parts.push(format!("{} colecciones", summary.collections));
+                            parts.push(format!("{} collections", summary.collections));
                         }
                         if summary.highlights > 0 {
                             parts.push(format!("{} highlights", summary.highlights));
