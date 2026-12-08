@@ -5,7 +5,7 @@
 
 import { UNSORTED_COLLECTION } from "./model.js";
 
-const RECENT_KEY = "openPocketRecentCollections";
+const RECENT_KEY = "DewdropRecentCollections";
 
 /** How many collections the picker remembers. */
 export const RECENT_LIMIT = 6;

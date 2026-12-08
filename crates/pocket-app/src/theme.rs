@@ -2,7 +2,7 @@
 //!
 //! The palette and the components follow the look of Pocket (getpocket.com): a
 //! neutral white/smoke surface, one red accent, soft rounded cards and a
-//! sans-serif interface. Open Pocket is a bookmark manager, so the type scale is
+//! sans-serif interface. Dewdrop is a bookmark manager, so the type scale is
 //! the interface one (there is no reading pane).
 
 use egui::{

@@ -2,7 +2,7 @@
 
 La aplicación de escritorio expone una API HTTP **sólo en loopback** para que la extensión (y
 cualquier script) pueda guardar artículos. No hay API remota: este es el único endpoint de red
-que sirve Open Pocket.
+que sirve Dewdrop.
 
 - Base: `http://127.0.0.1:47821` por defecto (puerto configurable en Ajustes → API local).
 - Autenticación: `Authorization: Bearer <token>` en **todas** las rutas. El token se genera al

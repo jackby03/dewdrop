@@ -4,6 +4,12 @@
 
 No accounts. No cloud lock-in. No telemetry. Your library is plain files you can back up, version with Git, or open twenty years from now.
 
+> **Naming.** The product is **Dewdrop**. The codebase keeps the original
+> `pocket`/`open-pocket` identifiers for backwards compatibility: crate names,
+> the `pocket` CLI, the `.open-pocket/` metadata folder inside the library and
+> the `OPEN_POCKET_*` environment variables. They are technical identifiers, not
+> branding.
+
 ---
 
 ## Features
@@ -49,7 +55,7 @@ cargo run -p pocket-cli -- restore <backup-path>
    ```powershell
    cd extension
    pnpm install
-   pnpm build:chromium
+   pnpm build
    ```
 2. Open `chrome://extensions` (or `edge://extensions`), enable **Developer mode**, and click **Load unpacked** pointing to `extension/dist`.
 3. For Firefox, run `pnpm build:firefox` and load `extension/dist/manifest.json` in `about:debugging#/runtime/this-firefox`.

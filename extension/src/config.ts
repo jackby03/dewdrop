@@ -57,7 +57,7 @@ export interface Settings {
   timeoutSeconds: number;
 }
 
-const STORAGE_KEY = "openPocketSettings";
+const STORAGE_KEY = "DewdropSettings";
 
 /** Defaults chosen to match the desktop app's defaults. */
 export const DEFAULT_SETTINGS: Settings = {

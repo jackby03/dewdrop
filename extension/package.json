@@ -2,7 +2,7 @@
   "name": "open-pocket-extension",
   "private": true,
   "version": "1.0.0",
-  "description": "Extensión de navegador de Open Pocket: guarda la página con colección, etiquetas y nota, y resalta la selección.",
+  "description": "Dewdrop browser extension: save the page with a collection, tags and a note, and highlight selections.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

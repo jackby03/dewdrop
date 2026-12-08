@@ -4,7 +4,7 @@
 //! in a JSON file called `Bookmarks` inside each profile directory. This module
 //! locates those profiles and converts their folders into tags.
 //!
-//! Firefox keeps them in an SQLite database (`places.sqlite`), which Open Pocket
+//! Firefox keeps them in an SQLite database (`places.sqlite`), which Dewdrop
 //! cannot read without a native SQLite dependency; Firefox users can export to
 //! HTML and use [`crate::import_export::import_bookmarks_html`] instead.
 
@@ -30,7 +30,7 @@ pub struct BrowserKind {
 }
 
 impl BrowserKind {
-    /// Browsers Open Pocket knows how to look for.
+    /// Browsers Dewdrop knows how to look for.
     pub const ALL: [BrowserKind; 4] = [
         BrowserKind {
             id: "chrome",
@@ -294,7 +294,7 @@ pub(crate) fn folder_tags(folder: &[String]) -> Vec<String> {
         "otras marcadores",
         "other bookmarks",
         "favoritos",
-        "open pocket",
+        "Dewdrop",
         "marcadores",
     ];
     let mut tags: Vec<String> = Vec::new();

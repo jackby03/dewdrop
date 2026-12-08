@@ -2,7 +2,7 @@
 //!
 //! The configuration file holds the API token and the Git remote; it never
 //! contains article data and it is never synchronized. Credentials for Git are
-//! *not* stored here: Open Pocket delegates to the credential helper of the
+//! *not* stored here: Dewdrop delegates to the credential helper of the
 //! system Git installation (see `docs/sync.md`).
 
 use std::path::{Path, PathBuf};
@@ -29,6 +29,9 @@ pub fn default_library_dir() -> PathBuf {
     {
         return PathBuf::from(value);
     }
+    // Kept as "Open Pocket" on purpose: it is where existing libraries live and
+    // renaming it would make the app open an empty library after the Dewdrop
+    // rename. New installs share the same folder.
     documents_dir().join("Open Pocket")
 }
 
@@ -242,7 +245,7 @@ impl Default for NetworkConfig {
     fn default() -> Self {
         Self {
             user_agent: format!(
-                "Mozilla/5.0 (compatible; OpenPocket/{}; +https://github.com/open-pocket/open-pocket)",
+                "Mozilla/5.0 (compatible; Dewdrop/{}; +https://github.com/jackby03/dewdrop)",
                 crate::VERSION
             ),
             timeout_secs: 20,
@@ -471,7 +474,7 @@ pub fn is_loopback_host(host: &str) -> bool {
 /// Turn a relative local path into an absolute one.
 ///
 /// Git resolves relative remotes against the repository, which is confusing when
-/// the user types a path in a different directory, so Open Pocket always stores
+/// the user types a path in a different directory, so Dewdrop always stores
 /// absolute paths in the configuration.
 #[must_use]
 pub fn normalize_remote(remote: &str) -> String {

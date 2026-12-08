@@ -1,6 +1,6 @@
 # Desarrollo
 
-Open Pocket es un gestor de marcadores escrito en Rust (app de escritorio, API local y
+Dewdrop es un gestor de marcadores escrito en Rust (app de escritorio, API local y
 CLI) con una extensión WebExtensions en TypeScript.
 
 ## Requisitos
@@ -103,13 +103,14 @@ docs/               esta documentación
 
 ## Pruebas
 
-- **`pocket-core`** (112 pruebas): ida y vuelta del formato, escritura atómica, normalización de
+- **`pocket-core`** (200 pruebas): ida y vuelta del formato, escritura atómica, normalización de
   etiquetas, extracción sobre fixtures, conversión a Markdown, índice y ranking, import/export y
   sincronización Git real contra repositorios bare temporales (incluye detección de conflictos y
   modo sin conexión).
-- **`pocket-server`** (15 pruebas de integración): router ejecutado en proceso con
+- **`pocket-server`** (24 pruebas de integración): router ejecutado en proceso con
   `tower::ServiceExt::oneshot`; cubre token, CORS, guardado, búsqueda, PATCH, borrado y errores.
-- **`pocket-app`**: pruebas unitarias del parser/renderizador Markdown.
+- **`pocket-app`**: pruebas unitarias de las etiquetas de vistas y orden, las coberturas de
+  respaldo y las utilidades de URL.
 - **`scripts/smoke-api.ps1`**: extremo a extremo real, con servidor en un puerto y peticiones
   idénticas a las de la extensión.
 
@@ -136,7 +137,7 @@ temporales, así que no tocan tu biblioteca.
 
 - Código, nombres de tipos y comentarios técnicos: **inglés**.
 - Interfaz, mensajes de error de usuario, documentación y commits: **español**.
-- `rustfmt` con `max_width = 100`; `clippy` con lints `pedantic` y `-D warnings` en CI.
+- `rustfmt` con `max_width = 100`; `clippy` con los lints del workspace (`all`) y `-D warnings` en CI.
 - Los errores de `pocket-core` llevan contexto y un `code()` estable; nunca `unwrap` en código de
   producción (sí está permitido para selectores CSS constantes y en pruebas).
 - Escritura de ficheros siempre atómica (`fsutil::write_atomic`).

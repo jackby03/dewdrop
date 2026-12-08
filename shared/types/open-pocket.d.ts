@@ -1,5 +1,5 @@
 /**
- * Canonical TypeScript types for the Open Pocket data formats.
+ * Canonical TypeScript types for the Dewdrop data formats.
  *
  * These interfaces mirror `docs/data-format.md` and the JSON Schemas in
  * `shared/schemas/`. They are for third-party tools (scripts, mirroring tools,

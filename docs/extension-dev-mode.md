@@ -49,12 +49,12 @@ cargarlas. Es lo esperado en modo desarrollo y no requiere firma.
 
 ## 3. Conectar con la aplicación
 
-1. Abre Open Pocket (`cargo run -p pocket-app` o el binario compilado).
+1. Abre Dewdrop (`cargo run -p pocket-app` o el binario compilado).
 2. Ve a **Ajustes → API local** y comprueba que está activada.
 3. Copia la **dirección** (`http://127.0.0.1:47821`) y el **token**.
 4. En la extensión: clic derecho → **Opciones** (o el enlace *Ajustes de la extensión* del popup).
 5. Pega la dirección y el token y pulsa **Probar conexión**. Debe responder
-   «Conectado con Open Pocket X.Y.Z: N artículos» y, en versiones con API v2, el número de
+   «Conectado con Dewdrop X.Y.Z: N artículos» y, en versiones con API v2, el número de
    colecciones.
 
 Si el puerto está ocupado, la aplicación lo avisa en la barra inferior y en Ajustes; cambia el
@@ -65,13 +65,13 @@ puerto y reinicia la API desde Ajustes → API local.
 ### Guardar con colección, etiquetas y nota
 
 1. Abre la página que quieras guardar.
-2. Pulsa el icono de Open Pocket (o **Alt+Shift+S**).
+2. Pulsa el icono de Dewdrop (o **Alt+Shift+S**).
 3. Elige la **colección** en el desplegable (las recientes aparecen primero y hay búsqueda). Si no
    eliges ninguna, un marcador nuevo se guarda en **Sin clasificar** y uno que ya existía conserva
    la colección que tenía; el popup muestra esa colección al abrirse.
 4. Escribe etiquetas separadas por comas; debajo aparecen sugerencias de las que ya usas. Añade una
    **nota** corta si quieres.
-5. Pulsa **Guardar en mi biblioteca**. El marcador aparece en la ventana de Open Pocket en unos
+5. Pulsa **Guardar en mi biblioteca**. El marcador aparece en la ventana de Dewdrop en unos
    segundos (la app refresca sola).
 
 Si la página ya estaba guardada, la extensión actualiza título, etiquetas, nota y colección con
@@ -87,7 +87,7 @@ Si la página ya estaba guardada, la extensión actualiza título, etiquetas, no
 
 ### Menú contextual
 
-Clic derecho en la página → **Open Pocket**:
+Clic derecho en la página → **Dewdrop**:
 
 - **Guardar esta página**: los marcadores nuevos van a **Sin clasificar** y los que ya existían
   conservan su colección. Se aplican las etiquetas por defecto.

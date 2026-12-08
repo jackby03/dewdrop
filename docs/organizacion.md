@@ -1,6 +1,6 @@
 # Organización automática
 
-Open Pocket incluye un organizador **determinista**: no usa IA ni red, y sus reglas son
+Dewdrop incluye un organizador **determinista**: no usa IA ni red, y sus reglas son
 explicables. Sirve para pasar de una montaña de marcadores (o de carpetas heredadas del navegador)
 a una taxonomía estable.
 

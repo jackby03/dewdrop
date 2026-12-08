@@ -124,7 +124,7 @@ pub fn read_bundle(path: &Path) -> Result<Bundle> {
     let bundle: Bundle = fsutil::read_json(path)?;
     if bundle.schema_version > LIBRARY_SCHEMA_VERSION {
         return Err(Error::Unsupported(format!(
-            "el archivo usa el esquema v{}, más nuevo que esta versión de Open Pocket (v{})",
+            "el archivo usa el esquema v{}, más nuevo que esta versión de Dewdrop (v{})",
             bundle.schema_version, LIBRARY_SCHEMA_VERSION
         )));
     }
@@ -209,7 +209,7 @@ pub fn import_collections(library: &Library, collections: &[Collection]) -> Resu
 }
 
 /// Copy the portable structure into `destination` (an existing library or a new
-/// folder). Files are copied verbatim, so the result opens without Open Pocket.
+/// folder). Files are copied verbatim, so the result opens without Dewdrop.
 pub fn export_directory(
     library: &Library,
     destination: &Path,
@@ -410,11 +410,11 @@ pub fn export_bookmarks_html(library: &Library, destination: &Path) -> Result<Ex
                 .tags
                 .first()
                 .cloned()
-                .unwrap_or_else(|| "Open Pocket".to_string());
+                .unwrap_or_else(|| "Dewdrop".to_string());
             groups.entry(Some(group)).or_default().push(article);
         }
         for (group, items) in &groups {
-            write_folder_header(&mut html, 1, group.as_deref().unwrap_or("Open Pocket"), now);
+            write_folder_header(&mut html, 1, group.as_deref().unwrap_or("Dewdrop"), now);
             for article in items {
                 write_html_bookmark(&mut html, 2, article, now);
             }
@@ -566,7 +566,7 @@ pub fn import_bookmarks_html(library: &Library, path: &Path) -> Result<ImportSum
 
 /// Import bookmarks from an in-memory Netscape HTML document.
 ///
-/// Folder names become tags, so a file exported by a browser (or by Open Pocket)
+/// Folder names become tags, so a file exported by a browser (or by Dewdrop)
 /// keeps its organisation.
 pub fn import_bookmarks(library: &Library, html: &str) -> Result<ImportSummary> {
     let entries = bookmarks_in_html(html);
@@ -1053,7 +1053,7 @@ mod tests {
 
     #[test]
     fn backup_and_restore_round_trip() {
-        let (dir, library) = library();
+        let (_dir, library) = library();
         let mut tree = crate::collections::CollectionTree::default();
         let col = tree.create("Lecturas", None).unwrap();
         tree.save(&library).unwrap();

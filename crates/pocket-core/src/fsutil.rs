@@ -20,12 +20,11 @@ pub fn write_atomic(path: &Path, contents: impl AsRef<[u8]>) -> Result<()> {
     std::fs::write(&tmp, contents).or_path(&tmp)?;
     if let Err(source) = std::fs::rename(&tmp, path) {
         // Windows refuses to replace an existing file with `rename` in some
-        // situations (e.g. the target is briefly locked). Fall back to a copy.
+        // situations (e.g. the target is briefly locked). Fall back to a copy:
+        // the data still lands on disk, it is just no longer atomic.
         std::fs::write(path, std::fs::read(&tmp).or_path(&tmp)?).or_path(path)?;
         let _ = std::fs::remove_file(&tmp);
-        if source.kind() == std::io::ErrorKind::PermissionDenied {
-            return Err(Error::io(path, source));
-        }
+        log::warn!("non-atomic fallback writing {}: {source}", path.display());
     }
     Ok(())
 }

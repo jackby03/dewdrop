@@ -1,4 +1,4 @@
-//! `pocket` — command line interface for Open Pocket.
+//! `pocket` — command line interface for Dewdrop.
 //!
 //! Everything the desktop app can do is available here: it is the same
 //! [`pocket_core::service::Service`]. Useful for scripting, for headless servers
@@ -1296,7 +1296,7 @@ fn handle(service: &mut Service, command: Command, config_path: &Path) -> anyhow
                     }))?
                 );
             } else {
-                println!("Open Pocket {VERSION}");
+                println!("Dewdrop {VERSION}");
                 println!("  biblioteca: {}", service.library().root().display());
                 println!(
                     "  bookmarks:  {} ({} unread, {} read, {} archived)",

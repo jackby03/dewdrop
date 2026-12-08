@@ -6,7 +6,7 @@
 //!   description;
 //! * **CSV** with the columns Raindrop exports;
 //! * **JSON** from the Raindrop API (`items` + `collections`) and the JSON
-//!   bundle written by Open Pocket;
+//!   bundle written by Dewdrop;
 //! * **TXT**, one URL per line.
 //!
 //! Import is idempotent by normalized URL. Collections are created only when
@@ -66,7 +66,7 @@ impl Format {
         match self {
             Format::Html => "HTML de Raindrop o del navegador",
             Format::Csv => "CSV de Raindrop",
-            Format::Json => "JSON de Raindrop u Open Pocket",
+            Format::Json => "JSON de Raindrop u Dewdrop",
             Format::Txt => "lista de URLs",
         }
     }
@@ -673,7 +673,7 @@ fn parse_collection(value: &Value) -> Option<RaindropCollection> {
 
 fn parse_bookmark(value: &Value) -> Option<RaindropBookmark> {
     let object = value.as_object()?;
-    // Open Pocket bundles wrap the article in `article`.
+    // Dewdrop bundles wrap the article in `article`.
     if let Some(article) = object.get("article").and_then(Value::as_object) {
         return parse_article_object(article);
     }

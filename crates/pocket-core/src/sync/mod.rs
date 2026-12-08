@@ -1,6 +1,6 @@
 //! Optional Git synchronization with a user-owned repository.
 //!
-//! Open Pocket does not host anything: it treats GitHub and GitLab as plain Git
+//! Dewdrop does not host anything: it treats GitHub and GitLab as plain Git
 //! remotes and uses the system `git` binary. That keeps the project honest about
 //! credentials (they stay in the user's credential helper or SSH agent, never in
 //! the library or the configuration file) and works with any other Git host too.
@@ -327,7 +327,7 @@ impl GitSync {
             .filter(|line| !line.trim().is_empty())
             .count();
         Ok(Some(format!(
-            "Open Pocket: {count} archivo(s) actualizados ({})",
+            "Dewdrop: {count} archivo(s) actualizados ({})",
             time::now_rfc3339()
         )))
     }
@@ -367,7 +367,7 @@ impl GitSync {
             .filter(|output| output.status.success())
             .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string());
         if name.is_none_or(|name| name.is_empty()) {
-            self.git(&["config", "user.name", "Open Pocket"])?;
+            self.git(&["config", "user.name", "Dewdrop"])?;
         }
         Ok(())
     }
@@ -397,9 +397,7 @@ impl GitSync {
         let mut block = String::new();
         block.push_str(IGNORE_MARKER);
         block.push('\n');
-        block.push_str(
-            "# Bloque gestionado por Open Pocket; se reescribe en cada sincronización.\n",
-        );
+        block.push_str("# Bloque gestionado por Dewdrop; se reescribe en cada sincronización.\n");
         block.push_str(&format!("{ARTIFACTS_DIR}/\n"));
         if !self.include_original_html {
             block.push_str(&format!("{ARTICLES_DIR}/*/{ORIGINAL_HTML_FILE}\n"));

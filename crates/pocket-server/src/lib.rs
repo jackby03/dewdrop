@@ -1,4 +1,4 @@
-//! Open Pocket local API.
+//! Dewdrop local API.
 //!
 //! A loopback-only HTTP server used by the browser extension (and by scripts).
 //! Design rules:
@@ -299,7 +299,7 @@ async fn guard(
         return api_error(
             StatusCode::FORBIDDEN,
             "origin_not_allowed",
-            "este origen no puede usar la API local",
+            "this origin cannot use the local API",
         );
     }
 
@@ -413,7 +413,7 @@ async fn root() -> Json<RootResponse> {
     Json(RootResponse {
         name: "open-pocket",
         version: VERSION,
-        message: "API local de Open Pocket. Todas las rutas requieren el token.",
+        message: "Dewdrop local API. Every route requires the token.",
         endpoints: vec![
             "GET /v1/health",
             "GET|POST /v1/articles (v1)",
@@ -537,7 +537,7 @@ async fn create_article(
     let extraction_failed = outcome.extraction_error.is_some();
     let message = if extraction_failed {
         format!(
-            "Guardado el enlace, pero no se pudo extraer el contenido: {}",
+            "Saved the link, but the content could not be extracted: {}",
             outcome.extraction_error.unwrap_or_default()
         )
     } else if outcome.already_existed {
@@ -855,7 +855,7 @@ async fn not_found() -> Response {
     api_error(
         StatusCode::NOT_FOUND,
         "not_found",
-        "esa ruta no existe en la API de Open Pocket",
+        "that route does not exist in the Dewdrop API",
     )
 }
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-pocket.local/schemas/collections.schema.json",
   "title": "collections.json",
-  "description": "Árbol de colecciones de una biblioteca Open Pocket v2. Unsorted y Trash son vistas y no se guardan aquí.",
+  "description": "Árbol de colecciones de una biblioteca Dewdrop v2. Unsorted y Trash son vistas y no se guardan aquí.",
   "type": "object",
   "required": ["schemaVersion", "collections"],
   "properties": {

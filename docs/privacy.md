@@ -1,13 +1,13 @@
 # Privacidad
 
-Open Pocket es un gestor de marcadores sin cuentas, ni telemetría, ni servidores propios. Esta página describe
+Dewdrop es un gestor de marcadores sin cuentas, ni telemetría, ni servidores propios. Esta página describe
 exactamente qué se guarda, dónde y qué sale del ordenador.
 
 ## Qué se guarda y dónde
 
 | Dato                                                   | Ubicación                                                      |
 | ------------------------------------------------------ | -------------------------------------------------------------- |
-| Artículos (metadatos + Markdown + HTML opcional)       | La carpeta de la biblioteca que elijas (`Documentos/Open Pocket` por defecto). |
+| Artículos (metadatos + Markdown + HTML opcional)       | La carpeta de la biblioteca que elijas (`Documentos/Open Pocket` por defecto; el nombre de la carpeta se mantiene aunque el producto sea Dewdrop). |
 | Notas, etiquetas, estados, favoritos                   | En el `article.json` de cada artículo (dentro de la biblioteca). |
 | Dirección de la biblioteca, puerto, token, ajustes de sync | Fichero de configuración del sistema (`%APPDATA%\open-pocket\config.json` en Windows, `~/.config/open-pocket/config.json` en Linux). |
 | Estado de la última sincronización                     | `.open-pocket/sync-state.json`, dentro de la biblioteca.        |
@@ -21,7 +21,7 @@ no compartes el token.
 
 - **La descarga del artículo**: cuando guardas una URL, la aplicación hace una petición HTTP al
   sitio original con un `User-Agent` identificable
-  (`Mozilla/5.0 (compatible; OpenPocket/0.1.0; +https://github.com/open-pocket/open-pocket)`). El
+  (`Mozilla/5.0 (compatible; Dewdrop/<versión>; +https://github.com/jackby03/dewdrop)`). El
   sitio ve tu IP, como en cualquier visita.
 - **La sincronización Git**: si la configuras, los ficheros de la biblioteca van al repositorio
   que tú elijas (GitHub, GitLab, tu servidor). Ahí se aplican las políticas de ese proveedor.
@@ -38,7 +38,7 @@ proyecto: no existe tal servidor.
 - Sirve para que una página web abierta en el navegador no pueda leer ni escribir tu biblioteca.
 - Se puede rotar en cualquier momento; tendrás que actualizarlo también en la extensión.
 
-La API escucha únicamente en loopback. Open Pocket rechaza cualquier otra dirección al arrancar
+La API escucha únicamente en loopback. Dewdrop rechaza cualquier otra dirección al arrancar
 (`0.0.0.0`, una IP de red local o un nombre de dominio).
 
 ## Qué envía la extensión
@@ -57,7 +57,7 @@ icono y el botón de guardar.
 ## Repositorio privado no es cifrado
 
 Si sincronizas con GitHub o GitLab, un repositorio privado limita quién puede leerlo, pero el
-proveedor y cualquiera con acceso a la cuenta pueden ver su contenido en claro. Open Pocket no
+proveedor y cualquiera con acceso a la cuenta pueden ver su contenido en claro. Dewdrop no
 cifra la biblioteca. Si necesitas cifrado, usa `git-crypt`, una unidad cifrada o tu propio
 servidor.
 

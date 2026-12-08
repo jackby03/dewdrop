@@ -1,4 +1,4 @@
-//! Open Pocket desktop application.
+//! Dewdrop desktop application.
 //!
 //! A single process hosts three things:
 //!
@@ -25,9 +25,9 @@ use pocket_server::ApiState;
 
 use crate::app::{PocketApp, ScreenshotRequest};
 
-/// Open Pocket: lectura posterior local-first.
+/// Dewdrop: gestor de marcadores local-first.
 #[derive(Debug, Parser)]
-#[command(name = "open-pocket", version, about)]
+#[command(name = "dewdrop", version, about)]
 struct Args {
     /// Biblioteca alternativa (sobrescribe la configuración).
     #[arg(long)]

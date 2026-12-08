@@ -1,6 +1,6 @@
 # Arquitectura
 
-Open Pocket es una **copia local de Raindrop.io**: marcadores con colecciones anidadas, etiquetas,
+Dewdrop es una **copia local de Raindrop.io**: marcadores con colecciones anidadas, etiquetas,
 descripción, highlights, portada y papelera. No incluye lector de artículos; el sitio se abre en el
 navegador del sistema. La extracción de texto y el archivo de la página existen, pero son opcionales
 y están desactivados por defecto.
@@ -23,7 +23,7 @@ y están desactivados por defecto.
 ┌──────────────────────────────┐        ┌────────────────────────────┐
 │  Extensión (WebExtensions)   │        │  Interfaz de escritorio    │
 │  TypeScript · MV3            │        │  Rust + egui/eframe        │
-│  popup · options · worker    │        │  biblioteca · lector       │
+│  popup · options · worker    │        │  biblioteca · colecciones │
 └──────────────┬───────────────┘        └─────────────┬──────────────┘
                │ HTTP loopback + Bearer                │ llamadas directas
                ▼                                       ▼
@@ -47,7 +47,7 @@ y están desactivados por defecto.
 | --------------- | ------------------------------------------------------------------------------- |
 | `pocket-core`   | Modelo, lectura/escritura de la biblioteca, colecciones, highlights, extracción, índice, Git, assets, migración, import/export. Sin interfaz ni red saliente salvo descargas explícitas. |
 | `pocket-server` | API HTTP local: enrutado, token, CORS, ciclo de vida del servidor.               |
-| `pocket-app`    | Ventana nativa (eframe/egui), lector Markdown, ajustes, trabajos en segundo plano. |
+| `pocket-app`    | Ventana nativa (eframe/egui), vistas de lista/tarjetas, detalle, ajustes, trabajos en segundo plano. |
 | `pocket-cli`    | Todo lo anterior sin ventana: añadir, buscar, exportar, sincronizar, servir.     |
 
 La especificación original hablaba de `desktop/` y `shared/`. En este repositorio el escritorio
@@ -168,7 +168,7 @@ Firefox usa SQLite (`places.sqlite`), así que su vía es exportar a HTML e impo
 
 ## Importación y exportación de Raindrop
 
-`import/raindrop.rs` lee el HTML de export, el CSV y el JSON de la API de Raindrop. Conserva el
+`raindrop/mod.rs` lee el HTML de export, el CSV y el JSON de la API de Raindrop. Conserva el
 árbol de colecciones, la descripción (el `excerpt` de Raindrop se mapea a `description`), notas,
 etiquetas, favorito, fechas, portada y highlights cuando vienen. Previsualiza los recuentos antes
 de escribir e importa de forma idempotente por URL normalizada.

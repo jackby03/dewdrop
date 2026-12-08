@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-pocket.local/schemas/export.schema.json",
-  "title": "Open Pocket JSON bundle",
+  "title": "Dewdrop JSON bundle",
   "description": "Copia de seguridad en un único fichero (`pocket export backup.json`). La versión 2 añade el árbol de colecciones; los bundles v1 siguen siendo legibles.",
   "type": "object",
   "required": ["schemaVersion", "exportedAt", "generator", "articles"],

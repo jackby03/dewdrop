@@ -188,7 +188,7 @@ async function saveFromMessage(
 
 async function rememberLastSave(result: SaveResult): Promise<void> {
   await chrome.storage.local.set({
-    openPocketLastSave: {
+    DewdropLastSave: {
       id: result.id,
       title: result.title,
       url: result.url,

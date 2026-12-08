@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build script for the Open Pocket browser extension.
+ * Build script for the Dewdrop browser extension.
  *
  * There is no bundler on purpose: the extension is a handful of ES modules, so
  * `tsc` plus a copy of the static files is enough and the output stays readable.

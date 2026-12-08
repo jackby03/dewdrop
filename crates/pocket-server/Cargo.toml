@@ -1,6 +1,6 @@
 [package]
 name = "pocket-server"
-description = "Open Pocket local API: loopback-only HTTP for the browser extension and the CLI."
+description = "Dewdrop local API: loopback-only HTTP for the browser extension and the CLI."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

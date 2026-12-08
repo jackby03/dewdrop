@@ -1,4 +1,4 @@
-# Contribuir a Open Pocket
+# Contribuir a Dewdrop
 
 Gracias por querer ayudar. Este proyecto es pequeño y prefiere cambios claros y revisables a
 parches enormes.
@@ -10,7 +10,7 @@ parches enormes.
   deben poder exportarse.
 - Para cambios grandes (nuevo formato, sincronización, publicación de la extensión), abre antes una
   incidencia para acordar el enfoque.
-- Para errores, incluye sistema operativo, versión de Open Pocket, pasos para reproducirlo y qué
+- Para errores, incluye sistema operativo, versión de Dewdrop, pasos para reproducirlo y qué
   esperabas que pasara.
 
 ## Entorno
@@ -58,5 +58,5 @@ docs: documentar el conflicto de library.json
 
 ## Licencia de las contribuciones
 
-Al enviar un pull request aceptas que tu contribución se distribuya bajo la licencia MIT del
+Al enviar un pull request aceptas que tu contribución se distribuya bajo la licencia AGPL-3.0 del
 proyecto, y confirmas que tienes derecho a hacerlo.

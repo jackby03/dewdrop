@@ -431,7 +431,7 @@ impl Library {
     pub fn ensure_gitignore(&self) -> Result<()> {
         let path = self.root.join(".gitignore");
         let contents = format!(
-            "# Managed by Open Pocket. Local artifacts are never synchronized.\n{ARTIFACTS_DIR}/\n"
+            "# Managed by Dewdrop. Local artifacts are never synchronized.\n{ARTIFACTS_DIR}/\n"
         );
         if std::fs::read_to_string(&path).is_ok_and(|existing| existing.contains(ARTIFACTS_DIR)) {
             return Ok(());
@@ -452,7 +452,7 @@ impl Library {
     #[must_use]
     pub fn describe(&self) -> String {
         format!(
-            "{} · esquema v{} · Open Pocket {}",
+            "{} · esquema v{} · Dewdrop {}",
             self.display_name(),
             LIBRARY_SCHEMA_VERSION,
             VERSION

@@ -1,4 +1,4 @@
-# Smoke test for the Open Pocket local API.
+# Smoke test for the Dewdrop local API.
 #
 # Starts a headless API (`pocket serve`), sends the same requests the browser
 # extension makes and checks status codes and CORS headers. Exits non-zero when

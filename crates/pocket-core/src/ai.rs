@@ -1,6 +1,6 @@
 //! Optional AI assistant for organising bookmarks.
 //!
-//! Open Pocket does not ship a model: the user brings their own key. The default
+//! Dewdrop does not ship a model: the user brings their own key. The default
 //! preset is **OpenCode Go** (`https://opencode.ai/inference/go/v1`), which speaks
 //! the OpenAI Chat Completions protocol and exposes its catalogue at
 //! `/models`. Any OpenAI-compatible endpoint works through the "custom" preset.

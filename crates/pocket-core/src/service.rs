@@ -1050,7 +1050,7 @@ impl Service {
         Ok(self.index.search(&query))
     }
 
-    /// Import a Raindrop HTML/CSV/JSON/TXT file. A full Open Pocket JSON bundle
+    /// Import a Raindrop HTML/CSV/JSON/TXT file. A full Dewdrop JSON bundle
     /// is routed to the bundle importer so `content.md` is preserved too.
     pub fn import_raindrop(&mut self, path: &Path, overwrite: bool) -> Result<ImportSummary> {
         if is_bundle_file(path) {
@@ -1193,7 +1193,7 @@ impl Service {
         Ok(summary)
     }
 
-    /// Browser profiles with bookmarks that Open Pocket can read.
+    /// Browser profiles with bookmarks that Dewdrop can read.
     #[must_use]
     pub fn browser_profiles(&self) -> Vec<Profile> {
         browser_bookmarks::detect_profiles()
@@ -1292,7 +1292,7 @@ pub fn looks_like_url(input: &str) -> bool {
     input.contains('.') || input.starts_with("localhost")
 }
 
-/// Whether a JSON file is an Open Pocket bundle (not a Raindrop API export).
+/// Whether a JSON file is an Dewdrop bundle (not a Raindrop API export).
 fn is_bundle_file(path: &Path) -> bool {
     if path
         .extension()

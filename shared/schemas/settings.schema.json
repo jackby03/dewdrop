@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-pocket.local/schemas/settings.schema.json",
-  "title": "Open Pocket settings",
+  "title": "Dewdrop settings",
   "description": "Configuración de la aplicación (fuera de la biblioteca; nunca se sincroniza).",
   "type": "object",
   "required": ["schemaVersion", "libraryDir", "api"],

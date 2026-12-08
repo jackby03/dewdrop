@@ -605,13 +605,13 @@ async fn create_bookmark(
     let extraction_failed = outcome.extraction_error.is_some();
     let message = if extraction_failed {
         format!(
-            "Guardado el enlace, pero no se pudo extraer el contenido: {}",
+            "Saved the link, but the content could not be extracted: {}",
             outcome.extraction_error.unwrap_or_default()
         )
     } else if outcome.already_existed {
-        "Ese marcador ya estaba guardado; se ha actualizado".to_string()
+        "That bookmark was already saved; updated".to_string()
     } else {
-        "Marcador guardado".to_string()
+        "Bookmark saved".to_string()
     };
     let article = outcome.article;
     let response = SaveBookmarkResponse {

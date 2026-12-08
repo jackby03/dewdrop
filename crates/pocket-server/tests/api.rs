@@ -121,7 +121,7 @@ async fn health_reports_library_and_version() {
     assert_eq!(body["name"], "open-pocket");
     assert_eq!(body["articles"], 0);
     assert_eq!(body["tokenRequired"], true);
-    assert!(body["version"].as_str().unwrap().starts_with('0'));
+    assert_eq!(body["version"], pocket_core::VERSION);
 }
 
 #[tokio::test]
@@ -178,7 +178,12 @@ async fn saving_the_same_url_twice_updates_instead_of_duplicating() {
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(second["alreadyExisted"], true);
     assert_eq!(first["id"], second["id"]);
-    assert!(second["message"].as_str().unwrap().contains("ya estaba"));
+    assert!(
+        second["message"]
+            .as_str()
+            .unwrap()
+            .contains("already saved")
+    );
 
     let (_, _, list) = call(&app, "GET", "/v1/articles", Some(TOKEN), None).await;
     assert_eq!(list["count"], 1);
@@ -201,7 +206,7 @@ async fn saves_the_link_even_when_extraction_fails() {
         body["message"]
             .as_str()
             .unwrap()
-            .contains("no se pudo extraer")
+            .contains("could not be extracted")
     );
 }
 

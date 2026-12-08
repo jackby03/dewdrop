@@ -3,7 +3,7 @@
   "name": "Dewdrop",
   "version": "1.0.0",
   "description": "Save the current page, pick a collection, add tags and notes, and highlight selections. All in your local Dewdrop library.",
-  "homepage_url": "https://github.com/open-pocket/open-pocket",
+  "homepage_url": "https://github.com/jackby03/dewdrop",
   "minimum_chrome_version": "114",
   "permissions": ["activeTab", "scripting", "storage", "contextMenus"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],

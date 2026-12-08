@@ -7,7 +7,7 @@
 
 ## Contexto
 
-Open Pocket 0.3.2 guarda marcadores en ficheros con una carpeta plana (`folder`). El objetivo del
+Dewdrop 0.3.2 guarda marcadores en ficheros con una carpeta plana (`folder`). El objetivo del
 proyecto es una copia local y open source de Raindrop.io: colecciones anidadas con orden, icono y
 vista; Unsorted y Papelera; descripción, tipo, portada y favicon; highlights; búsqueda con sintaxis;
 import/export de Raindrop y extensión con selector de colección.
@@ -120,7 +120,7 @@ afectados antes de confirmar. No hay borrado recursivo silencioso.
 
 ## Decisiones que siguen abiertas (no bloquean F0)
 
-- **Nombre del producto:** se mantiene *Open Pocket* con el subtítulo «tu Raindrop local» durante
+- **Nombre del producto:** se mantiene *Dewdrop* con el subtítulo «tu Raindrop local» durante
   1.0; un cambio a *Open Raindrop* se decide en F8 y no afecta al formato ni a las rutas.
 - **Recordatorios:** fuera de 1.0; el campo `reminder` se acepta y se conserva para no perder datos
   en futuras importaciones.

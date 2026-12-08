@@ -205,7 +205,7 @@ mod tests {
     fn client_rejects_invalid_user_agent() {
         // A user agent with a newline is rejected by the HTTP layer.
         assert!(HttpFetcher::new("bad\nagent", 10).is_err());
-        let client = HttpFetcher::new("OpenPocket/test", 10).unwrap();
-        assert_eq!(client.user_agent(), "OpenPocket/test");
+        let client = HttpFetcher::new("Dewdrop/test", 10).unwrap();
+        assert_eq!(client.user_agent(), "Dewdrop/test");
     }
 }

@@ -1,6 +1,6 @@
 # Formato de la biblioteca
 
-Open Pocket es una **copia local de Raindrop.io**: marcadores con colecciones anidadas, etiquetas,
+Dewdrop es una **copia local de Raindrop.io**: marcadores con colecciones anidadas, etiquetas,
 descripción, highlights y portada, guardados en ficheros. La biblioteca es una carpeta que puedes
 copiar, leer, editar, versionar con Git o abrir dentro de veinte años sin este programa. Todo lo
 demás (índice de búsqueda, estado de sincronización, cachés, estado de la interfaz) es derivado y
@@ -24,7 +24,7 @@ mi-biblioteca/
     covers/<id>.jpg            portada de un marcador (opcional)
     favicons/<host-hash>.png   favicon por dominio (opcional)
   .open-pocket/                estado local, nunca se sincroniza
-  .gitignore                   generado y gestionado por Open Pocket
+  .gitignore                   generado y gestionado por Dewdrop
 ```
 
 `<id>` es el nombre de la carpeta y el identificador del artículo. Tiene la forma
@@ -45,7 +45,7 @@ Metadatos de la biblioteca. Identifica el formato y la herramienta que lo creó.
   "schemaVersion": 2,
   "createdAt": "2026-12-04T12:00:00Z",
   "name": null,
-  "generator": "open-pocket/0.4.0"
+  "generator": "open-pocket/1.0.0"
 }
 ```
 

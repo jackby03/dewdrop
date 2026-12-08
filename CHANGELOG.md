@@ -4,6 +4,19 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 versionado semántico. La versión del *formato de datos* (`schemaVersion`) se documenta aparte en
 [`docs/data-format.md`](docs/data-format.md).
 
+## [Sin publicar]
+
+### Corregido
+
+- Clippy: variable sin usar en la prueba de backup/restore de `pocket-core`.
+- Pruebas de integración de la API desalineadas con la versión 1.0.0 y con los mensajes traducidos.
+- Mensajes de la API unificados en inglés en las rutas v1 y v2.
+- Documentación: comando de build de la extensión, recuentos de pruebas, tabla de compatibilidad,
+  ruta del módulo de Raindrop, ejemplo de `generator` y User-Agent de privacidad.
+- `CONTRIBUTING.md` citaba la licencia MIT; el proyecto es AGPL-3.0.
+- `fsutil::write_atomic` ya no devuelve error cuando la copia de respaldo tras un `rename`
+  fallido ha escrito el fichero correctamente (sólo registra un aviso).
+
 ## [1.0.0] - 2026-12-06
 
 Cierre de la versión 1.0.0 (F0–F8): copia local completa de Raindrop.io en Rust.

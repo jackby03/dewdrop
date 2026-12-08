@@ -1,22 +1,22 @@
 # Sincronización con GitHub y GitLab
 
-Sincroniza tu biblioteca de **marcadores** con un repositorio Git. La sincronización es **opcional** y usa un repositorio Git que elige el usuario. Open Pocket no
+Sincroniza tu biblioteca de **marcadores** con un repositorio Git. La sincronización es **opcional** y usa un repositorio Git que elige el usuario. Dewdrop no
 aloja nada ni guarda credenciales: se apoya en el Git del sistema, con el gestor de credenciales o
 la clave SSH que ya uses.
 
 > Un repositorio **privado** limita quién puede acceder, pero **no cifra** los ficheros. Si el
 > contenido es sensible, usa un repositorio privado y cifra la carpeta tú mismo (por ejemplo con
-> `git-crypt` o un volumen cifrado); Open Pocket no lo hace por ti.
+> `git-crypt` o un volumen cifrado); Dewdrop no lo hace por ti.
 
 ## Requisitos
 
 - Git 2.20 o superior en el `PATH`.
 - Un repositorio vacío o existente, propio, con permiso de escritura.
-- Credenciales configuradas **fuera** de Open Pocket:
+- Credenciales configuradas **fuera** de Dewdrop:
   - HTTPS: Git Credential Manager (Windows/macOS) o `git config credential.helper`.
   - SSH: `ssh-agent` con la clave añadida y el remoto en formato `git@github.com:usuario/repo.git`.
 
-Open Pocket rechaza las URL con usuario o contraseña embebidos (`https://user:token@…`) para que
+Dewdrop rechaza las URL con usuario o contraseña embebidos (`https://user:token@…`) para que
 el secreto no acabe en `config.json` ni en la biblioteca.
 
 ## Configurar
@@ -44,7 +44,7 @@ rutas relativas se convierten a absolutas al guardarlas.
 | `.open-pocket/`                       | No (estado local)                                 |
 | Artículos con `syncExcluded: true`    | No                                                |
 
-`.gitignore` contiene un bloque delimitado por `# open-pocket-sync` que Open Pocket reescribe en
+`.gitignore` contiene un bloque delimitado por `# open-pocket-sync` que Dewdrop reescribe en
 cada sincronización; tus propias líneas se conservan. Los ficheros que dejan de estar incluidos se
 desmarcan con `git rm --cached` (siguen en disco).
 
@@ -54,7 +54,7 @@ desmarcan con `git rm --cached` (siguen en disco).
    `commit.gpgsign=false` (para que un sistema con firma obligatoria no rompa el flujo).
 2. **Escribe las reglas de exclusión** y desmarca lo excluido.
 3. **Confirma** los cambios locales con un mensaje como
-   `Open Pocket: 3 archivo(s) actualizados (2026-12-04T12:00:00Z)`.
+   `Dewdrop: 3 archivo(s) actualizados (2026-12-04T12:00:00Z)`.
 4. **Descarga** (`git fetch --prune origin`). Si falla, se considera que no hay conexión: el
    commit local queda pendiente y se reintenta más tarde. No se pierde nada.
 5. **Integra** los cambios remotos con `git merge --allow-unrelated-histories` (necesario la
@@ -104,7 +104,7 @@ activa sola y nunca se ejecuta sin remoto.
 
 Dos opciones:
 
-1. **Recomendada:** clona el repositorio como biblioteca y apunta Open Pocket ahí.
+1. **Recomendada:** clona el repositorio como biblioteca y apunta Dewdrop ahí.
    ```bash
    git clone git@github.com:tu-usuario/open-pocket-library.git "Documentos/Open Pocket"
    ```

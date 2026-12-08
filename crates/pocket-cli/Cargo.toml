@@ -1,6 +1,6 @@
 [package]
 name = "pocket-cli"
-description = "Open Pocket command line tools: headless API, import/export and sync."
+description = "Dewdrop command line tools: headless API, import/export and sync."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

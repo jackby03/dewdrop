@@ -1,4 +1,4 @@
-//! Open Pocket core library.
+//! Dewdrop core library.
 //!
 //! The library on disk is the source of truth: one directory per article with a
 //! portable `article.json` plus a readable `content.md`. Everything else (search

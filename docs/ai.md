@@ -1,6 +1,6 @@
 # Asistente de IA
 
-Open Pocket no incluye un modelo ni envía nada a ningún servicio propio. El asistente es opcional:
+Dewdrop no incluye un modelo ni envía nada a ningún servicio propio. El asistente es opcional:
 tú eliges el proveedor, pegas tu clave y decides qué propuesta aplicar.
 
 El caso de uso es concreto: **ordenar marcadores en carpetas y etiquetas**, y detectar enlaces
@@ -76,7 +76,7 @@ El prompt pide un JSON estricto:
 }
 ```
 
-Open Pocket valida la respuesta: ignora ids desconocidos, normaliza rutas (sin `..`, máximo tres
+Dewdrop valida la respuesta: ignora ids desconocidos, normaliza rutas (sin `..`, máximo tres
 niveles) y etiquetas, y descarta grupos de duplicados con menos de dos enlaces. Una respuesta rota
 se muestra como error y no modifica nada.
 

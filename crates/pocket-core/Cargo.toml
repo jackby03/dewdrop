@@ -1,6 +1,6 @@
 [package]
 name = "pocket-core"
-description = "Open Pocket core: portable library format, extraction, search index and Git sync."
+description = "Dewdrop core: portable library format, extraction, search index and Git sync."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

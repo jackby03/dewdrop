@@ -36,7 +36,7 @@ pub enum Error {
     #[error("el highlight «{id}» no existe")]
     HighlightNotFound { id: String },
 
-    #[error("la ruta {path} no es una biblioteca de Open Pocket")]
+    #[error("la ruta {path} no es una biblioteca de Dewdrop")]
     NotALibrary { path: PathBuf },
 
     #[error("identificador de artículo inválido: «{id}»")]
