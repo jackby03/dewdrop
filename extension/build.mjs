@@ -24,7 +24,7 @@ const firefox = args.has("--firefox");
 async function main() {
   if (args.has("--clean")) {
     await rm(dist, { recursive: true, force: true });
-    console.log("dist/ eliminado");
+    console.log("dist/ removed");
     return;
   }
 
@@ -34,10 +34,10 @@ async function main() {
   const tsc = path.join(root, "node_modules", "typescript", "bin", "tsc");
   if (!existsSync(tsc)) {
     throw new Error(
-      "No encuentro TypeScript. Ejecuta `pnpm install` dentro de extension/ primero.",
+      "TypeScript not found. Run `pnpm install` inside extension/ first.",
     );
   }
-  console.log("compilando TypeScript…");
+  console.log("compiling TypeScript…");
   execFileSync(process.execPath, [tsc, "-p", path.join(root, "tsconfig.json")], {
     stdio: "inherit",
     cwd: root,
@@ -72,10 +72,10 @@ async function main() {
     "styles.css",
     "icons/",
   ];
-  console.log(`\nExtensión construida (${firefox ? "Firefox" : "Chromium"}) en dist/`);
+  console.log(`\nExtension built (${firefox ? "Firefox" : "Chromium"}) in dist/`);
   console.log(`  ${files.join("\n  ")}`);
   console.log(
-    "\nCárgala como extensión desempaquetada desde extension/dist (ver docs/extension-dev-mode.md).",
+    "\nLoad it as an unpacked extension from extension/dist (see docs/extension-dev-mode.md).",
   );
 }
 

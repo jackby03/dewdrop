@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Dewdrop">
+  <title>Dewdrop</title>
+  <!-- Pale droplet: the header bar behind the logo is deep teal in both
+       schemes, so the mark itself stays light with a teal core. -->
+  <path fill="#e6f4f1" d="M32 4c8.8 10.6 20 24.5 20 36a20 20 0 1 1-40 0C12 28.5 23.2 14.6 32 4Z"/>
+  <path fill="#0f766e" d="M32 22c4.6 5.6 10 12.4 10 18a10 10 0 1 1-20 0c0-5.6 5.4-12.4 10-18Z"/>
+</svg>

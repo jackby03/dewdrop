@@ -4,6 +4,8 @@
 
 No accounts. No cloud lock-in. No telemetry. Your library is plain files you can back up, version with Git, or open twenty years from now.
 
+Full documentation (guides, local API, library format, architecture): **[jackby03.github.io/dewdrop](https://jackby03.github.io/dewdrop/)** — sources in [`docs/`](docs/), built with MkDocs + Material and deployed to GitHub Pages (`python scripts/build_docs.py serve` to preview locally).
+
 > **Upgrading from Open Pocket?** Dewdrop picks up existing libraries and
 > configuration automatically, still accepts the old `OPEN_POCKET_*`
 > environment variables as a fallback, and migrates the local `.open-pocket/`

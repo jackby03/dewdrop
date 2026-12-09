@@ -1,40 +1,33 @@
-# Organización automática
+# Automatic organizing
 
-Dewdrop incluye un organizador **determinista**: no usa IA ni red, y sus reglas son
-explicables. Sirve para pasar de una montaña de marcadores (o de carpetas heredadas del navegador)
-a una taxonomía estable.
+Dewdrop includes a **deterministic** organizer: it uses no AI and no network, and its rules are explainable. It takes you from a pile of bookmarks (or browser folders left over from an import) to a stable taxonomy.
 
-## Qué hace
+## What it does
 
-1. **Convierte carpetas heredadas** en una jerarquía común: `hacking` y `hacks` → `Seguridad/Hacking`,
-   `programacion` y `dev` → `Desarrollo/Programación`, `qatu` → `Proyectos/Qatu`, etc.
-2. **Reclasifica** los marcadores que están en carpetas genéricas (`common`, `hidden`, `Otros`) o sin
-   carpeta usando el dominio y, si no hay coincidencia, palabras del título.
-3. **Separa los bloques grandes**: dentro de seguridad distingue `Plataformas` (HackTheBox,
-   TryHackMe…), `Herramientas` (PortSwigger, HackTricks, GTFOBins…), `Certificaciones`
-   (CompTIA, EC-Council…) y `CTF`.
-4. **Detecta duplicados exactos** comparando la URL normalizada: sin `www.`, sin esquema, sin
-   fragmento, sin parámetros de seguimiento (`utm_*`, `fbclid`, `gclid`, `pli`…), sin barra final y
-   con los parámetros restantes ordenados.
-5. Deja intactas las carpetas propias que no reconoce: si tienes una carpeta con un nombre que no
-   está en las reglas, se conserva.
+1. **Turns legacy folders** into a common hierarchy: `hacking` and `hacks` → `Security/Hacking`,
+   `programming` and `dev` → `Development/Programming`, `qatu` → `Projects/Qatu`, etc.
+2. **Reclassifies** bookmarks sitting in generic folders (`common`, `hidden`, `Others`) or in no folder, using the domain and, if there is no match, words from the title.
+3. **Splits the big blocks**: inside security it distinguishes `Platforms` (HackTheBox,
+   TryHackMe…), `Tools` (PortSwigger, HackTricks, GTFOBins…), `Certifications`
+   (CompTIA, EC-Council…) and `CTF`.
+4. **Detects exact duplicates** by comparing the normalized URL: no `www.`, no scheme, no
+   fragment, no tracking parameters (`utm_*`, `fbclid`, `gclid`, `pli`…), no trailing slash and the remaining parameters sorted.
+5. It leaves your own folders it does not recognize untouched: a folder whose name is not in the rules is kept as it is.
 
-## Cómo se usa
+## How to use it
 
-En la app: **Salud → Organizar automáticamente (N)**. Muestra cuántos cambios propone; al pulsar se
-aplican. Los duplicados se eliminan aparte, grupo a grupo, desde la misma página de Salud.
+In the app: **Health → Organize automatically (N)**. It shows how many changes it proposes; clicking applies them. Duplicates are deleted separately, group by group, from the same Health page.
 
-La operación es idempotente: si ya está todo aplicado, informa de **0 cambios**.
+The operation is idempotent: if everything is already applied, it reports **0 changes**.
 
-## Antes de aplicar
+## Before applying
 
-El organizador **mueve** carpetas y, desde Salud, puedes **borrar** duplicados. Haz una copia:
+The organizer **moves** folders and, from Health, you can **delete** duplicates. Make a backup first:
 
-**Ajustes → Datos → Copia de seguridad…** (o copia la carpeta entera de la biblioteca).
+**Settings → Data → Backup…** (or copy the whole library folder).
 
-## Qué no toca
+## What it does not touch
 
-- No borra duplicados “parecidos” (mismo título en distinta URL): sólo los que normalizan a la misma
-  URL. Los parecidos se revisan a mano en *Salud*.
-- No modifica etiquetas, notas ni favoritos.
-- No descarga ni comprueba que el enlace siga vivo.
+- It does not delete "similar" duplicates (same title, different URL): only ones that normalize to the same URL. Similar ones are reviewed by hand in *Health*.
+- It does not modify tags, notes or favorites.
+- It does not download anything or check whether links are still alive.

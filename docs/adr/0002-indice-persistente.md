@@ -1,83 +1,82 @@
-# ADR 0002: índice persistente para arranque y búsqueda a 10 000 marcadores
+# ADR 0002: persistent index for startup and search at 10,000 bookmarks
 
-- **Estado:** aceptado
-- **Fecha:** 5 de diciembre de 2026
-- **Decisores:** Tech Lead, a partir de la medición de QA
-- **Ámbito:** `dewdrop-core` (índice), presupuesto de rendimiento de F7
+- **Status:** accepted
+- **Date:** 5 December 2026
+- **Deciders:** Tech Lead, from QA's measurement
+- **Scope:** `dewdrop-core` (index), F7 performance budget
 
-## Contexto
+## Context
 
-QA midió el arranque con 10 000 marcadores: **7,39 s** frente al presupuesto de **1,5 s**. El
-desglose es un escaneo de metadatos de 2,8 s y una lectura completa de `content.md` de 5,3 s. La
-búsqueda cumple por poco (p95 82 ms, peor caso 110 ms), pero el margen es mínimo.
+QA measured startup with 10,000 bookmarks: **7.39 s** against a budget of **1.5 s**. The
+breakdown is a 2.8 s metadata scan and a 5.3 s full read of `content.md` files. Search barely
+meets budget (p95 82 ms, worst case 110 ms), but the margin is minimal.
 
-El índice actual es una caché en memoria que se reconstruye al arrancar. `fingerprint()` recorre
-todos los `article.json` y después `read_all()` vuelve a recorrerlos y lee todo el contenido: el
-trabajo se duplica y ningún arranque se ahorra la lectura completa. A 275 marcadores es
-imperceptible; a 10 000 no cumple el objetivo de F7.
+The current index is an in-memory cache rebuilt at startup. `fingerprint()` walks
+every `article.json` and then `read_all()` walks them again and reads all content: the
+work doubles and no start is spared the full read. At 275 bookmarks it is
+imperceptible; at 10,000 it misses the F7 goal.
 
-## Decisión
+## Decision
 
-Añadir un **índice persistente en `.dewdrop/index.redb`** (redb es Rust puro, sin C), tratado
-siempre como caché derivada:
+Add a **persistent index in `.dewdrop/index.redb`** (redb is pure Rust, no C), always treated
+as a derived cache:
 
-1. **Carga en caliente primero.** Al abrir la biblioteca se carga el snapshot de `index.redb` y la
-   interfaz puede listar y buscar de inmediato. No se espera a ningún escaneo para mostrar la
-   ventana.
-2. **Reconciliación en segundo plano.** Un único recorrido de `articles/*/article.json` compara
-   `(mtime, tamaño)` con lo guardado; sólo lee `content.md` de los artículos nuevos o cambiados y
-   elimina del índice los ids que ya no existen. No hay segundo escaneo ni lectura masiva.
-3. **Construcción en frío sin bloquear.** Si no hay caché, versión distinta o corrupción, se
-   reconstruye con progreso y la búsqueda va devolviendo lo indexado; la ventana nunca se congela.
-4. **Clave y contenido.** Tabla `docs`: `id` → documento indexado (texto aplanado, cuerpo,
-   etiquetas, notas, descripción, colección, flags y fechas) más `articleMtime`, `articleSize`,
-   `contentMtime`, `contentSize` y `contentHash`. Tabla `meta`: versión del formato de caché y
-   huella de la biblioteca. La ruta de la biblioteca no se guarda como identidad: cada biblioteca
-   tiene su propio `.dewdrop/`.
-5. **Invalidación.** Cualquier escritura del `Service` actualiza o elimina la entrada; un cambio
-   externo se detecta por `(mtime, tamaño)` en la reconciliación. Un `content.md` cambiado sin
-   cambiar `article.json` se detecta por su propio `(mtime, tamaño)`.
-6. **Recuperación.** Si `index.redb` no abre, está corrupto o su versión no coincide, se borra y se
-   reconstruye. Ajustes → Reconstruir índice fuerza el borrado. La caché nunca se sincroniza ni se
-   exporta.
+1. **Hot load first.** When opening the library, the `index.redb` snapshot loads and the
+   UI can list and search right away. No scan is awaited to show the window.
+2. **Background reconciliation.** A single pass over `articles/*/article.json` compares
+   `(mtime, size)` against what is stored; it only reads `content.md` of new or changed articles and
+   removes from the index ids that no longer exist. No second scan, no mass read.
+3. **Cold build without blocking.** If there is no cache, a different version or corruption, it
+   rebuilds with progress and search returns what has been indexed so far; the window never freezes.
+4. **Key and content.** Table `docs`: `id` → indexed document (flattened text, body,
+   tags, notes, description, collection, flags and dates) plus `articleMtime`, `articleSize`,
+   `contentMtime`, `contentSize` and `contentHash`. Table `meta`: cache format version and
+   library fingerprint. The library path is not stored as identity: each library
+   has its own `.dewdrop/`.
+5. **Invalidation.** Any `Service` write updates or removes the entry; an external change
+   is detected by `(mtime, size)` during reconciliation. A changed `content.md` with an
+   unchanged `article.json` is detected by its own `(mtime, size)`.
+6. **Recovery.** If `index.redb` does not open, is corrupt or its version mismatches, it is deleted and
+   rebuilt. Settings → Rebuild index forces the deletion. The cache is never synced nor
+   exported.
 
-## Presupuesto
+## Budget
 
-| Escenario | Objetivo |
+| Scenario | Goal |
 | --- | --- |
-| Arranque en caliente con 10 000 marcadores | < 1,5 s hasta ventana usable |
-| Arranque en frío | Sin bloquear; progreso visible; puede superar 1,5 s |
-| Búsqueda con 10 000 marcadores | p95 < 100 ms; peor caso < 150 ms |
-| Memoria del índice | < 150 MB con 10 000 marcadores y contenido medio |
+| Hot start with 10,000 bookmarks | < 1.5 s to a usable window |
+| Cold start | Non-blocking; visible progress; may exceed 1.5 s |
+| Search with 10,000 bookmarks | p95 < 100 ms; worst case < 150 ms |
+| Index memory | < 150 MB with 10,000 bookmarks and average content |
 
-La puerta de QA (`cargo test -p dewdrop-core --release --test performance -- --ignored`) debe medir
-caliente y frío por separado; el presupuesto de 1,5 s aplica al caliente.
+The QA gate (`cargo test -p dewdrop-core --release --test performance -- --ignored`) must measure
+hot and cold separately; the 1.5 s budget applies to hot.
 
-## Consecuencias
+## Consequences
 
-- Nueva dependencia `redb` (Rust puro) en `dewdrop-core`; no rompe la restricción de no-C.
-- El formato de `index.redb` se versiona aparte del formato de biblioteca; no afecta a
-  `article.json` ni a `collections.json`.
-- El arranque deja de ser “reconstruir todo” y pasa a “cargar y reconciliar”; hay que probar
-  caché ausente, obsoleta, corrupta, biblioteca movida y artículos borrados a mano.
-- La primera apertura tras una actualización puede tardar más (construcción en frío); se avisa en
-  la interfaz y no se bloquea.
-- F7 no se cierra hasta que la puerta de rendimiento esté en verde en caliente.
+- New `redb` dependency (pure Rust) in `dewdrop-core`; the no-C constraint is not broken.
+- The `index.redb` format is versioned separately from the library format; it affects neither
+  `article.json` nor `collections.json`.
+- Startup stops being "rebuild everything" and becomes "load and reconcile"; missing cache,
+  stale cache, corrupt cache, moved library and hand-deleted articles must be tested.
+- The first open after an update may take longer (cold build); the UI says so and does not
+  block.
+- F7 does not close until the performance gate is green on hot starts.
 
-## Alternativas descartadas
+## Rejected alternatives
 
-- **Sólo paralelizar el escaneo:** reduce el muro de 7,4 s, pero sigue leyendo todo el contenido en
-  cada arranque; no hay margen para 50 000.
-- **Carga perezosa del contenido:** la búsqueda por cuerpo quedaría incompleta hasta abrir cada
-  marcador; contradice la búsqueda instantánea.
-- **Ficheros de caché por artículo:** decenas de miles de ficheros y escrituras; redb da una sola
-  base con transacciones.
-- **SQLite/FTS5:** dependencia en C, prohibida por el proyecto.
-- **Guardar el índice en `library.json`:** mezcla datos derivados con la fuente de verdad y crece
-  sin límite.
+- **Only parallelize the scan:** cuts the 7.4 s wall, but still reads all content on
+  every start; no headroom for 50,000.
+- **Lazy content loading:** whole-body search would stay incomplete until each bookmark is opened;
+  contradicts instant search.
+- **Per-article cache files:** tens of thousands of files and writes; redb gives one
+  database with transactions.
+- **SQLite/FTS5:** C dependency, forbidden by the project.
+- **Storing the index in `library.json`:** mixes derived data with the source of truth and grows
+  without limit.
 
-## Referencias
+## References
 
-- Medición de QA: 7,39 s de arranque, scan 2,8 s + lectura 5,3 s; p95 82 ms, peor caso 110 ms.
-- [`docs/architecture.md`](../architecture.md) — índice y caché.
-- [`docs/plan-raindrop-local.md`](../plan-raindrop-local.md) — F7 y presupuesto.
+- QA measurement: 7.39 s startup, 2.8 s scan + 5.3 s read; p95 82 ms, worst case 110 ms.
+- [`docs/architecture.md`](../architecture.md) — index and cache.
+- [`docs/plan-raindrop-local.md`](../plan-raindrop-local.md) — F7 and budget.

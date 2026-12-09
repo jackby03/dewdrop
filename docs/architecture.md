@@ -1,225 +1,217 @@
-# Arquitectura
+# Architecture
 
-Dewdrop es una **copia local de Raindrop.io**: marcadores con colecciones anidadas, etiquetas,
-descripción, highlights, portada y papelera. No incluye lector de artículos; el sitio se abre en el
-navegador del sistema. La extracción de texto y el archivo de la página existen, pero son opcionales
-y están desactivados por defecto.
+Dewdrop is a **local copy of Raindrop.io**: bookmarks with nested collections, tags,
+description, highlights, covers and trash. It has no article reader; the site opens in the
+system browser. Text extraction and page archiving exist, but are optional
+and off by default.
 
-## Principios
+## Principles
 
-1. **Los ficheros son la verdad.** La biblioteca es una carpeta de documentos portables
-   ([`data-format.md`](data-format.md)). Todo lo demás —índice, estado de sincronización, cachés—
-   es derivado y reconstruible.
-2. **Sin cuenta, sin servidor.** La aplicación funciona con la red apagada y sin registrarse. El
-   único servicio de red es la API local de la extensión, que no sale del ordenador.
-3. **El usuario es el dueño de los datos.** Exportar es copiar una carpeta; salir es no usar el
-   programa. Nada queda encerrado en una base de datos propietaria.
-4. **Permisos mínimos.** La extensión sólo actúa cuando pulsas Guardar y sólo habla con
+1. **Files are the truth.** The library is a folder of portable documents
+   ([`data-format.md`](data-format.md)). Everything else —index, sync state, caches—
+   is derived and rebuildable.
+2. **No account, no server.** The app works with the network off and without signing up. The
+   only network service is the extension's local API, which never leaves your machine.
+3. **The user owns the data.** Exporting is copying a folder; leaving is not using the
+   program. Nothing stays locked in a proprietary database.
+4. **Least privilege.** The extension only acts when you click Save and only talks to
    `127.0.0.1`.
 
-## Componentes
+## Components
 
 ```text
 ┌──────────────────────────────┐        ┌────────────────────────────┐
-│  Extensión (WebExtensions)   │        │  Interfaz de escritorio    │
+│  Extension (WebExtensions)   │        │  Desktop UI                │
 │  TypeScript · MV3            │        │  Rust + egui/eframe        │
-│  popup · options · worker    │        │  biblioteca · colecciones │
+│  popup · options · worker    │        │  library · collections     │
 └──────────────┬───────────────┘        └─────────────┬──────────────┘
-               │ HTTP loopback + Bearer                │ llamadas directas
-               ▼                                       ▼
-      ┌────────────────────────────────────────────────────────┐
-      │  dewdrop-server · API axum (127.0.0.1, token, CORS)     │
-      └───────────────────────────┬────────────────────────────┘
-                                  │ Arc<Mutex<Service>>
-                                  ▼
-      ┌────────────────────────────────────────────────────────┐
-      │  dewdrop-core                                           │
-      │  model · library · extract · index · sync · import/export │
-      └────────────────────────────────────────────────────────┘
+                │ HTTP loopback + Bearer                │ direct calls
+                ▼                                       ▼
+       ┌────────────────────────────────────────────────────────┐
+       │  dewdrop-server · axum API (127.0.0.1, token, CORS)     │
+       └───────────────────────────┬────────────────────────────┘
+                                   │ Arc<Mutex<Service>>
+                                   ▼
+       ┌────────────────────────────────────────────────────────┐
+       │  dewdrop-core                                           │
+       │  model · library · extract · index · sync · import/export │
+       └────────────────────────────────────────────────────────┘
 ```
 
-| Crate           | Responsabilidad                                                                 |
+| Crate           | Responsibility                                                                 |
 | --------------- | ------------------------------------------------------------------------------- |
-| `dewdrop-core`   | Modelo, lectura/escritura de la biblioteca, colecciones, highlights, extracción, índice, Git, assets, migración, import/export. Sin interfaz ni red saliente salvo descargas explícitas. |
-| `dewdrop-server` | API HTTP local: enrutado, token, CORS, ciclo de vida del servidor.               |
-| `dewdrop-app`    | Ventana nativa (eframe/egui), vistas de lista/tarjetas, detalle, ajustes, trabajos en segundo plano. |
+| `dewdrop-core`   | Model, library read/write, collections, highlights, extraction, index, Git, assets, migration, import/export. No UI and no outbound network except explicit downloads. |
+| `dewdrop-server` | Local HTTP API: routing, token, CORS, server lifecycle.               |
+| `dewdrop-app`    | Native window (eframe/egui), list/card views, details, settings, background jobs. |
 
-La especificación original hablaba de `desktop/` y `shared/`. En este repositorio el escritorio
-son tres crates (`crates/dewdrop-*`) porque el código se comparte entre la ventana y la API;
-`shared/` mantiene lo que no es Rust (esquemas y fixtures).
+The original spec spoke of `desktop/` and `shared/`. In this repository the desktop
+is three crates (`crates/dewdrop-*`) because the code is shared between the window and the API;
+`shared/` keeps what is not Rust (schemas and fixtures).
 
-## Modelo v2
+## The v2 model
 
-El formato está especificado en [`data-format.md`](data-format.md) y congelado en el
-[ADR 0001](adr/0001-formato-v2.md). En resumen:
+The format is specified in [`data-format.md`](data-format.md) and frozen in
+[ADR 0001](adr/0001-formato-v2.md). In short:
 
-- **`collections.json`** guarda el árbol completo (id, padre, orden, icono, color, vista). El
-  estado de la interfaz (expandido, scroll) vive en `.dewdrop/ui-state.json`.
-- **`article.json`** gana campos opcionales: `collectionId`, `description`, `type`, `cover`,
-  `favicon`, `highlights`, `trashedAt`, `broken` y `reminder`. `article.json` sigue en
-  `schemaVersion: 1`; `library.json` pasa a `2`, que es la barrera de versión.
-- **Unsorted y Trash son vistas**, no colecciones: `collectionId: null` y `trashedAt`. Así no hay
-  entidades del sistema que borrar o mover.
-- **`description` no es `excerpt`**: la primera la escribe el usuario; el segundo es el extracto
-  automático de `content.md` y se reconstruye.
-- **Assets** (`assets/covers`, `assets/favicons`) se descargan sólo por acción explícita y se
-  excluyen de Git por defecto. La biblioteca sigue siendo portable sin ellos.
-- **Migración v1 → v2** aditiva, con copia en `.dewdrop/backups/`, rutas `folder` convertidas
-  en colecciones sin reinterpretarlas y `folder` conservado como campo heredado.
-- **Índice**: memoria al arrancar; caché `redb` opcional (reconstruible) a partir de ~5 000
-  marcadores. Nunca es la fuente de verdad.
+- **`collections.json`** holds the full tree (id, parent, order, icon, color, view). UI
+  state (expanded, scroll) lives in `.dewdrop/ui-state.json`.
+- **`article.json`** gains optional fields: `collectionId`, `description`, `type`, `cover`,
+  `favicon`, `highlights`, `trashedAt`, `broken` and `reminder`. `article.json` stays at
+  `schemaVersion: 1`; `library.json` moves to `2`, which is the version barrier.
+- **Unsorted and Trash are views**, not collections: `collectionId: null` and `trashedAt`. So there are
+  no system entities to delete or move.
+- **`description` is not `excerpt`**: the former is written by the user; the latter is the automatic
+  extract of `content.md` and is rebuilt.
+- **Assets** (`assets/covers`, `assets/favicons`) are downloaded only on explicit action and are
+  excluded from Git by default. The library stays portable without them.
+- **Migration v1 → v2** is additive, with a copy in `.dewdrop/backups/`, `folder` paths turned
+  into collections without reinterpreting them, and `folder` kept as a legacy field.
+- **Index**: in memory at startup; optional `redb` cache (rebuildable) from ~5,000
+  bookmarks up. It is never the source of truth.
 
-## Por qué Rust + egui
+## Why Rust + egui
 
-| Opción                          | Ventaja                                                    | Motivo para descartarla                                      |
+| Option                          | Advantage                                                    | Reason to reject                                      |
 | ------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
-| **Rust + eframe/egui** (elegida)| Un solo binario, sin runtime web, tipografía del sistema, arranque inmediato. | El diseño de la interfaz se escribe a mano.                  |
-| Tauri + frontend web            | UI web moderna y reutilizable.                              | Dos toolchains y un runtime web para una app de lectura.     |
-| Electron                        | Ecosistema enorme.                                          | 100+ MB, Node y Chromium embebidos para leer texto.          |
-| Servidor local + navegador      | Cero toolchain adicional.                                   | No es una aplicación de escritorio; pestañas y permisos del navegador. |
+| **Rust + eframe/egui** (chosen)| One binary, no web runtime, system typography, instant start. | The UI design is written by hand.                  |
+| Tauri + web frontend            | Modern, reusable web UI.                              | Two toolchains and a web runtime for a reading app.     |
+| Electron                        | Huge ecosystem.                                          | 100+ MB, Node and embedded Chromium to read text.          |
+| Local server + browser      | Zero extra toolchain.                                   | Not a desktop application; tabs and browser permissions. |
 
-La interfaz parte del lenguaje visual actual (superficie neutra, un único acento, tarjetas
-redondeadas y tipografía del sistema) pero adopta el layout de tres paneles de Raindrop: sidebar de
-colecciones, lista o tarjetas y detalle con descripción, colección, etiquetas, highlights y notas.
+The UI starts from the current visual language (neutral surface, one accent, rounded cards,
+system typography) but adopts Raindrop's three-panel layout: collections sidebar,
+list or cards, and details with description, collection, tags, highlights and notes.
 
-## Por qué una API HTTP local y no *native messaging*
+## Why a local HTTP API and not *native messaging*
 
-La especificación dejaba abiertas las dos opciones. Se eligió **HTTP en loopback**:
+The spec left both options open. **HTTP on loopback** was chosen:
 
-| Criterio                  | API HTTP local                                        | Native messaging                                              |
+| Criterion                  | Local HTTP API                                        | Native messaging                                              |
 | ------------------------- | ----------------------------------------------------- | ------------------------------------------------------------- |
-| Instalación               | Nada: la app ya escucha.                               | Manifiesto nativo por navegador + claves de registro en Windows + ruta absoluta por sistema. |
-| ID de la extensión        | Irrelevante.                                          | Debe ser fijo (clave pública) para que el manifiesto la reconozca. |
-| Multi-navegador           | El mismo código para Chrome, Edge y Firefox.           | Ficheros y rutas distintas por navegador y sistema.            |
-| Depuración                | `curl`, el smoke test y las herramientas del navegador. | Hay que depurar stdin/stdout de un proceso.                    |
-| Superficie de ataque      | Puerto TCP local, mitigado con token + origen + loopback. | Sin puerto, pero con un ejecutable instalado en el sistema. |
+| Installation               | Nothing: the app is already listening.                               | Native manifest per browser + registry keys on Windows + absolute path per system. |
+| Extension ID        | Irrelevant.                                          | Must be fixed (public key) for the manifest to recognize it. |
+| Multi-browser           | The same code for Chrome, Edge and Firefox.           | Different files and paths per browser and system.            |
+| Debugging                | `curl`, the smoke test and the browser tools.                    | You have to debug a process's stdin/stdout.                    |
+| Attack surface      | Local TCP port, mitigated with token + origin + loopback. | No port, but an executable installed on the system. |
 
-Riesgos asumidos y sus mitigaciones:
+Accepted risks and their mitigations:
 
-- **Cualquier programa local puede llamar a la API.** También podría leer los ficheros de la
-  biblioteca, así que no cambia el modelo de seguridad: el token evita que lo haga una *página
-  web* o un proceso casual, no un programa con los mismos permisos del usuario.
-- **Orígenes web.** La API exige `Authorization` (no es una petición simple), comprueba que el
-  `Origin`, si existe, sea un esquema de extensión y responde al *preflight* con
-  `Access-Control-Allow-Private-Network: true` para que Chrome no bloquee la conexión a loopback.
-  Una web abierta en el mismo navegador no puede leer ni escribir.
-- **El token se muestra en la UI y se guarda en la configuración** (permisos de usuario en Unix).
-  No se escribe nunca en la biblioteca ni se sincroniza.
+- **Any local program can call the API.** It could also read the library files, so the security model does not change: the token stops a *web page* or a casual process, not software running with the user's permissions.
+- **Web origins.** The API requires `Authorization` (not a simple request), checks that the `Origin`, if present, is an extension scheme and answers the *preflight* with
+  `Access-Control-Allow-Private-Network: true` so Chrome does not block the loopback connection.
+  A web page in the same browser cannot read or write.
+- **The token is shown in the UI and stored in the configuration** (user permissions on Unix).
+  It is never written to the library nor synced.
 
-## Un proceso, tres caras
+## One process, three faces
 
 ```text
-hilo principal   ── eframe/egui: dibuja la ventana y atiende teclado/ratón
-hilo "api"       ── runtime tokio: axum escuchando en 127.0.0.1
-hilos de trabajo ── descarga + extracción, sincronización, import/export
+main thread     ── eframe/egui: draws the window and handles keyboard/mouse
+"api" thread    ── tokio runtime: axum listening on 127.0.0.1
+worker threads ── download + extraction, sync, import/export
 ```
 
-- GUI y API comparten un `Arc<Mutex<Service>>`: lo que guarda la extensión se escribe en los
-  mismos ficheros que está mostrando la ventana.
-- La ventana comprueba cada pocos segundos si la biblioteca cambió (huella de `id + updatedAt`) y
-  recarga la lista: así aparece un artículo guardado desde el navegador sin reiniciar.
-- Las operaciones lentas (red, Git, disco) corren en hilos de trabajo y comunican resultados por
-  canales; la interfaz nunca se bloquea con una descarga.
+- GUI and API share an `Arc<Mutex<Service>>`: what the extension saves is written to the same files the window is showing.
+- Every few seconds the window checks whether the library changed (fingerprint of `id + updatedAt`) and
+  reloads the list: so an article saved from the browser appears without a restart.
+- Slow operations (network, Git, disk) run on worker threads and report results over
+  channels; the UI never blocks on a download.
 
-## Flujo de guardado
+## Save flow
 
 ```text
-                app: pegas una URL                  extensión: botón Guardar
-                        │                                   │
-                        │                                   ├─ ejecuta readPage (título, selección)
-                        │                                   └─ POST /v1/articles (token + Origin)
-                        ▼                                   ▼
-                 Service::save  ◀───────────────────────────┘
-                        ├─ normaliza la URL
-                        ├─ si `network.fetchContent` está activo, descarga y extrae (opcional)
-                        ├─ escribe article.json + content.md (atómico)
-                        └─ actualiza el índice en memoria
-                        │
-                        ▼
-             201 Created { id, title, alreadyExisted, … }
+                 app: you paste a URL                  extension: Save button
+                         │                                   │
+                         │                                   ├─ runs readPage (title, selection)
+                         │                                   └─ POST /v1/articles (token + Origin)
+                         ▼                                   ▼
+                  Service::save  ◀───────────────────────────┘
+                         ├─ normalizes the URL
+                         ├─ if `network.fetchContent` is on, downloads and extracts (optional)
+                         ├─ writes article.json + content.md (atomic)
+                         └─ updates the in-memory index
+                         │
+                         ▼
+              201 Created { id, title, alreadyExisted, … }
 ```
 
-Guardar un marcador **no descarga la página** por defecto: es instantáneo y funciona sin conexión.
-Si el usuario activa la descarga de contenido, la app reutiliza el mismo extractor que sirve para
-la importación de enlaces.
+Saving a bookmark **does not download the page** by default: it is instant and works offline.
+If the user enables content download, the app reuses the same extractor that serves link
+imports.
 
-## Importación desde navegadores
+## Importing from browsers
 
-`dewdrop-core::browser_bookmarks` lee el fichero `Bookmarks` de cada perfil de Chrome, Edge, Brave,
-Chromium, Vivaldi u Opera:
+`dewdrop-core::browser_bookmarks` reads each Chrome, Edge, Brave,
+Chromium, Vivaldi or Opera profile's `Bookmarks` file:
 
-- Chrome lo guarda en `%LOCALAPPDATA%\<navegador>\User Data\<perfil>\Bookmarks` (macOS y Linux
-  tienen rutas equivalentes).
-- El documento es JSON con un árbol de carpetas y entradas `{type: "url", name, url, date_added}`.
-- Las **carpetas se convierten en etiquetas** (máximo tres niveles, ignorando «Barra de
-  marcadores» y similares).
-- `date_added` es tiempo en microsegundos desde 1601; se convierte a RFC 3339.
-- Los duplicados se detectan por URL (sin `www.`, sin barra final, sin fragmento).
+- Chrome stores it at `%LOCALAPPDATA%\<browser>\User Data\<profile>\Bookmarks` (macOS and Linux
+  have equivalent paths).
+- The document is JSON with a tree of folders and `{type: "url", name, url, date_added}` entries.
+- **Folders become tags** (at most three levels, ignoring "Bookmarks bar" and similar).
+- `date_added` is microseconds since 1601; it converts to RFC 3339.
+- Duplicates are detected by URL (no `www.`, no trailing slash, no fragment).
 
-Firefox usa SQLite (`places.sqlite`), así que su vía es exportar a HTML e importarlo.
+Firefox uses SQLite (`places.sqlite`), so its route is exporting to HTML and importing it.
 
-## Importación y exportación de Raindrop
+## Raindrop import and export
 
-`raindrop/mod.rs` lee el HTML de export, el CSV y el JSON de la API de Raindrop. Conserva el
-árbol de colecciones, la descripción (el `excerpt` de Raindrop se mapea a `description`), notas,
-etiquetas, favorito, fechas, portada y highlights cuando vienen. Previsualiza los recuentos antes
-de escribir e importa de forma idempotente por URL normalizada.
+`raindrop/mod.rs` reads the export HTML, the CSV and the Raindrop API JSON. It keeps the
+collection tree, the description (Raindrop's `excerpt` maps to `description`), notes,
+tags, favorite, dates, cover and highlights when present. It previews counts before
+writing and imports idempotently by normalized URL.
 
-El export de vuelta ofrece HTML, CSV y JSON con las mismas reglas; la ida y vuelta se prueba con
-fixtures reales. Los navegadores siguen importando el HTML por su menú habitual.
+Export back offers HTML, CSV and JSON under the same rules; the round trip is tested with
+real fixtures. Browsers keep importing the HTML through their usual menu.
 
-## Búsqueda e índice
+## Search and index
 
-El índice es una caché en memoria: una lista de documentos con los campos aplanados y su texto
-plano. Con 10 000 marcadores, reconstruirlo en cada arranque no cumple el presupuesto
-([ADR 0002](adr/0002-indice-persistente.md)): se persiste en `.dewdrop/index.redb`, se carga
-primero para que la ventana responda y después se reconcilia en segundo plano por `(mtime, tamaño)`
-leyendo sólo lo cambiado. La caché es reconstruible y nunca la fuente de verdad.
+The index is an in-memory cache: a list of documents with flattened fields and their plain
+text. With 10,000 bookmarks, rebuilding it at every start misses the budget
+([ADR 0002](adr/0002-indice-persistente.md)): it is persisted in `.dewdrop/index.redb`, loaded
+first so the window responds, then reconciled in the background by `(mtime, size)`
+reading only what changed. The cache is rebuildable and never the source of truth.
 
-- Consulta libre: todos los términos deben aparecer (AND), insensible a mayúsculas y acentos tal
-  como estén escritos.
-- Sintaxis v2 (`search/query.rs`): `#etiqueta`, `"frase exacta"`, `collection:`, `domain:`,
+- Free query: every term must appear (AND), case- and accent-sensitive as written.
+- v2 syntax (`search/query.rs`): `#tag`, `"exact phrase"`, `collection:`, `domain:`,
   `type:`, `created:>=YYYY-MM-DD`, `updated:`, `is:favorite|unsorted|trash`,
-  `has:highlight`, `highlight:"texto"` y `-palabra` para excluir.
-- Ranking: título 6, etiquetas 4, descripción y notas 3, URL 2, highlight 2, cuerpo 1; desempate
-  por fecha.
-- Filtros: etiqueta, colección (incluido su subárbol), estado, favoritos, archivados y papelera.
-- Objetivo: menos de 100 ms con 10 000 marcadores y debounce de 150 ms.
-- Reconstruible: Ajustes → Reconstruir índice, o borrar `.dewdrop/`.
+  `has:highlight`, `highlight:"text"` and `-word` to exclude.
+- Ranking: title 6, tags 4, description and notes 3, URL 2, highlight 2, body 1; ties broken
+  by date.
+- Filters: tag, collection (including its subtree), status, favorites, archived and trash.
+- Target: under 100 ms with 10,000 bookmarks and a 150 ms debounce.
+- Rebuildable: Settings → Rebuild index, or delete `.dewdrop/`.
 
-**Decisión: sin SQLite.** El MVP compila sin dependencias en C (ver más abajo), y a esta escala
-—bibliotecas personales de miles de artículos— un índice en memoria con `contains` es más simple,
-no se corrompe y no necesita migraciones. La interfaz (`SearchIndex`) está aislada para poder
-añadir FTS5 más adelante sin tocar el formato de datos.
+**Decision: no SQLite.** The MVP builds with no C dependencies (see below), and at this scale
+—personal libraries of thousands of articles— an in-memory index with `contains` is simpler,
+cannot corrupt and needs no migrations. The interface (`SearchIndex`) is isolated so FTS5 can be
+added later without touching the data format.
 
-## Compilación sin dependencias nativas
+## Compilation without native dependencies
 
-El entorno de desarrollo original no podía compilar C (el compilador MSVC fallaba al invocarse
-desde `cc-rs`), así que todo el árbol se mantiene **libre de C**:
+The original development environment could not build C (the MSVC compiler failed when invoked
+from `cc-rs`), so the whole tree stays **C-free**:
 
-- HTTP con `reqwest` + `native-tls` (Schannel en Windows, Security.framework en macOS, OpenSSL del
-  sistema en Linux) en lugar de `rustls`/`aws-lc-sys`.
-- SQLite sustituido por el índice en memoria descrito arriba.
-- `scraper`/`html5ever` y `egui` son Rust puro.
+- HTTP with `reqwest` + `native-tls` (Schannel on Windows, Security.framework on macOS, system OpenSSL on Linux) instead of `rustls`/`aws-lc-sys`.
+- SQLite replaced by the in-memory index described above.
+- `scraper`/`html5ever` and `egui` are pure Rust.
 
-Consecuencia práctica: en Linux hace falta OpenSSL instalado (habitual) y no hace falta `cmake`,
-`nasm` ni un compilador de C además de enlazar Rust.
+Practical consequence: on Linux you need OpenSSL installed (standard) and you need no `cmake`,
+`nasm` or C compiler beyond Rust linking.
 
-## Consistencia y errores
+## Consistency and errors
 
-- Escritura atómica: temporal en el mismo directorio + `rename`; `article.json` al final.
-- `collections.json` se escribe entero de forma atómica: mover o reordenar es una sola escritura.
-- La migración v1 → v2 hace copia previa, es idempotente y actualiza `library.json` al final.
-- Los errores se modelan en un enum con `code()` estable (`invalid_url`, `not_found`,
+- Atomic writes: temp file in the same directory + `rename`; `article.json` last.
+- `collections.json` is written whole and atomically: moving or reordering is a single write.
+- The v1 → v2 migration takes a prior copy, is idempotent and updates `library.json` last.
+- Errors are modeled in an enum with a stable `code()` (`invalid_url`, `not_found`,
   `sync_conflict`, `git_unavailable`, `collection_not_found`, `collection_cycle`,
-  `highlight_not_found`…), que la API traduce a códigos HTTP y la app a mensajes.
-- La sincronización nunca fuerza: ante conflictos hace `merge --abort` y devuelve los ficheros en
-  conflicto, dejando la copia local intacta.
+  `highlight_not_found`…), which the API translates to HTTP codes and the app to messages.
+- Sync never forces: on conflicts it runs `merge --abort` and returns the conflicting files,
+  leaving the local copy intact.
 
-## Alternativas descartadas
+## Rejected alternatives
 
-- **Base de datos como fuente de verdad**: contradice el objetivo de datos portables.
-- **Servidor propio para sincronizar**: crea cuentas y dependencia de infraestructura, justo lo
-  que la especificación excluye.
-- **Extensión publicada en tiendas**: el MVP se instala en modo desarrollo (ver
+- **Database as source of truth**: contradicts the portable-data goal.
+- **Own sync server**: creates accounts and infrastructure dependence, exactly what the spec excludes.
+- **Store-published extension**: the MVP installs in development mode (see
   [`extension-dev-mode.md`](extension-dev-mode.md)).

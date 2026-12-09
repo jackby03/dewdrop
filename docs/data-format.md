@@ -1,44 +1,44 @@
-# Formato de la biblioteca
+# Library format
 
-Dewdrop es una **copia local de Raindrop.io**: marcadores con colecciones anidadas, etiquetas,
-descripción, highlights y portada, guardados en ficheros. La biblioteca es una carpeta que puedes
-copiar, leer, editar, versionar con Git o abrir dentro de veinte años sin este programa. Todo lo
-demás (índice de búsqueda, estado de sincronización, cachés, estado de la interfaz) es derivado y
-se puede reconstruir.
+Dewdrop is a **local copy of Raindrop.io**: bookmarks with nested collections, tags,
+description, highlights and covers, stored in files. The library is a folder you can
+copy, read, edit, version with Git or open twenty years from now without this program. Everything
+else (search index, sync state, caches, UI state) is derived and
+rebuildable.
 
-Este documento es la especificación normativa del **formato 2** de la biblioteca. Los esquemas
-ejecutables están en [`shared/schemas/`](../shared/schemas/).
+This document is the normative specification of library **format 2**. The executable
+schemas live in [`shared/schemas/`](https://github.com/jackby03/dewdrop/blob/main/shared/schemas).
 
-## Estructura
+## Structure
 
 ```text
-mi-biblioteca/
-  library.json                 metadatos de la biblioteca
-  collections.json             árbol de colecciones
+my-library/
+  library.json                 library metadata
+  collections.json             collection tree
   articles/
     <id>/
-      article.json             metadatos del marcador (obligatorio)
-      content.md               texto legible en Markdown (puede estar vacío)
-      original.html            copia del HTML original (opcional)
+      article.json             bookmark metadata (required)
+      content.md               readable Markdown text (may be empty)
+      original.html            copy of the original HTML (optional)
   assets/
-    covers/<id>.jpg            portada de un marcador (opcional)
-    favicons/<host-hash>.png   favicon por dominio (opcional)
-  .dewdrop/                estado local, nunca se sincroniza
-  .gitignore                   generado y gestionado por Dewdrop
+    covers/<id>.jpg            a bookmark's cover (optional)
+    favicons/<host-hash>.png   per-domain favicon (optional)
+  .dewdrop/                local state, never synced
+  .gitignore                   generated and managed by Dewdrop
 ```
 
-`<id>` es el nombre de la carpeta y el identificador del artículo. Tiene la forma
-`20261204T120000Z-3f9a2c`: marca temporal UTC compacta y sufijo hexadecimal. Ordena
-cronológicamente, es legible y es seguro en cualquier sistema de ficheros. Los identificadores
-admiten letras, dígitos, `-`, `_` y `.` (hasta 96 caracteres), pero nunca pueden empezar por `.`
-ni contener `..` ni separadores de ruta.
+`<id>` is the folder name and the article identifier. It looks like
+`20261204T120000Z-3f9a2c`: a compact UTC timestamp and a hexadecimal suffix. It sorts
+chronologically, is readable and is safe on any filesystem. Identifiers
+admit letters, digits, `-`, `_` and `.` (up to 96 characters), but may never start with `.`
+nor contain `..` or path separators.
 
-Los identificadores de colección tienen la forma `c_7f3a2b91` (`c_` y ocho dígitos
-hexadecimales en minúscula). Son inmutables y no dependen del título ni de la posición.
+Collection ids look like `c_7f3a2b91` (`c_` plus eight lowercase
+hexadecimal digits). They are immutable and depend on neither title nor position.
 
 ## `library.json`
 
-Metadatos de la biblioteca. Identifica el formato y la herramienta que lo creó.
+Library metadata. It identifies the format and the tool that created it.
 
 ```json
 {
@@ -49,22 +49,22 @@ Metadatos de la biblioteca. Identifica el formato y la herramienta que lo creó.
 }
 ```
 
-| Campo           | Tipo            | Obligatorio | Descripción                               |
-| --------------- | --------------- | ----------- | ----------------------------------------- |
-| `schemaVersion` | entero          | sí          | Versión del formato de biblioteca (`2`).  |
-| `createdAt`     | string RFC 3339 | sí          | Cuándo se creó la biblioteca.             |
-| `name`          | string \| null  | no          | Nombre visible; si falta, se usa la ruta. |
-| `generator`     | string \| null  | no          | Herramienta y versión que lo escribió.    |
+| Field           | Type            | Required | Description                               |
+| --------------- | --------------- | -------- | ----------------------------------------- |
+| `schemaVersion` | integer          | yes          | Library format version (`2`).  |
+| `createdAt`     | RFC 3339 string | yes          | When the library was created.             |
+| `name`          | string \| null  | no          | Display name; if missing, the path is used. |
+| `generator`     | string \| null  | no          | Tool and version that wrote it.    |
 
-Una biblioteca con `schemaVersion` mayor que el soportado se rechaza con `unsupported`; una
-biblioteca v1 (sin `collections.json`) se migra automáticamente al abrirla (ver
-[Migración](#migración-v1--v2)).
+A library with a `schemaVersion` higher than supported is rejected with `unsupported`; a
+v1 library (no `collections.json`) is migrated automatically when opened (see
+[Migration](#migration-v1-v2)).
 
 ## `collections.json`
 
-Árbol completo de colecciones. Es un único fichero para que reordenar o mover una colección sea
-una escritura atómica y no queden árboles a medias. El estado de la interfaz (qué colección está
-expandida, seleccionada o desplazada) **no** vive aquí: se guarda en `.dewdrop/ui-state.json`.
+The full collection tree. It is a single file so that reordering or moving a collection is
+one atomic write and never leaves half-finished trees behind. UI state (which collection is
+expanded, selected or scrolled to) does **not** live here: it is stored in `.dewdrop/ui-state.json`.
 
 ```json
 {
@@ -72,7 +72,7 @@ expandida, seleccionada o desplazada) **no** vive aquí: se guarda en `.dewdrop/
   "collections": [
     {
       "id": "c_7f3a2b91",
-      "title": "Seguridad",
+      "title": "Security",
       "parentId": null,
       "sort": 0,
       "icon": "shield",
@@ -96,46 +96,46 @@ expandida, seleccionada o desplazada) **no** vive aquí: se guarda en `.dewdrop/
 }
 ```
 
-| Campo       | Tipo            | Obligatorio | Descripción                                                        |
-| ----------- | --------------- | ----------- | ------------------------------------------------------------------ |
-| `schemaVersion` | entero      | sí          | Versión de este documento (`1`).                                   |
-| `id`        | string          | sí          | `c_` + 8 hex; inmutable.                                            |
-| `title`     | string          | sí          | Nombre visible, 1–200 caracteres, sin caracteres de control.        |
-| `parentId`  | string \| null  | sí          | Colección padre; `null` = raíz.                                     |
-| `sort`      | entero          | sí          | Orden entre hermanas, ascendente. Se renumera al mover.             |
-| `icon`      | string \| null  | no          | Nombre de icono integrado o un emoji; máximo 32 caracteres.         |
-| `color`     | string \| null  | no          | Color de acento `#rrggbb` en minúscula, o `null`.                   |
-| `view`      | string \| null  | no          | `list`, `simple`, `grid`, `masonry`; `null` = vista global.        |
-| `createdAt` | string RFC 3339 | sí          | Creación.                                                           |
-| `updatedAt` | string RFC 3339 | sí          | Última modificación de la colección.                                |
+| Field       | Type            | Required | Description                                                        |
+| ----------- | --------------- | -------- | ------------------------------------------------------------------ |
+| `schemaVersion` | integer      | yes          | Version of this document (`1`).                                   |
+| `id`        | string          | yes          | `c_` + 8 hex; immutable.                                            |
+| `title`     | string          | yes          | Display name, 1–200 characters, no control characters.        |
+| `parentId`  | string \| null  | yes          | Parent collection; `null` = root.                                     |
+| `sort`      | integer          | yes          | Order among siblings, ascending. Renumbered on move.             |
+| `icon`      | string \| null  | no          | Bundled icon name or an emoji; at most 32 characters.         |
+| `color`     | string \| null  | no          | Accent color `#rrggbb` in lowercase, or `null`.                   |
+| `view`      | string \| null  | no          | `list`, `simple`, `grid`, `masonry`; `null` = global view.        |
+| `createdAt` | RFC 3339 string | yes          | Creation.                                                           |
+| `updatedAt` | RFC 3339 string | yes          | Last modification of the collection.                                |
 
-### Reglas del árbol
+### Tree rules
 
-- `parentId` debe existir y no puede formar un ciclo. Profundidad máxima: 32 niveles.
-- Hermanas se ordenan por `sort`, luego `createdAt` y finalmente `id`. Tras un movimiento se
-  reescribe `sort` con índices `0..n-1`; no se usan huecos.
-- Títulos repetidos están permitidos (la identidad es el `id`), también entre hermanas.
-- **Unsorted** (Sin clasificar) y **Trash** (Papelera) no se guardan aquí: son vistas del sistema.
-  Un marcador sin colección (`collectionId: null`) está en Unsorted; uno con `trashedAt` está en
-  Trash. Así no hay colecciones especiales que borrar, mover o duplicar.
-- Borrar una colección borra su subárbol. Por defecto sus marcadores (incluidos los de las
-  subcolecciones) pasan a Unsorted; con `strategy=trash` pasan a la papelera. La interfaz muestra
-  el recuento antes de confirmar.
-- Renombrar o mover una colección no toca `article.json`: los marcadores apuntan al `id`.
-- Si un `collectionId` apunta a una colección inexistente (fichero editado a mano), el índice la
-  trata como Unsorted y avisa; no se borra nada.
+- `parentId` must exist and cannot form a cycle. Maximum depth: 32 levels.
+- Siblings are ordered by `sort`, then `createdAt`, then `id`. After a move, `sort`
+  is rewritten with indexes `0..n-1`; no gaps are used.
+- Repeated titles are allowed (identity is the `id`), even among siblings.
+- **Unsorted** and **Trash** are not stored here: they are system views.
+  A bookmark with no collection (`collectionId: null`) is in Unsorted; one with `trashedAt` is in
+  Trash. So there are no special collections to delete, move or duplicate.
+- Deleting a collection deletes its subtree. By default its bookmarks (including those in
+  subcollections) move to Unsorted; with `strategy=trash` they move to the trash. The UI shows
+  the count before confirming.
+- Renaming or moving a collection never touches `article.json`: bookmarks point at the `id`.
+- If a `collectionId` points at a nonexistent collection (hand-edited file), the index
+  treats it as Unsorted and warns; nothing is deleted.
 
 ## `article.json`
 
-Metadatos de un marcador. Se escribe **al final** de cada guardado: si el proceso se interrumpe,
-nunca queda un `article.json` que apunte a un `content.md` inexistente.
+A bookmark's metadata. It is written **last** on every save: if the process is interrupted,
+there is never an `article.json` pointing at a nonexistent `content.md`.
 
 ```json
 {
   "schemaVersion": 1,
   "id": "20261204T120000Z-3f9a2c",
-  "url": "https://example.com/articulo",
-  "title": "Título del artículo",
+  "url": "https://example.com/article",
+  "title": "Article title",
   "author": null,
   "siteName": "Example",
   "publishedAt": null,
@@ -143,18 +143,18 @@ nunca queda un `article.json` que apunte a un `content.md` inexistente.
   "updatedAt": "2026-12-05T09:30:00Z",
   "status": "unread",
   "favorite": false,
-  "tags": ["rust", "lectura"],
+  "tags": ["rust", "reading"],
   "collectionId": "c_1b9e04da",
-  "description": "Nota corta del usuario para la lista.",
-  "notes": "Notas libres en Markdown.",
+  "description": "Short user note for the list.",
+  "notes": "Free-form notes in Markdown.",
   "type": "article",
   "cover": "assets/covers/20261204T120000Z-3f9a2c.jpg",
   "favicon": "assets/favicons/9f2c41d0a7b3e8c1.png",
   "highlights": [
     {
       "id": "h_a1b2c3d4",
-      "text": "La frase resaltada.",
-      "note": "Por qué me interesa.",
+      "text": "The highlighted sentence.",
+      "note": "Why it interests me.",
       "color": "yellow",
       "createdAt": "2026-12-05T09:20:00Z",
       "position": { "start": 120, "end": 138 }
@@ -163,10 +163,10 @@ nunca queda un `article.json` que apunte a un `content.md` inexistente.
   "trashedAt": null,
   "broken": false,
   "reminder": null,
-  "excerpt": "Primeras líneas del texto extraído…",
+  "excerpt": "First lines of the extracted text…",
   "wordCount": 1240,
   "readingMinutes": 6,
-  "lang": "es",
+  "lang": "en",
   "contentFile": "content.md",
   "originalHtmlFile": null,
   "contentHash": "f4317763…",
@@ -174,234 +174,234 @@ nunca queda un `article.json` que apunte a un `content.md` inexistente.
 }
 ```
 
-### Campos obligatorios
+### Required fields
 
-| Campo           | Tipo            | Descripción                                        |
+| Field           | Type            | Description                                        |
 | --------------- | --------------- | -------------------------------------------------- |
-| `schemaVersion` | entero          | Versión de este documento (`1`; ver más abajo).     |
-| `id`            | string          | Identificador y nombre de la carpeta. Inmutable.    |
-| `url`           | string          | URL original. No se normaliza ni se acorta.         |
-| `savedAt`       | string RFC 3339 | Fecha de guardado en UTC.                           |
-| `updatedAt`     | string RFC 3339 | Última modificación de los metadatos, en UTC.       |
+| `schemaVersion` | integer          | Version of this document (`1`; see below).     |
+| `id`            | string          | Identifier and folder name. Immutable.    |
+| `url`           | string          | Original URL. Never normalized or shortened.         |
+| `savedAt`       | RFC 3339 string | Save date in UTC.                           |
+| `updatedAt`     | RFC 3339 string | Last metadata modification, in UTC.       |
 
-### Campos de Raindrop (nuevos en v2)
+### Raindrop fields (new in v2)
 
-Todos son opcionales: una biblioteca v1 se lee sin ellos y una v2 sigue siendo legible por un
-lector que sólo entienda v1 porque los campos desconocidos se conservan.
+All are optional: a v1 library reads without them and a v2 library stays readable by a
+reader that only understands v1 because unknown fields are preserved.
 
-| Campo          | Tipo            | Por defecto | Descripción                                                                 |
+| Field          | Type            | Default     | Description                                                                 |
 | -------------- | --------------- | ----------- | --------------------------------------------------------------------------- |
-| `collectionId` | string \| null  | `null`      | Colección; `null` = Unsorted. Una sola colección por marcador, como Raindrop. |
-| `description`  | string          | `""`        | Descripción escrita por el usuario, hasta 10 000 caracteres.                |
-| `type`         | enum            | `"link"`    | `link`, `article`, `image`, `video`, `document` o `audio`.                  |
-| `cover`        | string \| null  | `null`      | Ruta relativa `assets/covers/<id>.jpg`.                                     |
-| `favicon`      | string \| null  | `null`      | Ruta relativa `assets/favicons/<hash>.png`.                                 |
-| `highlights`   | array           | `[]`        | Highlights embebidos (ver abajo).                                           |
-| `trashedAt`    | string \| null  | `null`      | Fecha en que se movió a la papelera; `null` = activo.                       |
-| `broken`       | booleano        | `false`     | El último chequeo marcó el enlace como caído.                               |
-| `reminder`     | string \| null  | `null`      | RFC 3339. Reservado; se conserva aunque 1.0 no lo use.                      |
+| `collectionId` | string \| null  | `null`      | Collection; `null` = Unsorted. One collection per bookmark, like Raindrop. |
+| `description`  | string          | `""`        | User-written description, up to 10,000 characters.                |
+| `type`         | enum            | `"link"`    | `link`, `article`, `image`, `video`, `document` or `audio`.                  |
+| `cover`        | string \| null  | `null`      | Relative path `assets/covers/<id>.jpg`.                                     |
+| `favicon`      | string \| null  | `null`      | Relative path `assets/favicons/<hash>.png`.                                 |
+| `highlights`   | array           | `[]`        | Embedded highlights (see below).                                           |
+| `trashedAt`    | string \| null  | `null`      | Date it was moved to the trash; `null` = active.                       |
+| `broken`       | boolean        | `false`     | The last check marked the link as dead.                               |
+| `reminder`     | string \| null  | `null`      | RFC 3339. Reserved; kept even though 1.0 does not use it.                      |
 
-**`description` no es `excerpt`.** `description` es texto del usuario y se muestra en la lista;
-`excerpt` es el extracto automático de `content.md` (máximo 240 caracteres) y se reconstruye al
-guardar contenido. Al importar el JSON de Raindrop, su campo `excerpt` se guarda en
-`description`; al exportar, se hace el camino inverso. Así ninguna importación pisa el extracto
-automático.
+**`description` is not `excerpt`.** `description` is user text and shown in the list;
+`excerpt` is the automatic extract of `content.md` (at most 240 characters) and is rebuilt when
+saving content. When importing Raindrop JSON, its `excerpt` field is stored in
+`description`; when exporting, the reverse happens. So no import ever overwrites the automatic
+extract.
 
-`type` se infiere de la URL y del contenido (`og:type`, extensión, `Content-Type`) y el usuario
-puede corregirlo. Un valor desconocido al importar se normaliza a `link`; el valor original queda
-en el export si se conserva como campo extra.
+`type` is inferred from the URL and content (`og:type`, extension, `Content-Type`), and the user
+can correct it. An unknown value on import normalizes to `link`; the original value stays
+in the export if preserved as an extra field.
 
-### Campos de v1 que se mantienen
+### v1 fields that are kept
 
-| Campo              | Tipo            | Por defecto    | Descripción                                                    |
+| Field              | Type            | Default    | Description                                                    |
 | ------------------ | --------------- | -------------- | -------------------------------------------------------------- |
-| `title`            | string          | `""`           | Si está vacío, se muestra la URL.                              |
-| `author`           | string \| null  | `null`         | Autor detectado.                                               |
-| `siteName`         | string \| null  | `null`         | Nombre del sitio (`og:site_name` o el dominio).                |
-| `publishedAt`      | string \| null  | `null`         | Publicación; RFC 3339 preferido, se acepta `YYYY-MM-DD`.       |
-| `status`           | `unread` \| `read` \| `archived` | `unread` | Estado de lectura.                            |
-| `favorite`         | booleano        | `false`        | Marcado como favorito.                                         |
-| `tags`             | array de string | `[]`            | Etiquetas normalizadas.                                        |
-| `folder`           | string \| null  | `null`         | **Heredado.** Ruta de carpeta v1; sólo lectura desde v2.        |
-| `notes`            | string          | `""`           | Notas libres del usuario. Admite Markdown.                     |
-| `excerpt`          | string \| null  | `null`         | Extracto automático; derivado, no editable.                    |
-| `wordCount`        | entero \| null  | `null`         | Palabras del texto plano. Derivado.                            |
-| `readingMinutes`   | entero \| null  | `null`         | Estimación a 220 palabras/minuto. Derivada.                    |
-| `lang`             | string \| null  | `null`         | Idioma declarado por la página.                                |
-| `contentFile`      | string          | `"content.md"` | Fichero legible dentro de la carpeta.                          |
-| `originalHtmlFile` | string \| null  | `null`         | `original.html` si se guardó el HTML.                          |
-| `contentHash`      | string \| null  | `null`         | SHA-256 de `content.md`, para detectar reescrituras.           |
-| `syncExcluded`     | booleano        | `false`        | Excluido de la sincronización Git.                             |
+| `title`            | string          | `""`           | If empty, the URL is shown.                              |
+| `author`           | string \| null  | `null`         | Detected author.                                               |
+| `siteName`         | string \| null  | `null`         | Site name (`og:site_name` or the domain).                |
+| `publishedAt`      | string \| null  | `null`         | Publication; RFC 3339 preferred, `YYYY-MM-DD` accepted.       |
+| `status`           | `unread` \| `read` \| `archived` | `unread` | Reading status.                            |
+| `favorite`         | boolean        | `false`        | Marked as favorite.                                         |
+| `tags`             | array of string | `[]`            | Normalized tags.                                        |
+| `folder`           | string \| null  | `null`         | **Legacy.** v1 folder path; read-only from v2.        |
+| `notes`            | string          | `""`           | Free-form user notes. Admits Markdown.                     |
+| `excerpt`          | string \| null  | `null`         | Automatic extract; derived, not editable.                    |
+| `wordCount`        | integer \| null  | `null`         | Words in the plain text. Derived.                            |
+| `readingMinutes`   | integer \| null  | `null`         | Estimate at 220 words/minute. Derived.                    |
+| `lang`             | string \| null  | `null`         | Language declared by the page.                                |
+| `contentFile`      | string          | `"content.md"` | Readable file inside the folder.                          |
+| `originalHtmlFile` | string \| null  | `null`         | `original.html` if the HTML was saved.                          |
+| `contentHash`      | string \| null  | `null`         | SHA-256 of `content.md`, to detect rewrites.           |
+| `syncExcluded`     | boolean        | `false`        | Excluded from Git sync.                             |
 
-`folder` se conserva para no perder información y para que un export v1 sea completo, pero v2 no
-lo escribe ni lo usa para organizar: la fuente de verdad es `collectionId`. No se borra durante
-la migración.
+`folder` is kept so no information is lost and a v1 export stays complete, but v2 neither
+writes it nor uses it to organize: the source of truth is `collectionId`. It is not deleted during
+migration.
 
-Los campos desconocidos se **conservan** al reescribir el fichero (se guardan y se devuelven tal
-cual), para que una versión futura no pierda datos al abrir la biblioteca con una versión antigua.
+Unknown fields are **preserved** when the file is rewritten (stored and returned as-is), so a future
+version loses no data when an old version opens the library.
 
-### Reglas de normalización
+### Normalization rules
 
-- Las etiquetas se guardan en minúsculas, sin `#`, sin espacios al principio o al final, con los
-  espacios internos colapsados, sin duplicados, máximo 40 caracteres y 50 etiquetas.
-- `updatedAt` cambia con cualquier modificación de metadatos, no con una simple lectura.
-- `id` y `url` no cambian nunca automáticamente.
-- El guardado es idempotente: volver a guardar la misma URL actualiza el artículo existente en
-  lugar de duplicarlo (se comparan las URL ignorando `www.`, la barra final y el fragmento).
-- `trashedAt` no cambia `collectionId`: al restaurar se vuelve a la colección original; si ya no
-  existe, a Unsorted.
-- Un marcador en la papelera no aparece en la lista ni en la búsqueda normal (`is:trash` lo
-  incluye); sus assets se conservan hasta vaciar la papelera.
+- Tags are stored lowercase, without `#`, without leading or trailing spaces, with internal
+  spaces collapsed, no duplicates, at most 40 characters and 50 tags.
+- `updatedAt` changes with any metadata modification, not with a simple read.
+- `id` and `url` never change automatically.
+- Saving is idempotent: saving the same URL again updates the existing article instead
+  of duplicating it (URLs are compared ignoring `www.`, the trailing slash and the fragment).
+- `trashedAt` does not change `collectionId`: on restore it returns to the original collection; if that
+  no longer exists, to Unsorted.
+- A bookmark in the trash does not appear in the normal list or search (`is:trash`
+  includes it); its assets are kept until the trash is emptied.
 
 ## Highlights
 
-Se guardan **embebidos** en `article.json` para que un marcador con sus highlights sea un solo
-documento portable, sin ficheros huérfanos. La página global de highlights se construye en el
-índice.
+They are stored **embedded** in `article.json` so a bookmark with its highlights is a single
+portable document, with no orphaned files. The global highlights page is built in the
+index.
 
-| Campo       | Tipo           | Obligatorio | Descripción                                                     |
-| ----------- | -------------- | ----------- | --------------------------------------------------------------- |
-| `id`        | string         | sí          | `h_` + 8 hex; único dentro del marcador.                        |
-| `text`      | string         | sí          | Texto resaltado, 1–10 000 caracteres.                           |
-| `note`      | string         | no          | Nota del usuario, hasta 10 000 caracteres; `""` por defecto.    |
-| `color`     | string         | no          | `yellow` (por defecto), `red`, `orange`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink`, `brown`, `gray` o `cyan`. |
-| `createdAt` | string RFC 3339 | sí         | Creación.                                                       |
-| `updatedAt` | string RFC 3339 | no         | Última edición de texto o nota.                                 |
-| `position`  | objeto \| null  | no          | `{ "start": 120, "end": 138 }`: offsets de caracteres en `content.md` al crearlo. Es una pista; si no coincide, el highlight sigue siendo válido por su texto. |
+| Field       | Type           | Required | Description                                                     |
+| ----------- | -------------- | -------- | --------------------------------------------------------------- |
+| `id`        | string         | yes          | `h_` + 8 hex; unique within the bookmark.                        |
+| `text`      | string         | yes          | Highlighted text, 1–10,000 characters.                           |
+| `note`      | string         | no          | User note, up to 10,000 characters; `""` by default.    |
+| `color`     | string         | no          | `yellow` (default), `red`, `orange`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink`, `brown`, `gray` or `cyan`. |
+| `createdAt` | RFC 3339 string | yes         | Creation.                                                       |
+| `updatedAt` | RFC 3339 string | no         | Last edit of text or note.                                 |
+| `position`  | object \| null  | no          | `{ "start": 120, "end": 138 }`: character offsets in `content.md` when created. It is a hint; if it does not match, the highlight stays valid by its text. |
 
-Los ids son únicos dentro de un marcador; la API global localiza el marcador recorriendo el
-índice. Al borrar un marcador se borran sus highlights.
+Ids are unique within a bookmark; the global API locates the bookmark by walking the
+index. Deleting a bookmark deletes its highlights.
 
 ## `content.md`
 
-Texto legible en Markdown. En un marcador normal está **vacío**: el contenido de la página vive
-en el navegador, no en la biblioteca. Se rellena cuando:
+Readable Markdown text. In a normal bookmark it is **empty**: the page content lives
+in the browser, not in the library. It is filled when:
 
-- el usuario activa `network.fetchContent` y la app descarga el artículo, o
-- la extensión envía el HTML de la página y se extrae el texto, o
-- el usuario archiva la página (`original.html` + texto).
+- the user enables `network.fetchContent` and the app downloads the article, or
+- the extension sends the page HTML and the text is extracted, or
+- the user archives the page (`original.html` + text).
 
-Los campos `excerpt`, `wordCount` y `readingMinutes` son derivados de este fichero y valen `null`
-cuando está vacío.
+The `excerpt`, `wordCount` and `readingMinutes` fields are derived from this file and are `null`
+when it is empty.
 
-Contenido admitido (subconjunto de CommonMark):
+Supported content (CommonMark subset):
 
-- encabezados `#` … `######`
-- párrafos, con líneas separadas por una línea en blanco
-- énfasis `**negrita**`, `*cursiva*`, `~~tachado~~`, `` `código` ``
-- enlaces `[texto](https://…)` e imágenes `![alt](https://…)`
-- listas `- ` y `1. `, con anidamiento por indentación
-- citas `> `
-- bloques de código con vallas ` ``` ` y lenguaje opcional
-- tablas de tuberías `| a | b |`
-- separadores `---`
+- headings `#` … `######`
+- paragraphs, with lines separated by a blank line
+- emphasis `**bold**`, `*italic*`, `~~strikethrough~~`, `` `code` ``
+- links `[text](https://…)` and images `![alt](https://…)`
+- lists `- ` and `1. `, nested by indentation
+- blockquotes `> `
+- fenced code blocks with optional language
+- pipe tables `| a | b |`
+- horizontal rules `---`
 
-Cualquier otro Markdown se conserva como texto. Los enlaces e imágenes se resuelven a absolutos
-al extraer, así que el fichero no depende de la URL original para ser legible.
+Any other Markdown is kept as text. Links and images are resolved to absolute URLs
+on extraction, so the file does not depend on the original URL to stay readable.
 
-El fichero termina siempre en un único salto de línea. Un fichero vacío es válido.
+The file always ends with a single newline. An empty file is valid.
 
 ## `original.html`
 
-Copia sin tocar del HTML recibido, para auditar lo que se guardó o reprocesar la extracción en el
-futuro. Es **opcional** y está desactivada por defecto (`storage.keepOriginalHtml`): ocupa mucho
-más y no hace falta para leer. Cuando está activa, no se sincroniza salvo que el usuario active
+An untouched copy of the received HTML, to audit what was saved or reprocess the extraction in the
+future. It is **optional** and off by default (`storage.keepOriginalHtml`): it takes up much
+more room and is not needed for reading. When enabled, it is not synced unless the user enables
 `sync.includeOriginalHtml`.
 
 ## Assets
 
-Las imágenes se resuelven en local, nunca con el servicio de capturas de Raindrop.
+Images are resolved locally, never with Raindrop's screenshot service.
 
-| Ruta                              | Contenido                                                | Límite   |
+| Path                              | Content                                                | Limit   |
 | --------------------------------- | -------------------------------------------------------- | -------- |
-| `assets/covers/<id>.jpg`          | Portada del marcador, 640 px de ancho, JPEG calidad 82.  | 400 KB   |
-| `assets/favicons/<host-hash>.png` | Favicon del dominio, 32×32, PNG. `host-hash` = SHA-256 del host, primeros 16 hex. | 64 KB |
+| `assets/covers/<id>.jpg`          | Bookmark cover, 640 px wide, JPEG quality 82.  | 400 KB   |
+| `assets/favicons/<host-hash>.png` | Domain favicon, 32×32, PNG. `host-hash` = SHA-256 of the host, first 16 hex. | 64 KB |
 
-- La descarga es **opt-in por acción** (botón «Generar portada», «Traer favicon» o lote explícito).
-  Guardar un enlace no descarga nada.
-- Orden de la portada: `og:image`, `twitter:image`, `<link rel="image_src">`. Si no hay, se usa un
-  degradado determinista por dominio; no se inventa una imagen.
-- Si la descarga, el formato o el tamaño fallan, se guarda el marcador sin portada y se informa;
-  nunca se bloquea el guardado.
-- Los assets se excluyen de Git por defecto (`sync.includeAssets=false`); con la opción activa se
-  sincronizan. `.dewdrop/` nunca se sincroniza.
-- Al vaciar la papelera se borran los assets de los marcadores borrados; los favicons se comparten
-  por host y se limpian cuando ningún marcador los usa.
-- Hasta F7, el nombre del asset es un **slot estable** (`.jpg` para portada, `.png` para favicon) y
-  los bytes conservan su formato real (PNG, JPEG o WebP), detectado por *magic bytes*; los lectores
-  decodifican por contenido, no por extensión. F7 recodifica la portada a JPEG de 640 px y el
-  favicon a PNG de 32×32.
+- Downloading is **opt-in per action** ("Generate cover" button, "Fetch favicon", or an explicit batch).
+  Saving a link downloads nothing.
+- Cover order: `og:image`, `twitter:image`, `<link rel="image_src">`. If there is none, a
+  deterministic per-domain gradient is used; no image is invented.
+- If download, format or size fail, the bookmark is saved with no cover and this is reported;
+  saving is never blocked.
+- Assets are excluded from Git by default (`sync.includeAssets=false`); with the option on they
+  are synced. `.dewdrop/` is never synced.
+- Emptying the trash deletes the assets of deleted bookmarks; favicons are shared
+  per host and cleaned up when no bookmark uses them.
+- Until F7, the asset name is a **stable slot** (`.jpg` for covers, `.png` for favicons) and
+  the bytes keep their real format (PNG, JPEG or WebP), detected by *magic bytes*; readers
+  decode by content, not extension. F7 re-encodes the cover to JPEG at 640 px and the
+  favicon to PNG at 32×32.
 
-## Índice y estado local
+## Index and local state
 
-`.dewdrop/` contiene estado desechable:
+`.dewdrop/` holds disposable state:
 
-- `sync-state.json`: última sincronización, último error, commits pendientes.
-- `ui-state.json`: colección expandida/seleccionada, scroll y filtros de la ventana.
-- `backups/`: copias anteriores a migraciones.
-- `index.redb`: caché opcional del índice cuando la biblioteca supera ~5 000 marcadores.
+- `sync-state.json`: last sync, last error, pending commits.
+- `ui-state.json`: expanded/selected collection, scroll and window filters.
+- `backups/`: pre-migration copies.
+- `index.redb`: optional index cache once the library passes ~5,000 bookmarks.
 
-El índice de búsqueda vive en memoria y se construye a partir de los ficheros al abrir la
-aplicación. `index.redb` es sólo una caché reconstruible (clave `id` + mtime); nunca es la fuente
-de verdad. Si algo va mal, se borra o se reconstruye (Ajustes → Reconstruir índice).
+The search index lives in memory and is built from the files when the app
+opens. `index.redb` is only a rebuildable cache (key `id` + mtime); never the source of
+truth. If anything goes wrong, delete it or rebuild it (Settings → Rebuild index).
 
-## Migración v1 → v2
+## Migration v1 → v2
 
-Se ejecuta automáticamente al abrir una biblioteca con `library.json` `schemaVersion: 1` o sin
-`collections.json`. Es **aditiva y sin pérdidas**: no borra `folder`, `content.md` ni
+It runs automatically when opening a library with `library.json` `schemaVersion: 1` or without
+`collections.json`. It is **additive and lossless**: it deletes neither `folder`, `content.md` nor
 `original.html`.
 
-1. **Copia de seguridad** en `.dewdrop/backups/pre-v2-<UTC>.json` (export lógico completo con
-   todos los metadatos e highlights) y comprobación de que el recuento coincide.
-2. **Árbol de colecciones**: cada ruta `folder` distinta se convierte en colecciones anidadas por
-   sus segmentos, reutilizando la colección existente con el mismo título y padre. No se aplican
-   sinónimos ni el organizador: la migración conserva la estructura tal cual. `folder: null` o `""`
-   deja el marcador en Unsorted.
-3. **Asignación**: se escribe `collectionId` en cada `article.json` (aditivo, atómico) y se
-   conserva `folder`.
-4. **Escritura del árbol**: `collections.json` se escribe de forma atómica; `library.json` se
-   actualiza a `schemaVersion: 2` **al final**.
-5. **Informe**: «N marcadores migrados a M colecciones» con enlace a la copia de seguridad.
+1. **Backup** to `.dewdrop/backups/pre-v2-<UTC>.json` (a complete logical export with
+   all metadata and highlights) and a check that the count matches.
+2. **Collection tree**: each distinct `folder` path becomes nested collections by
+   its segments, reusing the existing collection with the same title and parent. No synonyms
+   or the organizer are applied: migration keeps the structure as it is. `folder: null` or `""`
+   leaves the bookmark in Unsorted.
+3. **Assignment**: `collectionId` is written into each `article.json` (additive, atomic) and
+   `folder` is kept.
+4. **Writing the tree**: `collections.json` is written atomically; `library.json` is
+   updated to `schemaVersion: 2` **last**.
+5. **Report**: "N bookmarks migrated to M collections" with a link to the backup.
 
-Si el proceso se interrumpe, la migración es idempotente: al reintentar, los `collectionId` ya
-escritos se respetan, las colecciones existentes se reutilizan y `library.json` sigue en 1 hasta
-el último paso. Si falla la copia de seguridad, no se migra nada.
+If the process is interrupted, migration is idempotent: on retry, already-written
+`collectionId`s are respected, existing collections are reused and `library.json` stays at 1 until
+the last step. If the backup fails, nothing is migrated.
 
-### Restaurar una biblioteca v1
+### Restoring a v1 library
 
-La aplicación no ofrece downgrade automático. Para volver a 0.3.x: cierra la app, restaura la
-biblioteca desde `.dewdrop/backups/pre-v2-<UTC>.json` importándola en la app (Ajustes → Datos →
-Importar JSON), o conserva una copia completa de la carpeta antes de migrar. `folder` sigue en los
-ficheros, así que una copia previa abre sin cambios en la versión anterior.
+The app offers no automatic downgrade. To go back to 0.3.x: close the app, restore the
+library from `.dewdrop/backups/pre-v2-<UTC>.json` by importing it in the app (Settings → Data →
+Import JSON), or keep a full copy of the folder before migrating. `folder` is still in the
+files, so a prior copy opens unchanged in the old version.
 
-## Compatibilidad y evolución
+## Compatibility and evolution
 
-- `library.json` `schemaVersion` es la versión del **conjunto** (layout, colecciones, assets).
-  `article.json` sigue en `schemaVersion: 1` porque todos los campos nuevos son opcionales y
-  aditivos; un lector v1 los conserva como campos desconocidos.
-- Un `library.json` con una versión **mayor** que la soportada hace que la apertura falle con un
-  error claro (`unsupported`) en lugar de perder datos. Por eso una biblioteca migrada a v2 no se
-  abre con 0.3.x.
-- Los cambios futuros serán aditivos: campos nuevos opcionales, nunca reutilizar un nombre con
-  otro significado.
-- `/v1/articles` se mantiene como alias de `/v1/bookmarks` durante 1.x; los clientes v1 siguen
-  funcionando contra una biblioteca v2.
+- `library.json` `schemaVersion` is the version of the **set** (layout, collections, assets).
+  `article.json` stays at `schemaVersion: 1` because all new fields are optional and
+  additive; a v1 reader preserves them as unknown fields.
+- A `library.json` with a version **higher** than supported makes opening fail with a
+  clear error (`unsupported`) instead of losing data. That is why a library migrated to v2 does not
+  open with 0.3.x.
+- Future changes will be additive: new optional fields, never reusing a name with
+  a different meaning.
+- `/v1/articles` stays as an alias of `/v1/bookmarks` throughout 1.x; v1 clients keep
+  working against a v2 library.
 
-## Verificación
+## Verification
 
-Las pruebas de `dewdrop-core` cubren el ida y vuelta de todos estos documentos, la escritura
-atómica, la conservación de campos desconocidos, la normalización de etiquetas, el árbol de
-colecciones (ciclos, orden, borrado), los highlights, la migración v1 → v2 y la reconstrucción del
-índice. Los fixtures están en [`shared/fixtures/`](../shared/fixtures/):
+The `dewdrop-core` tests cover the round trip of all these documents, atomic
+writes, preservation of unknown fields, tag normalization, the collection
+tree (cycles, order, deletion), highlights, v1 → v2 migration and index
+rebuilds. Fixtures live in [`shared/fixtures/`](https://github.com/jackby03/dewdrop/blob/main/shared/fixtures):
 
-- [`article-basico.html`](../shared/fixtures/article-basico.html) — página con cabecera,
-  navegación, barra lateral, comentarios y pie que deben descartarse.
-- [`article-largo.html`](../shared/fixtures/article-largo.html) y
-  [`article-notas.html`](../shared/fixtures/article-notas.html) — artículo largo con listas,
-  citas y código, y artículo técnico.
-- [`bundle-ejemplo.json`](../shared/fixtures/bundle-ejemplo.json) — exportación JSON real de un
-  artículo, válida según [`export.schema.json`](../shared/schemas/export.schema.json).
-- `raindrop-export.{html,csv,json}` y `biblioteca-v1/` — importación real de Raindrop y migración.
+- [`article-basico.html`](https://github.com/jackby03/dewdrop/blob/main/shared/fixtures/article-basico.html) — a page with a header,
+  navigation, sidebar, comments and footer that must be discarded.
+- [`article-largo.html`](https://github.com/jackby03/dewdrop/blob/main/shared/fixtures/article-largo.html) and
+  [`article-notas.html`](https://github.com/jackby03/dewdrop/blob/main/shared/fixtures/article-notas.html) — a long article with lists,
+  quotes and code, and a technical article.
+- [`bundle-ejemplo.json`](https://github.com/jackby03/dewdrop/blob/main/shared/fixtures/bundle-ejemplo.json) — a real JSON export of an
+  article, valid against [`export.schema.json`](https://github.com/jackby03/dewdrop/blob/main/shared/schemas/export.schema.json).
+- `raindrop-export.{html,csv,json}` and `biblioteca-v1/` — real Raindrop import and migration.
 
-Los tipos TypeScript equivalentes (para scripts y clientes de la API) están en
-[`shared/types/dewdrop.d.ts`](../shared/types/dewdrop.d.ts).
+The equivalent TypeScript types (for scripts and API clients) live in
+[`shared/types/dewdrop.d.ts`](https://github.com/jackby03/dewdrop/blob/main/shared/types/dewdrop.d.ts).

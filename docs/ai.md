@@ -1,78 +1,66 @@
-# Asistente de IA
+# AI assistant
 
-Dewdrop no incluye un modelo ni envía nada a ningún servicio propio. El asistente es opcional:
-tú eliges el proveedor, pegas tu clave y decides qué propuesta aplicar.
+Dewdrop does not include a model and never sends anything to a server of its own. The assistant is optional: you choose the provider, paste your key and decide which proposal to apply.
 
-El caso de uso es concreto: **ordenar marcadores en carpetas y etiquetas**, y detectar enlaces
-repetidos. No es un chat ni un lector.
+The use case is concrete: **organizing bookmarks into folders and tags**, and detecting repeated links. It is not a chat and not a reader.
 
-## Proveedores
+## Providers
 
-| Proveedor | Dirección base | Clave |
+| Provider | Base address | Key |
 | --------- | -------------- | ----- |
-| **OpenCode Go** (por defecto) | `https://opencode.ai/inference/go/v1` | Clave de OpenCode con suscripción Go ([docs](https://opencode.ai/docs/console/go/)) |
-| OpenAI compatible | la que uses | Cualquier servidor con `/chat/completions` y `/models` (OpenRouter, un llama.cpp local…) |
+| **OpenCode Go** (default) | `https://opencode.ai/inference/go/v1` | OpenCode key with a Go subscription ([docs](https://opencode.ai/docs/console/go/)) |
+| OpenAI compatible | your choice | Any server with `/chat/completions` and `/models` (OpenRouter, a local llama.cpp…) |
 
-Con OpenCode Go, el catálogo de modelos se consulta en
-`https://opencode.ai/inference/go/v1/models` y la conversación en
-`/chat/completions` ([referencia](https://dev.opencode.ai/docs/console/api/models)). Los modelos
-de texto funcionan con el protocolo de OpenAI aunque el servicio traduzca a otros.
+With OpenCode Go, the model catalogue is queried at
+`https://opencode.ai/inference/go/v1/models` and the conversation at
+`/chat/completions` ([reference](https://dev.opencode.ai/docs/console/api/models)). Text models work over the OpenAI protocol even though the service translates to others underneath.
 
-## Configurarlo
+## Configuring it
 
-En la app: **Ajustes → Asistente IA**.
+In the app: **Settings → AI assistant**.
 
-1. Activa el asistente.
-2. Elige el proveedor (OpenCode Go o compatible).
-3. Pega la clave de API.
-4. Pulsa **Listar modelos** y elige uno (o escribe su identificador).
-5. **Guardar ajustes** y después **Probar el modelo**.
+1. Turn the assistant on.
+2. Choose the provider (OpenCode Go or compatible).
+3. Paste the API key.
+4. Click **List models** and pick one (or type its identifier).
+5. **Save settings**, then **Test the model**.
 
-La clave se guarda en el fichero de configuración del sistema (fuera de la biblioteca, con permisos
-de usuario). No se escribe en los artículos, no se sincroniza con Git y no aparece en los logs.
+The key is stored in the system configuration file (outside the library, with user permissions). It is never written into articles, never synced with Git and never appears in the logs.
 
-## Organizar
+## Organizing
 
-En la app: botón **IA** de la barra superior.
+In the app: the **AI** button in the top bar.
 
-1. Elige el alcance: **toda la biblioteca** o **solo los marcadores sin carpeta**.
-2. Ajusta cuántos marcadores enviar por petición (5–200).
-3. Pulsa **Analizar**: el modelo devuelve una propuesta con carpetas, etiquetas y posibles
-   duplicados.
-4. Revisa la lista y pulsa **Aplicar N cambios**, o descarta.
+1. Choose the scope: **the whole library** or **only bookmarks without a folder**.
+2. Adjust how many bookmarks to send per request (5–200).
+3. Click **Analyze**: the model returns a proposal with folders, tags and possible duplicates.
+4. Review the list and click **Apply N changes**, or discard it.
 
-Nada se escribe hasta que pulsas Aplicar, y los duplicados **nunca** se borran solos: se listan
-para que los revises en **Salud**.
+Nothing is written until you click Apply, and duplicates are **never** deleted on their own: they are listed for you to review in **Health**.
 
-## Qué se envía
+## What is sent
 
-Sólo lo mínimo para agrupar: `id`, `título`, `URL`, `dominio`, `carpeta` y `etiquetas` de cada
-marcador seleccionado. **No** se envían notas, ni el texto de las páginas, ni la clave de la API va
-a ningún otro sitio que el proveedor que elijas.
+Only the minimum needed to group: each selected bookmark's `id`, `title`, `URL`, `domain`, `folder` and `tags`. Notes, page text and your API key are **not** sent anywhere except the provider you chose.
 
-El prompt pide un JSON estricto:
+The prompt asks for strict JSON:
 
 ```json
 {
-  "summary": "una frase",
-  "changes": [{ "id": "20261204T120000Z-abcdef", "folder": "Desarrollo/Rust", "tags": ["rust"] }],
-  "duplicates": [{ "ids": ["id1", "id2"], "reason": "misma página" }]
+  "summary": "one sentence",
+  "changes": [{ "id": "20261204T120000Z-abcdef", "folder": "Development/Rust", "tags": ["rust"] }],
+  "duplicates": [{ "ids": ["id1", "id2"], "reason": "same page" }]
 }
 ```
 
-Dewdrop valida la respuesta: ignora ids desconocidos, normaliza rutas (sin `..`, máximo tres
-niveles) y etiquetas, y descarta grupos de duplicados con menos de dos enlaces. Una respuesta rota
-se muestra como error y no modifica nada.
+Dewdrop validates the response: it ignores unknown ids, normalizes paths (no `..`, at most three levels) and tags, and drops duplicate groups with fewer than two links. A broken response is shown as an error and changes nothing.
 
-## Coste y límites
+## Cost and limits
 
-- Cada análisis consume tokens en **tu** cuenta del proveedor.
-- Se envía como máximo `ai.maxItems` marcadores por petición (40 por defecto).
-- Los modelos pequeños pueden proponer carpetas poco consistentes: revisa antes de aplicar.
-- Sin conexión no funciona; el resto de la app sí.
+- Each analysis consumes tokens on **your** provider account.
+- At most `ai.maxItems` bookmarks are sent per request (40 by default).
+- Small models can propose inconsistent folders: review before applying.
+- It does not work offline; the rest of the app does.
 
-## Alternativas sin clave
+## Key-free alternatives
 
-Las carpetas también se pueden crear a mano (campo **Carpeta** en el detalle), y los marcadores
-importados de un navegador ya llegan con la jerarquía de carpetas del navegador convertida en
-etiquetas.
+Folders can also be created by hand (**Folder** field in the details pane), and bookmarks imported from a browser already arrive with the browser's folder hierarchy turned into tags.

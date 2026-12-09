@@ -1,85 +1,82 @@
-# Privacidad
+# Privacy
 
-Dewdrop es un gestor de marcadores sin cuentas, ni telemetría, ni servidores propios. Esta página describe
-exactamente qué se guarda, dónde y qué sale del ordenador.
+Dewdrop is a bookmark manager with no accounts, no telemetry and no servers of its own. This page describes exactly what is stored, where, and what leaves your machine.
 
-## Qué se guarda y dónde
+## What is stored and where
 
-| Dato                                                   | Ubicación                                                      |
+| Data                                                   | Location                                                      |
 | ------------------------------------------------------ | -------------------------------------------------------------- |
-| Artículos (metadatos + Markdown + HTML opcional)       | La carpeta de la biblioteca que elijas (`Documentos/Dewdrop` por defecto; si existe `Documentos/Open Pocket` de una versión anterior se sigue usando). |
-| Notas, etiquetas, estados, favoritos                   | En el `article.json` de cada artículo (dentro de la biblioteca). |
-| Dirección de la biblioteca, puerto, token, ajustes de sync y estado de los paneles | Fichero de configuración del sistema (`%APPDATA%\dewdrop\config.json` en Windows, `~/.config/dewdrop/config.json` en Linux). |
-| Estado de la última sincronización                     | `.dewdrop/sync-state.json`, dentro de la biblioteca.        |
-| Dirección, token y preferencias de la extensión        | `chrome.storage.local` del navegador.                           |
-| Marcadores importados                                  | Sólo se **leen** del fichero del navegador; el original no se modifica. |
+| Articles (metadata + Markdown + optional HTML)       | The library folder you choose (`Documents/Dewdrop` by default; if `Documents/Open Pocket` from an earlier version exists, it keeps being used). |
+| Notes, tags, statuses, favorites                   | In each article's `article.json` (inside the library). |
+| Library address, port, token, sync settings and panel state | The system configuration file (`%APPDATA%\dewdrop\config.json` on Windows, `~/.config/dewdrop/config.json` on Linux). |
+| State of the last synchronization                     | `.dewdrop/sync-state.json`, inside the library.        |
+| Extension address, token and preferences        | The browser's `chrome.storage.local`.                           |
+| Imported bookmarks                                  | Only **read** from the browser's file; the original is not modified. |
 
-La configuración **no** se sincroniza y **no** vive en la biblioteca: si compartes tu biblioteca,
-no compartes el token.
+The configuration is **not** synced and does **not** live in the library: if you share your library,
+you do not share the token.
 
-## Qué sale del ordenador
+## What leaves your machine
 
-- **La descarga del artículo**: cuando guardas una URL, la aplicación hace una petición HTTP al
-  sitio original con un `User-Agent` identificable
-  (`Mozilla/5.0 (compatible; Dewdrop/<versión>; +https://github.com/jackby03/dewdrop)`). El
-  sitio ve tu IP, como en cualquier visita.
-- **La sincronización Git**: si la configuras, los ficheros de la biblioteca van al repositorio
-  que tú elijas (GitHub, GitLab, tu servidor). Ahí se aplican las políticas de ese proveedor.
-- **Nada más.** No hay analítica, ni comprobación de actualizaciones, ni «pings» al proyecto.
+- **Article downloads**: when you save a URL, the app makes an HTTP request to the original site with an identifiable `User-Agent`
+  (`Mozilla/5.0 (compatible; Dewdrop/<version>; +https://github.com/jackby03/dewdrop)`). The
+  site sees your IP, as with any visit.
+- **Git synchronization**: if you set it up, the library files go to the repository
+  of your choice (GitHub, GitLab, your server). That provider's policies apply there.
+- **Nothing else.** There is no analytics, no update check, no "pings" to the project.
 
-La extensión **sólo** habla con `http://127.0.0.1` y `http://localhost` (declarado en
-`host_permissions`). No puede contactar con ningún otro servidor, ni siquiera con el del
-proyecto: no existe tal servidor.
+The extension **only** talks to `http://127.0.0.1` and `http://localhost` (declared in
+`host_permissions`). It cannot contact any other server, not even the project's: no such server exists.
 
-## El token de la API local
+## The local API token
 
-- Se genera al primer arranque con 24 bytes aleatorios (48 caracteres hexadecimales).
-- Se muestra en **Ajustes → API local**, donde puedes copiarlo o renovarlo.
-- Sirve para que una página web abierta en el navegador no pueda leer ni escribir tu biblioteca.
-- Se puede rotar en cualquier momento; tendrás que actualizarlo también en la extensión.
+- It is generated on first start from 24 random bytes (48 hexadecimal characters).
+- It is shown in **Settings → Local API**, where you can copy or renew it.
+- It exists so a web page open in the browser cannot read or write your library.
+- It can be rotated at any time; you will also need to update it in the extension.
 
-La API escucha únicamente en loopback. Dewdrop rechaza cualquier otra dirección al arrancar
-(`0.0.0.0`, una IP de red local o un nombre de dominio).
+The API listens on loopback only. Dewdrop rejects any other address at startup
+(`0.0.0.0`, a LAN IP or a domain name).
 
-## Qué envía la extensión
+## What the extension sends
 
-| Dato                        | ¿Se envía?                                              |
+| Data                        | Sent?                                              |
 | --------------------------- | ------------------------------------------------------- |
-| URL de la pestaña           | Sí, siempre.                                            |
-| Título de la pestaña        | Sí.                                                     |
-| Texto seleccionado          | Sí, si hay selección.                                   |
-| HTML completo de la página  | Sólo si activas «Enviar también el HTML» en Opciones.   |
-| Historial, cookies, pestañas abiertas | No.                                            |
+| Tab URL           | Yes, always.                                            |
+| Tab title        | Yes.                                                     |
+| Selected text          | Yes, if there is a selection.                                   |
+| Full page HTML  | Only if you enable "Also send the HTML" in Options.   |
+| History, cookies, open tabs | No.                                            |
 
-La extensión no funciona en segundo plano: no observa tu navegación. Sólo actúa cuando pulsas el
-icono y el botón de guardar.
+The extension does not run in the background: it does not watch your browsing. It only acts when you click the
+icon and the save button.
 
-## Repositorio privado no es cifrado
+## A private repository is not encrypted
 
-Si sincronizas con GitHub o GitLab, un repositorio privado limita quién puede leerlo, pero el
-proveedor y cualquiera con acceso a la cuenta pueden ver su contenido en claro. Dewdrop no
-cifra la biblioteca. Si necesitas cifrado, usa `git-crypt`, una unidad cifrada o tu propio
-servidor.
+If you sync with GitHub or GitLab, a private repository limits who can read it, but the
+provider and anyone with account access can see its contents in clear text. Dewdrop does not
+encrypt the library. If you need encryption, use `git-crypt`, an encrypted volume or your own
+server.
 
-## Borrar todo
+## Deleting everything
 
-1. **Un artículo**: menú **Más → Eliminar artículo** (borra su carpeta).
-2. **La biblioteca**: borra la carpeta completa. Los ficheros son autocontenidos; no hay nada más
-   que borrar.
-3. **La configuración y el token**: borra `config.json` (ver tabla anterior). Se generará uno
-   nuevo al volver a abrir.
-4. **La extensión**: quítala desde el navegador; con ella desaparecen sus ajustes.
-5. **El repositorio remoto**: bórralo (o el historial) desde tu proveedor.
+1. **An article**: **More → Delete article** menu (deletes its folder).
+2. **The library**: delete the whole folder. The files are self-contained; there is nothing else
+   to delete.
+3. **The configuration and token**: delete `config.json` (see table above). A new one will be generated
+   when you reopen the app.
+4. **The extension**: remove it from the browser; its settings disappear with it.
+5. **The remote repository**: delete it (or its history) at your provider.
 
-## Datos que no se recogen
+## Data that is never collected
 
-- No hay identificadores de usuario ni de dispositivo.
-- No hay «learn more» ni enlaces con seguimiento en la interfaz.
-- No se envían errores a ningún servicio; los errores se escriben en el log local
-  (`RUST_LOG=info`, por defecto en la consola) y en la propia interfaz.
+- There are no user or device identifiers.
+- There is no "learn more" tracking or tracked links in the UI.
+- Errors are not sent to any service; errors are written to the local log
+  (`RUST_LOG=info`, to the console by default) and shown in the UI itself.
 
-## Menores y contenido sensible
+## Minors and sensitive content
 
-El programa no requiere cuenta y no captura nada por sí solo, pero guarda lo que le pides. Si
-guardas contenido sensible, ten en cuenta que la copia queda en claro en tu disco y, si activas
-la sincronización, en tu repositorio.
+The program needs no account and captures nothing on its own, but it stores what you ask it to. If
+you save sensitive content, bear in mind that the copy sits in clear text on your disk and, if you enable
+sync, in your repository.

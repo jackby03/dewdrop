@@ -1,0 +1,136 @@
+site_name: Dewdrop
+site_description: >-
+  Dewdrop is a local-first bookmark manager: no accounts, no cloud and no
+  telemetry. Your library is files you can copy, version with Git
+  and open twenty years from now.
+site_author: Dewdrop contributors
+site_url: https://jackby03.github.io/dewdrop/
+repo_name: jackby03/dewdrop
+repo_url: https://github.com/jackby03/dewdrop
+copyright: >
+  Copyright &copy; 2026 Dewdrop contributors · License
+  <a href="https://github.com/jackby03/dewdrop/blob/main/LICENSE">AGPL-3.0-or-later</a>
+
+docs_dir: docs
+site_dir: site
+
+# The changelog.md, contribuir.md and extension.md pages are generated with
+# scripts/build_docs.py from the root/extension files (single source).
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+theme:
+  name: material
+  language: en
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  font:
+    text: Inter
+    code: JetBrains Mono
+  features:
+    - content.action.edit
+    - content.action.view
+    - content.code.copy
+    - content.code.annotate
+    - navigation.expand
+    - navigation.indexes
+    - navigation.path
+    - navigation.sections
+    - navigation.tabs
+    - navigation.top
+    - search.highlight
+    - search.suggest
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+extra_css:
+  - stylesheets/extra.css
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/jackby03/dewdrop
+      name: Dewdrop on GitHub
+
+plugins:
+  - search:
+      lang: en
+      separator: '[\s\-]+'
+
+markdown_extensions:
+  - abbr
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - sane_lists
+  - toc:
+      permalink: true
+      toc_depth: 3
+  - pymdownx.betterem
+  - pymdownx.caret
+  - pymdownx.critic
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.mark
+  - pymdownx.smartsymbols
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.tilde
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Browser extension: extension.md
+      - Installing the extension: extension-dev-mode.md
+      - Automatic organizing: organizacion.md
+      - Git sync: sync.md
+      - Privacy: privacy.md
+      - Compatibility: compatibility.md
+      - AI assistant: ai.md
+  - Reference:
+      - Local API: api.md
+      - Library format: data-format.md
+      - Changelog: changelog.md
+  - Architecture and development:
+      - Architecture: architecture.md
+      - Development: development.md
+      - Contributing: contribuir.md
+      - Architecture decisions:
+          - ADR 0001 · v2 format: adr/0001-formato-v2.md
+          - ADR 0002 · Persistent index: adr/0002-indice-persistente.md
+  - Project:
+      - "Local Raindrop plan": plan-raindrop-local.md
+      - open-raindrop team: team-open-raindrop.md

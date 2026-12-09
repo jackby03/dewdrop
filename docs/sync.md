@@ -1,128 +1,124 @@
-# Sincronización con GitHub y GitLab
+# Syncing with GitHub and GitLab
 
-Sincroniza tu biblioteca de **marcadores** con un repositorio Git. La sincronización es **opcional** y usa un repositorio Git que elige el usuario. Dewdrop no
-aloja nada ni guarda credenciales: se apoya en el Git del sistema, con el gestor de credenciales o
-la clave SSH que ya uses.
+Sync your **bookmark** library with a Git repository. Syncing is **optional** and uses a Git repository of your choice. Dewdrop hosts nothing and stores no credentials: it relies on your system Git, with the credential manager or SSH key you already use.
 
-> Un repositorio **privado** limita quién puede acceder, pero **no cifra** los ficheros. Si el
-> contenido es sensible, usa un repositorio privado y cifra la carpeta tú mismo (por ejemplo con
-> `git-crypt` o un volumen cifrado); Dewdrop no lo hace por ti.
+> A **private** repository limits who can access it, but it does **not encrypt** the files. If the
+> content is sensitive, use a private repository and encrypt the folder yourself (for example with
+> `git-crypt` or an encrypted volume); Dewdrop does not do it for you.
 
-## Requisitos
+## Requirements
 
-- Git 2.20 o superior en el `PATH`.
-- Un repositorio vacío o existente, propio, con permiso de escritura.
-- Credenciales configuradas **fuera** de Dewdrop:
-  - HTTPS: Git Credential Manager (Windows/macOS) o `git config credential.helper`.
-  - SSH: `ssh-agent` con la clave añadida y el remoto en formato `git@github.com:usuario/repo.git`.
+- Git 2.20 or later on the `PATH`.
+- An empty or existing repository, yours, with write permission.
+- Credentials configured **outside** Dewdrop:
+  - HTTPS: Git Credential Manager (Windows/macOS) or `git config credential.helper`.
+  - SSH: `ssh-agent` with the key added and the remote in `git@github.com:user/repo.git` format.
 
-Dewdrop rechaza las URL con usuario o contraseña embebidos (`https://user:token@…`) para que
-el secreto no acabe en `config.json` ni en la biblioteca.
+Dewdrop rejects URLs with an embedded username or password (`https://user:token@…`) so that
+the secret never ends up in `config.json` or in the library.
 
-## Configurar
+## Configuring
 
-Desde la aplicación: **Ajustes → Sincronización** (proveedor, remoto, rama, automatismo).
+From the app: **Settings → Sync** (provider, remote, branch, automation).
 
-También puedes sincronizar con un repositorio local o de red (`D:\respaldo\biblioteca.git`): las
-rutas relativas se convierten a absolutas al guardarlas.
+You can also sync with a local or network repository (`D:\backup\library.git`): relative
+paths are turned into absolute paths when saved.
 
-## Qué se sincroniza
+## What is synced
 
-| Ruta                                  | ¿Se sincroniza?                                   |
+| Path                                  | Synced?                                   |
 | ------------------------------------- | ------------------------------------------------- |
-| `articles/<id>/article.json`          | Sí                                                |
-| `articles/<id>/content.md`            | Sí                                                |
-| `articles/<id>/original.html`         | Sólo si `sync.includeOriginalHtml` está activo    |
-| `library.json`, `.gitignore`          | Sí                                                |
-| `.dewdrop/`                       | No (estado local)                                 |
-| Artículos con `syncExcluded: true`    | No                                                |
+| `articles/<id>/article.json`          | Yes                                                |
+| `articles/<id>/content.md`            | Yes                                                |
+| `articles/<id>/original.html`         | Only if `sync.includeOriginalHtml` is on    |
+| `library.json`, `.gitignore`          | Yes                                                |
+| `.dewdrop/`                       | No (local state)                                 |
+| Articles with `syncExcluded: true`    | No                                                |
 
-`.gitignore` contiene un bloque delimitado por `# dewdrop-sync` que Dewdrop reescribe en
-cada sincronización; tus propias líneas se conservan. Los ficheros que dejan de estar incluidos se
-desmarcan con `git rm --cached` (siguen en disco).
+`.gitignore` contains a block delimited by `# dewdrop-sync` that Dewdrop rewrites on
+every sync; your own lines are preserved. Files that stop being included are
+untracked with `git rm --cached` (they stay on disk).
 
-## Qué hace una sincronización
+## What a sync does
 
-1. **Prepara el repositorio** si no existe: `git init`, rama configurada, `core.autocrlf=false` y
-   `commit.gpgsign=false` (para que un sistema con firma obligatoria no rompa el flujo).
-2. **Escribe las reglas de exclusión** y desmarca lo excluido.
-3. **Confirma** los cambios locales con un mensaje como
-   `Dewdrop: 3 archivo(s) actualizados (2026-12-04T12:00:00Z)`.
-4. **Descarga** (`git fetch --prune origin`). Si falla, se considera que no hay conexión: el
-   commit local queda pendiente y se reintenta más tarde. No se pierde nada.
-5. **Integra** los cambios remotos con `git merge --allow-unrelated-histories` (necesario la
-   primera vez que un repositorio y una biblioteca no comparten historia).
-6. **Sube** con `git push --set-upstream origin HEAD:<rama>`. **Nunca** usa `--force`.
+1. **Prepares the repository** if it does not exist: `git init`, configured branch, `core.autocrlf=false` and
+   `commit.gpgsign=false` (so a system with mandatory signing does not break the flow).
+2. **Writes the exclusion rules** and untracks whatever is excluded.
+3. **Commits** the local changes with a message like
+   `Dewdrop: 3 file(s) updated (2026-12-04T12:00:00Z)`.
+4. **Fetches** (`git fetch --prune origin`). If it fails, that counts as being offline: the
+   local commit stays pending and is retried later. Nothing is lost.
+5. **Merges** the remote changes with `git merge --allow-unrelated-histories` (needed the
+   first time a repository and a library share no history).
+6. **Pushes** with `git push --set-upstream origin HEAD:<branch>`. It **never** uses `--force`.
 
-## Conflictos
+## Conflicts
 
-Si el merge produce conflictos:
+If the merge produces conflicts:
 
-- se ejecuta `git merge --abort`, así que la copia local **no** se modifica;
-- la operación devuelve la lista de ficheros en conflicto y un mensaje explícito;
-- la interfaz lo muestra en Ajustes → Sincronización y en la barra inferior;
-- los ficheros en conflicto se listan en el aviso.
+- `git merge --abort` runs, so the local copy is **not** modified;
+- the operation returns the list of conflicting files and an explicit message;
+- the UI shows it in Settings → Sync and in the bottom bar;
+- the conflicting files are listed in the notice.
 
-Resolución manual:
+Manual resolution:
 
 ```bash
-cd "mi biblioteca"
-git status                 # ficheros en conflicto
-# resuelve a mano, normalmente elige una versión de article.json
+cd "my library"
+git status                 # conflicting files
+# resolve by hand, usually pick one version of article.json
 git add .
-git commit -m "Resolver conflicto de notas"
+git commit -m "Resolve notes conflict"
 ```
 
-Después vuelve a sincronizar desde **Ajustes → Sincronización**.
+Then sync again from **Settings → Sync**.
 
-La causa habitual es que dos dispositivos editen el **mismo** `article.json` (notas, etiquetas o
-estado). Editar artículos distintos no genera conflictos: cada artículo es una carpeta con nombre
-único.
+The usual cause is two devices editing the **same** `article.json` (notes, tags or
+status). Editing different articles never conflicts: each article is a uniquely named folder.
 
-## Excluir artículos
+## Excluding articles
 
-- **Por artículo**: en el lector, menú **Más → Excluir de la sincronización** (campo
-  `syncExcluded`). Desaparece del repositorio en la siguiente sincronización y sigue en tu disco.
-- **HTML original**: Ajustes → Sincronización → *Incluir el HTML original*. Desactivado por
-  defecto.
-- **Todo**: Ajustes → Sincronización → borra el remoto. La biblioteca local no se toca.
+- **Per article**: in the reader, **More → Exclude from sync** menu (`syncExcluded` field). It
+  disappears from the repository on the next sync and stays on your disk.
+- **Original HTML**: Settings → Sync → *Include the original HTML*. Off by
+  default.
+- **Everything**: Settings → Sync → delete the remote. The local library is untouched.
 
-## Sincronización automática
+## Automatic sync
 
-Desactivada por defecto. Si la activas, la aplicación intenta sincronizar cada
-`intervalMinutes` (30 por defecto) mientras está abierta y hay un remoto configurado. Nunca se
-activa sola y nunca se ejecuta sin remoto.
+Off by default. If you turn it on, the app tries to sync every
+`intervalMinutes` (30 by default) while it is open and a remote is configured. It never
+turns itself on and never runs without a remote.
 
-## Primera sincronización con un repositorio que ya tiene contenido
+## First sync with a repository that already has content
 
-Dos opciones:
+Two options:
 
-1. **Recomendada:** clona el repositorio como biblioteca y apunta Dewdrop ahí.
+1. **Recommended:** clone the repository as your library and point Dewdrop at it.
    ```bash
-   git clone git@github.com:tu-usuario/dewdrop-library.git "Documentos/Dewdrop"
+   git clone git@github.com:your-user/dewdrop-library.git "Documents/Dewdrop"
    ```
-2. **Unir**: si ya tienes artículos locales, la primera sincronización hace un merge con
-   historias no relacionadas. Si `library.json` o `.gitignore` chocan, se aborta y tendrás que
-   resolverlo a mano (los artículos, con nombres únicos, no chocan salvo que sean el mismo).
+2. **Merge:** if you already have local articles, the first sync merges with
+   unrelated histories. If `library.json` or `.gitignore` collide, it aborts and you will have to
+   resolve it by hand (articles, with unique names, do not collide unless they are the same one).
 
-## Comprobar que funciona
+## Checking it works
 
-**Ajustes → Sincronización** muestra el estado sin tocar la red.
+**Settings → Sync** shows the status without touching the network.
 
 ```bash
-# Ver qué hay en el remoto tras una sincronización
-git --git-dir=D:\respaldo\biblioteca.git ls-tree -r --name-only main
+# See what is in the remote after a sync
+git --git-dir=D:\backup\library.git ls-tree -r --name-only main
 ```
 
-Las pruebas de `dewdrop-core` levantan repositorios bare locales y verifican: primera subida,
-sincronización entre dos dispositivos, detección de conflictos sin sobrescribir, funcionamiento
-sin conexión y exclusiones.
+The `dewdrop-core` tests spin up local bare repositories and verify: first push,
+sync between two devices, conflict detection without overwriting, offline
+operation and exclusions.
 
-## Limitaciones conocidas
+## Known limitations
 
-- No hay resolución automática de conflictos: es deliberado.
-- No se usa Git LFS ni cifrado propio.
-- La sincronización es de ficheros completos: dos ediciones simultáneas de las notas del mismo
-  artículo necesitan intervención manual.
-- Los cambios de nombre de artículo no existen (el `id` es inmutable), lo que evita renombrados
-  conflictivos al precio de no reorganizar carpetas.
+- There is no automatic conflict resolution: that is deliberate.
+- Neither Git LFS nor its own encryption is used.
+- Syncing is whole-file: two simultaneous edits to the notes of the same
+  article need manual intervention.
+- Article renames do not exist (the `id` is immutable), which avoids conflicting renames at the price of not reorganizing folders.

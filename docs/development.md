@@ -1,143 +1,164 @@
-# Desarrollo
+# Development
 
-Dewdrop es un gestor de marcadores escrito en Rust (app de escritorio y API local)
-con una extensión WebExtensions en TypeScript.
+Dewdrop is a bookmark manager written in Rust (desktop app and local API)
+with a WebExtensions extension in TypeScript.
 
-## Requisitos
+## Requirements
 
-| Herramienta | Versión        | Para qué                                   |
+| Tool | Version        | For                                   |
 | ----------- | -------------- | ------------------------------------------ |
-| Rust        | 1.92 o superior | Aplicación, API y pruebas.                |
-| Node.js     | 20 o superior   | Compilar la extensión.                     |
-| pnpm o npm  | cualquiera reciente | Dependencias de la extensión (`typescript`, `@types/chrome`). |
-| Git         | 2.20 o superior | Pruebas de sincronización y uso real (opcional). |
-| OpenSSL     | del sistema     | Sólo Linux: `libssl-dev` para `native-tls`. |
+| Rust        | 1.92 or later | App, API and tests.                |
+| Node.js     | 20 or later   | Building the extension.                     |
+| pnpm or npm  | any recent one | Extension dependencies (`typescript`, `@types/chrome`). |
+| Git         | 2.20 or later | Sync tests and real use (optional). |
+| OpenSSL     | system        | Linux only: `libssl-dev` for `native-tls`. |
 
-No hace falta compilador de C, CMake ni NASM: el árbol de dependencias es Rust puro más la
-biblioteca TLS del sistema (ver [`architecture.md`](architecture.md#compilación-sin-dependencias-nativas)).
+No C compiler, CMake or NASM is needed: the dependency tree is pure Rust plus the
+system TLS library (see [`architecture.md`](architecture.md#compilation-without-native-dependencies)).
 
-## Comandos habituales
+## Everyday commands
 
 ```bash
-# Comprobar y probar todo
+# Check and test everything
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
-# Aplicación de escritorio (abre la ventana y la API local)
+# Desktop app (opens the window and the local API)
 cargo run -p dewdrop-app
 
-# Extensión
+# Extension
 cd extension
 pnpm install
 pnpm run typecheck
+pnpm run build          # or build:firefox; tests read dist/, build first
 pnpm test
-pnpm run build          # o build:firefox
 
-# Puerta completa (formato, clippy, pruebas, extensión)
+# Full gate (format, clippy, tests, extension)
 pwsh -NoProfile -File scripts/qa-gate.ps1
 ```
 
-## Estructura
+## Structure
 
 ```text
 crates/
-  dewdrop-core/      biblioteca, extracción, índice, sync, import/export
-    src/model.rs      Article + Status (formato de article.json)
-    src/library.rs    lectura/escritura atómica de la biblioteca
-    src/extract/      descarga y extracción opcional de texto
-    src/browser_bookmarks.rs  importación de Chrome/Edge/Brave
-    src/ai.rs         cliente OpenAI-compatible y motor de organización
-    src/index.rs      índice en memoria y ranking
+  dewdrop-core/      library, extraction, index, sync, import/export
+    src/model.rs      Article + Status (article.json format)
+    src/library.rs    atomic library read/write
+    src/extract/      download and optional text extraction
+    src/browser_bookmarks.rs  Chrome/Edge/Brave import
+    src/ai.rs         OpenAI-compatible client and organizing engine
+    src/index.rs      in-memory index and ranking
     src/sync/         Git: init, commit, fetch, merge, push
     src/import_export.rs
-    src/service.rs    fachada que usan la ventana y la API
-    src/config.rs     configuración y token
-  dewdrop-server/    API axum (loopback, token, CORS) + pruebas de integración
-  dewdrop-app/       ventana eframe/egui
-    src/app.rs        estado, acciones y trabajos en segundo plano
-    src/ui/sidebar.rs barra lateral: vistas, colecciones anidadas y etiquetas
-    src/ui/content.rs vistas lista, simple y cuadrícula; selección y orden
-    src/ui/details.rs detalle editable, portada, colección, etiquetas e highlights
-    src/ui/highlights.rs página global de highlights
-    src/ui/dialogs.rs ajustes, duplicados e IA
-    src/ui/modals.rs  nuevo marcador, colecciones, confirmaciones y atajos
-    src/theme.rs      paleta y tipografía
+    src/service.rs    facade used by the window and the API
+    src/config.rs     configuration and token
+  dewdrop-server/    axum API (loopback, token, CORS) + integration tests
+  dewdrop-app/       eframe/egui window
+    src/app.rs        state, actions and background jobs
+    src/ui/sidebar.rs sidebar: views, nested collections and tags
+    src/ui/content.rs list, simple and grid views; selection and order
+    src/ui/details.rs editable details, cover, collection, tags and highlights
+    src/ui/highlights.rs global highlights page
+    src/ui/dialogs.rs settings, duplicates and AI
+    src/ui/modals.rs  new bookmark, collections, confirmations and shortcuts
+    src/theme.rs      palette and typography
 shared/
-  schemas/          JSON Schema de article.json, config y exportación
-  fixtures/         páginas HTML reales para pruebas y demos
-extension/          WebExtensions MV3 en TypeScript
-scripts/            puerta de calidad e iconos
-docs/               esta documentación
+  schemas/          JSON Schema for article.json, config and export
+  fixtures/         real HTML pages for tests and demos
+extension/          WebExtensions MV3 in TypeScript
+scripts/            quality gate and icons
+docs/               this documentation
 ```
 
-## Pruebas
+## Tests
 
-- **`dewdrop-core`** (200 pruebas): ida y vuelta del formato, escritura atómica, normalización de
-  etiquetas, extracción sobre fixtures, conversión a Markdown, índice y ranking, import/export y
-  sincronización Git real contra repositorios bare temporales (incluye detección de conflictos y
-  modo sin conexión).
-- **`dewdrop-server`** (25 pruebas de integración): router ejecutado en proceso con
-  `tower::ServiceExt::oneshot`, más `http_smoke.rs`, que levanta el servidor real en un puerto
-  efímero y verifica el contrato de la extensión (token, CORS, cabecera de red privada y flujos
-  de guardado, búsqueda, colecciones, highlights y papelera).
-- **`dewdrop-app`**: pruebas unitarias de las etiquetas de vistas y orden, las coberturas de
-  respaldo y las utilidades de URL.
+- **`dewdrop-core`** (191 tests): format round trips, atomic writes, tag
+  normalization, fixture extraction, Markdown conversion, index and ranking, import/export and
+  real Git sync against temporary bare repositories (including conflict detection and
+  offline mode).
+- **`dewdrop-server`** (25 integration tests): router run in-process with
+  `tower::ServiceExt::oneshot`, plus `http_smoke.rs`, which starts the real server on an
+  ephemeral port and verifies the extension contract (token, CORS, private-network header and save,
+  search, collection, highlight and trash flows).
+- **`dewdrop-app`**: unit tests for view/sort labels, fallback covers and URL
+  utilities.
 
-Las pruebas de Git se saltan solas si `git` no está disponible. Las de ficheros usan directorios
-temporales, así que no tocan tu biblioteca.
+Git tests skip themselves when `git` is unavailable. File tests use temporary
+directories, so they never touch your library.
 
-## Añadir un campo al formato
+## Adding a field to the format
 
-1. `model.rs`: añade el campo con `#[serde(default)]` y el nombre en camelCase.
-2. `library.rs`: inclúyelo en `save_article`/`save_metadata` si aplica.
-3. `shared/schemas/article.schema.json`: actualiza el esquema.
-4. `docs/data-format.md`: documenta tipo, obligatoriedad y valor por defecto.
-5. `index.rs`: si debe ser buscable, añádelo al `haystack` y al ranking.
-6. Añade una prueba de ida y vuelta que compruebe que un JSON sin el campo sigue cargando.
+1. `model.rs`: add the field with `#[serde(default)]` and a camelCase name.
+2. `library.rs`: include it in `save_article`/`save_metadata` where it applies.
+3. `shared/schemas/article.schema.json`: update the schema.
+4. `docs/data-format.md`: document type, requiredness and default value.
+5. `index.rs`: if it must be searchable, add it to the `haystack` and the ranking.
+6. Add a round-trip test proving JSON without the field still loads.
 
-## Añadir un endpoint
+## Adding an endpoint
 
-1. `dewdrop-server/src/lib.rs`: handler + ruta + tipo de respuesta (`camelCase`).
-2. Reutiliza `Service`; si es lento, envuélvelo en `blocking(...)`.
-3. Documenta la ruta en [`api.md`](api.md) con un ejemplo y su código de error.
-4. Añade una prueba en `crates/dewdrop-server/tests/api.rs`.
+1. `dewdrop-server/src/lib.rs`: handler + route + response type (`camelCase`).
+2. Reuse `Service`; if it is slow, wrap it in `blocking(...)`.
+3. Document the route in [`api.md`](api.md) with an example and its error code.
+4. Add a test in `crates/dewdrop-server/tests/api.rs`.
 
-## Convenciones
+## Conventions
 
-- Código, nombres de tipos y comentarios técnicos: **inglés**.
-- Interfaz, mensajes de error de usuario, documentación y commits: **español**.
-- `rustfmt` con `max_width = 100`; `clippy` con los lints del workspace (`all`) y `-D warnings` en CI.
-- Los errores de `dewdrop-core` llevan contexto y un `code()` estable; nunca `unwrap` en código de
-  producción (sí está permitido para selectores CSS constantes y en pruebas).
-- Escritura de ficheros siempre atómica (`fsutil::write_atomic`).
+- Code, type names, technical comments, UI, documentation and commit messages: **English**.
+- `rustfmt` with `max_width = 100`; `clippy` with the workspace lints (`all`) and `-D warnings` in CI.
+- `dewdrop-core` errors carry context and a stable `code()`; never `unwrap` in
+  production code (allowed for constant CSS selectors and in tests).
+- File writes are always atomic (`fsutil::write_atomic`).
 
-## Depuración
+## Debugging
 
 ```bash
-# Logs de la aplicación
+# App logs
 RUST_LOG=debug cargo run -p dewdrop-app
 
-# La API a mano
+# The API by hand
 curl -s http://127.0.0.1:47821/v1/health -H "Authorization: Bearer $TOKEN"
 
-# Ver los ficheros de la biblioteca
-find "Documentos/Dewdrop" -maxdepth 3 -type f
+# Look at the library files
+find "Documents/Dewdrop" -maxdepth 3 -type f
 ```
 
-La ventana tiene un modo de captura para revisar la interfaz sin hacer clic:
+The window has a capture mode to review the UI without clicking:
 
 ```bash
 cargo run -p dewdrop-app -- --library .dsh-tmp/demo/library --no-api \
   --screenshot .dsh-tmp/demo/shot.png
-# --dialog add|settings para capturar los diálogos
+# --dialog add|settings to capture dialogs
 ```
 
-## Antes de enviar un cambio
+## Documentation (website)
+
+The documentation is published to GitHub Pages with MkDocs + Material
+([`mkdocs.yml`](https://github.com/jackby03/dewdrop/blob/main/mkdocs.yml) at the root). Each page's source is the usual
+Markdown; three pages are generated on the fly from files
+that live outside `docs/` (`CHANGELOG.md`, `CONTRIBUTING.md` and
+`extension/README.md`), so they are never duplicated by hand.
+
+```bash
+pip install -r requirements-docs.txt
+
+python scripts/build_docs.py serve              # http://127.0.0.1:8000
+python scripts/build_docs.py build --strict     # as in CI: broken link = error
+python scripts/build_docs.py clean              # removes the generated copies and site/
+```
+
+Do not use bare `mkdocs serve`: without the sync step the three generated pages are missing. If you add a page to `docs/`, link it in the
+`nav:` of `mkdocs.yml` or the strict gate will fail on the omitted file.
+Deployment is the `.github/workflows/pages.yml` workflow (source:
+*GitHub Actions* in Settings → Pages).
+
+## Before submitting a change
 
 ```bash
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-(cd extension && pnpm run typecheck && pnpm test && pnpm run build)
+(cd extension && pnpm run typecheck && pnpm run build && pnpm test)
+python scripts/build_docs.py build --strict
 ```

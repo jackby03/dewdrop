@@ -1,61 +1,63 @@
-# Contribuir a Dewdrop
+# Contributing to Dewdrop
 
-Gracias por querer ayudar. Este proyecto es pequeño y prefiere cambios claros y revisables a
-parches enormes.
+Thanks for wanting to help. This is a small project and prefers clear, reviewable changes over
+huge patches.
 
-## Antes de empezar
+## Before you start
 
-- Lee [`docs/architecture.md`](docs/architecture.md) y [`docs/data-format.md`](docs/data-format.md):
-  explican las dos reglas que no se negocian — los ficheros son la fuente de verdad y los datos
-  deben poder exportarse.
-- Para cambios grandes (nuevo formato, sincronización, publicación de la extensión), abre antes una
-  incidencia para acordar el enfoque.
-- Para errores, incluye sistema operativo, versión de Dewdrop, pasos para reproducirlo y qué
-  esperabas que pasara.
+- Read [`docs/architecture.md`](https://github.com/jackby03/dewdrop/blob/main/docs/architecture.md) and [`docs/data-format.md`](https://github.com/jackby03/dewdrop/blob/main/docs/data-format.md):
+  they explain the two non-negotiable rules — files are the source of truth and data
+  must stay exportable.
+- For large changes (new format, sync, extension publishing), open an issue first to agree
+  on the approach.
+- For bugs, include operating system, Dewdrop version, reproduction steps and what
+  you expected to happen.
 
-## Entorno
+## Environment
 
 ```bash
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
-cd extension && pnpm install && pnpm run typecheck && pnpm test && pnpm run build
+cd extension && pnpm install && pnpm run typecheck && pnpm run build && pnpm test
+pip install -r requirements-docs.txt && python scripts/build_docs.py build --strict
 ```
 
-Las instrucciones detalladas están en [`docs/development.md`](docs/development.md).
+Detailed instructions live in [`docs/development.md`](https://github.com/jackby03/dewdrop/blob/main/docs/development.md).
 
-## Lista de comprobación de un pull request
+## Pull request checklist
 
-- [ ] `cargo fmt --all` aplicado.
-- [ ] `cargo clippy --workspace --all-targets -- -D warnings` limpio.
-- [ ] `cargo test --workspace` en verde (y pruebas nuevas para lo que cambie).
-- [ ] Si toca el formato de datos: esquema en `shared/schemas/` y `docs/data-format.md` actualizados.
-- [ ] Si toca la API: `docs/api.md` y una prueba de integración.
-- [ ] Si toca la extensión: `pnpm run typecheck`, `pnpm test` y `pnpm run build` en verde.
-- [ ] Si cambia la compatibilidad: actualiza `docs/compatibility.md` con lo que hayas probado de
-  verdad.
+- [ ] `cargo fmt --all` applied.
+- [ ] `cargo clippy --workspace --all-targets -- -D warnings` clean.
+- [ ] `cargo test --workspace` green (plus new tests for whatever you change).
+- [ ] If it touches the data format: schema in `shared/schemas/` and `docs/data-format.md` updated.
+- [ ] If it touches the API: `docs/api.md` and an integration test.
+- [ ] If it touches the extension: `pnpm run typecheck`, `pnpm run build` and `pnpm test` green (tests read `dist/`, build first).
+- [ ] If it touches the documentation: `python scripts/build_docs.py build --strict` green and the page linked in the `nav:` of `mkdocs.yml`.
+- [ ] If it changes compatibility: update `docs/compatibility.md` with what you actually
+  tested.
 
-## Estilo
+## Style
 
-- Código, tipos y comentarios técnicos en inglés; interfaz, mensajes de usuario, documentación y
-  mensajes de commit en español.
-- Sin `unwrap()` en código de producción (fuera de selectores CSS constantes). Los errores llevan
-  contexto y un `code()` estable.
-- Toda escritura de ficheros pasa por `fsutil::write_atomic`.
-- Los artículos no dependen de la base de datos ni del índice: si añades algo derivado, debe poder
-  reconstruirse.
+- Code, type names, technical comments, UI, user messages, documentation and commit
+  messages: **English**.
+- No `unwrap()` in production code (except constant CSS selectors). Errors carry
+  context and a stable `code()`.
+- Every file write goes through `fsutil::write_atomic`.
+- Articles never depend on the database or the index: if you add something derived, it must be
+  rebuildable.
 
 ## Commits
 
-Mensajes en imperativo y con alcance, por ejemplo:
+Imperative messages with a scope, for example:
 
 ```text
-core: conservar campos desconocidos al reescribir article.json
-app: arreglar el foco del buscador al abrir la ventana
-ext: enviar el HTML sólo cuando el usuario lo activa
-docs: documentar el conflicto de library.json
+core: preserve unknown fields when rewriting article.json
+app: fix the search box focus when the window opens
+ext: only send HTML when the user enables it
+docs: document the library.json conflict
 ```
 
-## Licencia de las contribuciones
+## Contribution license
 
-Al enviar un pull request aceptas que tu contribución se distribuya bajo la licencia AGPL-3.0 del
-proyecto, y confirmas que tienes derecho a hacerlo.
+By sending a pull request you agree that your contribution is distributed under the project's
+AGPL-3.0 license, and you confirm you have the right to do so.

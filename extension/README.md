@@ -15,7 +15,7 @@ Output is written to `dist/`, ready for **Load unpacked** (Chrome/Edge/Brave) or
 **Load Temporary Add-on** (Firefox).
 
 Full guide, permissions, and manual checklist:
-[`../docs/extension-dev-mode.md`](../docs/extension-dev-mode.md).
+[`../docs/extension-dev-mode.md`](https://github.com/jackby03/dewdrop/blob/main/docs/extension-dev-mode.md).
 
 ## What it does
 

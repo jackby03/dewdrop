@@ -1,73 +1,79 @@
-# Plan: Open Pocket como «Raindrop.io local»
+# Plan: Open Pocket as a "local Raindrop.io"
 
-> Estado: aprobado el 5 de diciembre de 2026. Alcance: 1.0 completo (F0–F8). F0 en curso.
-> Referencia: Raindrop.io ([app](https://app.raindrop.io), [API de raindrops](https://developer.raindrop.io/v1/raindrops), [API de colecciones](https://developer.raindrop.io/v1/collections), [export](https://help.raindrop.io/export), [import](https://help.raindrop.io/import), [Raindrop 7.0 beta](https://blog.raindrop.io/v7/)).
-> Base de partida: Open Pocket 0.3.2 (275 marcadores, 20 carpetas, API local, extensión, IA opcional).
-> Modelo congelado: [`data-format.md`](data-format.md) v2 y [ADR 0001](adr/0001-formato-v2.md).
+!!! note "Historical document"
+    This plan describes the work that took Open Pocket 0.3.2 to 1.0.0
+    (F0–F8, later renamed Dewdrop). It is kept as a record of the
+    decisions and acceptance criteria; the project's current state
+    is in the [changelog](changelog.md) and the rest of the
+    documentation.
 
-## 1. Objetivo
+> Status: approved on 5 December 2026. Scope: full 1.0 (F0–F8). F0 in progress.
+> Reference: Raindrop.io ([app](https://app.raindrop.io), [raindrops API](https://developer.raindrop.io/v1/raindrops), [collections API](https://developer.raindrop.io/v1/collections), [export](https://help.raindrop.io/export), [import](https://help.raindrop.io/import), [Raindrop 7.0 beta](https://blog.raindrop.io/v7/)).
+> Starting point: Open Pocket 0.3.2 (275 bookmarks, 20 folders, local API, extension, optional AI).
+> Frozen model: [`data-format.md`](data-format.md) v2 and [ADR 0001](adr/0001-formato-v2.md).
 
-Convertir Open Pocket en una **copia local de Raindrop.io**: misma ergonomía (colecciones
-anidadas, vistas, portadas, highlights, papelera, búsqueda con filtros) pero con los datos en tu
-disco, sin cuenta, sin nube y sin telemetría.
+## 1. Goal
 
-**Definición de éxito (1.0):** una persona que usa Raindrop a diario puede importar su export,
-trabajar una semana sin echar nada en falta y exportar de vuelta sin perder colecciones,
-etiquetas, notas, highlights ni fechas.
+Turn Open Pocket into a **local copy of Raindrop.io**: the same ergonomics (nested
+collections, views, covers, highlights, trash, filtered search) but with the data on your
+disk, no account, no cloud and no telemetry.
 
-## 2. Alcance
+**Definition of success (1.0):** a person who uses Raindrop daily can import their export,
+work a week missing nothing and export back without losing collections,
+tags, notes, highlights or dates.
 
-### Dentro (paridad funcional)
+## 2. Scope
 
-| Raindrop | Open Pocket local |
+### In (functional parity)
+
+| Raindrop | Local Open Pocket |
 |---|---|
-| Colecciones anidadas, icono, color, orden, vista por colección | Igual, en ficheros (`collections.json`) |
-| Unsorted y Trash | Igual, como colecciones del sistema |
-| Bookmarks: título, URL, descripción, nota, tipo, portada, tags, favorito | Igual |
-| Highlights (texto, nota, color, fecha) y página de highlights | Igual, locales |
-| Vistas list / simple / grid / masonry, orden y paginación | Igual (masonry puede llegar después) |
-| Búsqueda con filtros (`#tag`, `type:`, `domain:`, fechas, favoritos) | Igual, parser propio |
-| Multi-selección, acciones en lote, drag & drop | Igual |
-| Import HTML/CSV/JSON/TXT (+ navegadores) | Igual (HTML, CSV, JSON; TXT si es trivial) |
-| Export HTML/CSV/TXT/JSON | Igual |
-| Extensión: guardar con colección y tags, resaltar selección | Igual |
-| Copia permanente de la página (Pro en Raindrop) | Local y opcional (`original.html` + texto) |
-| Duplicados y enlaces rotos | Igual (duplicados ya existe; rotos en fase 8) |
-| Recordatorios | Fase posterior (notificación local; no MVP) |
+| Nested collections, icon, color, order, per-collection view | Same, in files (`collections.json`) |
+| Unsorted and Trash | Same, as system collections |
+| Bookmarks: title, URL, description, note, type, cover, tags, favorite | Same |
+| Highlights (text, note, color, date) and highlights page | Same, local |
+| List / simple / grid / masonry views, ordering and pagination | Same (masonry may come later) |
+| Search with filters (`#tag`, `type:`, `domain:`, dates, favorites) | Same, own parser |
+| Multi-select, batch actions, drag & drop | Same |
+| Import HTML/CSV/JSON/TXT (+ browsers) | Same (HTML, CSV, JSON; TXT if trivial) |
+| Export HTML/CSV/TXT/JSON | Same |
+| Extension: save with collection and tags, highlight selection | Same |
+| Permanent page copy (Raindrop Pro) | Local and optional (`original.html` + text) |
+| Duplicates and broken links | Same (duplicates exist; broken in phase 8) |
+| Reminders | Later phase (local notification; not MVP) |
 
-### Fuera (no se copia)
+### Out (not copied)
 
-- Cuentas, equipos, colecciones compartidas, páginas públicas, embed.
-- OAuth, API en la nube, apps móviles, sync multi-dispositivo propio.
-- Portadas generadas por el servicio de capturas de Raindrop; aquí se resuelven en local
-  (OpenGraph/favicon y, opcionalmente, Chrome headless instalado).
-- Stella AI en la nube: se mantiene el organizador local y el asistente BYO-key que ya existe.
+- Accounts, teams, shared collections, public pages, embeds.
+- OAuth, cloud API, mobile apps, home-grown multi-device sync.
+- Covers generated by Raindrop's screenshot service; here they resolve locally
+  (OpenGraph/favicon and, optionally, an installed headless Chrome).
+- Cloud Stella AI: the local organizer and the existing BYO-key assistant stay.
 
-## 3. Principios
+## 3. Principles
 
-1. **Ficheros primero**: la biblioteca sigue siendo portable y legible; ningún dato sólo en una BD.
-2. **Sin dependencias C**: se mantiene la restricción (nada de SQLite/openssl). Índice opcional en
-   Rust puro (`redb`) si hace falta escala.
-3. **Red sólo a petición**: guardar un enlace no descarga nada; metadatos/portada/archivo son
-   acciones explícitas.
-4. **API local estable**: la extensión no se rompe durante la migración (`/v1/articles` sigue).
-5. **Español en la UI**, inglés en código, formatos y esquemas.
-6. **Cada fase deja la app usable** (no big-bang).
+1. **Files first**: the library stays portable and readable; no data living only in a DB.
+2. **No C dependencies**: the constraint stays (no SQLite/openssl). Optional index in
+   pure Rust (`redb`) if scale demands it.
+3. **Network on request only**: saving a link downloads nothing; metadata/cover/archive are
+   explicit actions.
+4. **Stable local API**: the extension does not break during migration (`/v1/articles` stays).
+5. **Spanish in the UI**, English in code, formats and schemas.
+6. **Every phase leaves the app usable** (no big bang).
 
-## 4. Estado actual y hueco
+## 4. Current state and gap
 
-Ya existe: biblioteca portable, búsqueda en memoria, etiquetas, notas, favoritos, carpetas planas,
-importación de Chrome/Edge/Brave, exportación HTML, API con token, extensión, sync Git, IA opcional,
-duplicados, organizador por reglas y pruebas de núcleo verdes.
+Already exists: portable library, in-memory search, tags, notes, favorites, flat
+folders, Chrome/Edge/Brave import, HTML export, API with token, extension, Git sync, optional AI,
+duplicates, rules-based organizer and green core tests.
 
-Falta para Raindrop: **colecciones como entidad** (id, padre, orden, icono, vista), **Unsorted/Trash**,
-**highlights**, **descripción y tipo**, **portadas**, **vistas grid/masonry**, **multi-selección y
-drag & drop**, **búsqueda con sintaxis**, **import/export Raindrop**, **extensión con selector de
-colección**.
+Missing for Raindrop: **collections as entities** (id, parent, order, icon, view), **Unsorted/Trash**,
+**highlights**, **description and type**, **covers**, **grid/masonry views**, **multi-select and
+drag & drop**, **syntax search**, **Raindrop import/export**, **extension with collection picker**.
 
-## 5. Modelo de datos v2
+## 5. The v2 data model
 
-### 5.1 Colecciones (`collections.json`, nuevo)
+### 5.1 Collections (`collections.json`, new)
 
 ```json
 {
@@ -75,7 +81,7 @@ colección**.
   "collections": [
     {
       "id": "c_7f3a2b91",
-      "title": "Seguridad",
+      "title": "Security",
       "parentId": null,
       "sort": 0,
       "icon": "shield",
@@ -88,43 +94,43 @@ colección**.
 }
 ```
 
-- `parentId: null` = raíz. Profundidad máxima 32 (Raindrop permite anidar; el límite evita árboles
-  patológicos).
-- `sort` = orden entre hermanas; drag & drop lo reescribe (`0..n-1`).
-- `view`: `list | simple | grid | masonry`, por colección; `null` hereda la vista global.
-- `expanded` no se guarda aquí: es estado de interfaz y vive en `.open-pocket/ui-state.json`.
-- Sistema: `-1` Unsorted y `-99` Trash no se guardan como entradas; se representan con
-  `collectionId: null` (Unsorted) y `trashedAt` (Trash).
+- `parentId: null` = root. Maximum depth 32 (Raindrop allows nesting; the limit avoids
+  pathological trees).
+- `sort` = order among siblings; drag & drop rewrites it (`0..n-1`).
+- `view`: `list | simple | grid | masonry`, per collection; `null` inherits the global view.
+- `expanded` is not stored here: it is UI state and lives in `.open-pocket/ui-state.json`.
+- System: `-1` Unsorted and `-99` Trash are not stored as entries; they are represented with
+  `collectionId: null` (Unsorted) and `trashedAt` (Trash).
 
-### 5.2 Marcador (`articles/<id>/article.json`, extensión aditiva)
+### 5.2 Bookmark (`articles/<id>/article.json`, additive extension)
 
-Campos nuevos (todos opcionales para leer v1):
+New fields (all optional to read v1):
 
-| Campo | Tipo | Notas |
+| Field | Type | Notes |
 |---|---|---|
 | `collectionId` | string \| null | `null` = Unsorted |
-| `description` | string | descripción del usuario (≤10 000); **no** reutiliza `excerpt` |
-| `type` | `link\|article\|image\|video\|document\|audio` | inferido o manual |
-| `cover` | string \| null | ruta relativa `assets/covers/<id>.jpg` |
-| `favicon` | string \| null | `assets/favicons/<hash>.png` |
-| `highlights` | array | ver 5.3 |
-| `trashedAt` | string \| null | papelera |
-| `broken` | bool | enlace caído |
-| `updatedAt` | string | última edición |
-| `reminder` | string \| null | RFC 3339 (fase posterior) |
+| `description` | string | user description (≤10,000); does **not** reuse `excerpt` |
+| `type` | `link\|article\|image\|video\|document\|audio` | inferred or manual |
+| `cover` | string \| null | relative path `assets/covers/<id>.jpg` |
+| `favicon` | string \| null | `assets/favicons/<host-hash>.png` |
+| `highlights` | array | see 5.3 |
+| `trashedAt` | string \| null | trash |
+| `broken` | bool | dead link |
+| `updatedAt` | string | last edit |
+| `reminder` | string \| null | RFC 3339 (later phase) |
 
-Se mantienen `folder`, `tags`, `notes`, `favorite`, `status`, `savedAt`, `syncExcluded` para
-compatibilidad. `folder` queda como alias de migración y se deja de escribir al migrar.
+`folder`, `tags`, `notes`, `favorite`, `status`, `savedAt`, `syncExcluded` stay for
+compatibility. `folder` becomes a migration alias and stops being written on migration.
 
-### 5.3 Highlight (embebido en el marcador)
+### 5.3 Highlight (embedded in the bookmark)
 
 ```json
 { "id": "h_1a2b", "text": "...", "note": "...", "color": "yellow",
   "createdAt": "...", "position": { "start": 120, "end": 180 } }
 ```
 
-Embebido = portable y sin ficheros huérfanos; la página global de highlights se construye en el
-índice. `position` es opcional (selector de texto); sin ella, el highlight sigue siendo válido.
+Embedded = portable and no orphaned files; the global highlights page is built in the
+index. `position` is optional (text selector); without it, the highlight is still valid.
 
 ### 5.4 Assets
 
@@ -134,311 +140,311 @@ Open Pocket/
   articles/<id>/{article.json, content.md, original.html?}
   assets/covers/<id>.jpg
   assets/favicons/<host-hash>.png
-  .open-pocket/            (cache, backups, locks; fuera de Git)
+  .open-pocket/            (cache, backups, locks; out of Git)
 ```
 
-### 5.5 Migración v1 → v2 (automática, con copia)
+### 5.5 Migration v1 → v2 (automatic, with a copy)
 
-1. Al abrir una biblioteca v1: copia de seguridad (`export` a `.open-pocket/backups/`).
-2. Construir el árbol de colecciones a partir de los `folder` existentes (`Seguridad/Hacking` →
-   dos colecciones anidadas; reutilizar la colección con el mismo título y padre). La migración
-   **no** aplica sinónimos ni el organizador: conserva la estructura tal cual; consolidar es una
-   acción posterior y opcional.
-3. Asignar `collectionId`; `null` → Unsorted.
-4. Escribir `collections.json` y reescribir `article.json` con los campos nuevos (aditivo).
-5. Mantener `folder` una versión más (sólo lectura) para no romper la extensión v1.
-6. Informar en UI: «275 marcadores migrados a 20 colecciones» con enlace al backup.
+1. On opening a v1 library: backup (`export` to `.open-pocket/backups/`).
+2. Build the collection tree from existing `folder`s (`Security/Hacking` →
+   two nested collections; reuse the collection with the same title and parent). Migration
+   applies **no** synonyms or the organizer: it preserves the structure as-is; consolidating is a
+   later, optional action.
+3. Assign `collectionId`; `null` → Unsorted.
+4. Write `collections.json` and rewrite `article.json` with the new fields (additive).
+5. Keep `folder` one more version (read-only) so the v1 extension does not break.
+6. Report in the UI: "275 bookmarks migrated to 20 collections" with a link to the backup.
 
-## 6. Arquitectura
+## 6. Architecture
 
-Se mantiene el dibujo actual:
+The current drawing stays:
 
 ```text
-Extensión (MV3) ──HTTP 127.0.0.1 + token──▶ dewdrop-server ──▶ dewdrop-core ──▶ ficheros
-                                                │                │
-                                                ▼                ├─ índice en memoria
-                                          app egui ◀─────────────┘  (opcional: redb cache)
+Extension (MV3) ──HTTP 127.0.0.1 + token──▶ dewdrop-server ──▶ dewdrop-core ──▶ files
+                                                 │                │
+                                                 ▼                ├─ in-memory index
+                                           egui app ◀─────────────┘  (optional: redb cache)
 ```
 
-- **`dewdrop-core`**: nuevos módulos `collections.rs`, `highlights.rs`, `search/` (parser), `assets.rs`,
-  `migrate.rs`, `import/raindrop.rs`; `organize` pasa a saber de colecciones.
-- **`dewdrop-server`**: endpoints nuevos (§9); `/v1/articles` se mantiene como alias.
-- **`dewdrop-app`**: se parte la UI en `ui/sidebar.rs`, `ui/content.rs`, `ui/details.rs`, `ui/modals.rs`.
-- **Índice**: caché persistente `redb` (Rust puro, [ADR 0002](adr/0002-indice-persistente.md)) a
-  partir de ~5 000 marcadores, o siempre que haga falta cumplir el arranque en caliente de 10 000
-  en menos de 1,5 s. Se carga al abrir y se reconcilia en segundo plano por `(mtime, tamaño)`;
-  nunca es la fuente de verdad y se puede borrar o reconstruir.
+- **`dewdrop-core`**: new modules `collections.rs`, `highlights.rs`, `search/` (parser), `assets.rs`,
+  `migrate.rs`, `import/raindrop.rs`; `organize` learns about collections.
+- **`dewdrop-server`**: new endpoints (§9); `/v1/articles` stays as an alias.
+- **`dewdrop-app`**: the UI splits into `ui/sidebar.rs`, `ui/content.rs`, `ui/details.rs`, `ui/modals.rs`.
+- **Index**: persistent `redb` cache (pure Rust, [ADR 0002](adr/0002-indice-persistente.md)) from
+  ~5,000 bookmarks, or whenever needed to meet the 10,000-bookmark hot start in under 1.5 s.
+  Loaded on open and reconciled in the background by `(mtime, size)`;
+  never the source of truth and can be deleted or rebuilt.
 
-## 7. Experiencia (UI)
+## 7. Experience (UI)
 
-### 7.1 Layout de tres paneles
+### 7.1 Three-panel layout
 
 ```text
 ┌───────────────┬─────────────────────────────────────────────┬───────────────┐
-│ logo / Nuevo  │ Colección ▾  ·  275   [lista|grid] [orden]  │  Detalle      │
-│ Buscar        │ filtros activos (chips)                      │  título/URL   │
-│ Todos         │ ┌─────────────────────────────────────────┐ │  descripción  │
-│ Sin clasificar│ │ filas o tarjetas                         │ │  colección    │
-│ Favoritos     │ │                                         │ │  etiquetas    │
+│ logo / New    │ Collection ▾  ·  275   [list|grid] [sort]   │  Details      │
+│ Search        │ active filters (chips)                       │  title/URL    │
+│ All           │ ┌─────────────────────────────────────────┐ │  description  │
+│ Unsorted      │ │ rows or cards                            │ │  collection   │
+│ Favorites     │ │                                         │ │  tags         │
 │ Highlights    │ │                                         │ │  highlights   │
-│ Papelera      │ └─────────────────────────────────────────┘ │  notas/fechas │
-│ COLECCIONES ▾ │                                             │               │
-│  Seguridad    │                                             │               │
+│ Trash         │ └─────────────────────────────────────────┘ │  notes/dates  │
+│ COLLECTIONS ▾ │                                             │               │
+│  Security     │                                             │               │
 │   Hacking     │                                             │               │
-│ ETIQUETAS     │                                             │               │
+│ TAGS          │                                             │               │
 └───────────────┴─────────────────────────────────────────────┴───────────────┘
 ```
 
-- Detalle como panel lateral fijo (como Raindrop) con opción de ocultarlo.
-- Sidebar: arrastrar marcadores sobre una colección; arrastrar colecciones para reordenar o anidar;
-  clic derecho → renombrar, nuevo subcolección, icono/color, vista, eliminar (con confirmación y
-  mover contenido a Unsorted).
-- Papelera: restaurar, vaciar; Unsorted: bandeja de entrada.
+- Details as a fixed side panel (like Raindrop) with an option to hide it.
+- Sidebar: drag bookmarks onto a collection; drag collections to reorder or nest;
+  right-click → rename, new subcollection, icon/color, view, delete (with confirmation and
+  moving content to Unsorted).
+- Trash: restore, empty; Unsorted: inbox.
 
-### 7.2 Vistas
+### 7.2 Views
 
-- **Lista** (por defecto): favicon, título, dominio · fecha, tags, nº de highlights, ★.
-- **Simple**: una línea por marcador.
-- **Grid**: tarjetas con portada (o degradado por dominio), título y dominio; 3–5 columnas según ancho.
-- **Masonry**: fase posterior si da tiempo.
+- **List** (default): favicon, title, domain · date, tags, highlight count, ★.
+- **Simple**: one line per bookmark.
+- **Grid**: cards with cover (or per-domain gradient), title and domain; 3–5 columns by width.
+- **Masonry**: later phase if there is time.
 
-Orden por fecha (asc/desc), título, dominio, favoritos; paginación por bloques («cargar más») para
-no penalizar con miles de filas.
+Sort by date (asc/desc), title, domain, favorites; pagination in blocks ("load more") so
+thousands of rows do not hurt.
 
-### 7.3 Interacciones y atajos
+### 7.3 Interactions and shortcuts
 
-- Ctrl/Cmd+K búsqueda, Ctrl/Cmd+N nuevo, `J/K` navegar, `Enter` abrir, `X` seleccionar,
-  `F` favorito, `E` editar, `Del` papelera, `Ctrl+A` todo, `Esc` cerrar.
-- Multi-selección con Ctrl/Shift; barra de acciones: mover a colección, etiquetar, favorito, papelera.
-- Guardado rápido: pegar URL → guardar en Unsorted con título provisional; metadatos después.
+- Ctrl/Cmd+K search, Ctrl/Cmd+N new, `J/K` navigate, `Enter` open, `X` select,
+  `F` favorite, `E` edit, `Del` trash, `Ctrl+A` all, `Esc` close.
+- Multi-select with Ctrl/Shift; action bar: move to collection, tag, favorite, trash.
+- Quick save: paste URL → save to Unsorted with a provisional title; metadata later.
 
-### 7.4 Nuevo marcador / edición
+### 7.4 New bookmark / editing
 
-- Modal con URL, título, descripción, colección (selector con búsqueda), etiquetas (chips con
-  sugerencias), tipo, nota.
-- «Guardar y archivar página» opcional (descarga texto/HTML) — equivalente local del archivo
-  permanente de Raindrop Pro.
-- Portada: botón «Generar portada» (OpenGraph/favicon), «Capturar con Chrome» (si está instalado) y
-  «Quitar».
+- Modal with URL, title, description, collection (searchable picker), tags (chips with
+  suggestions), type, note.
+- Optional "Save and archive page" (downloads text/HTML) — the local equivalent of Raindrop Pro's
+  permanent archive.
+- Cover: "Generate cover" button (OpenGraph/favicon), "Capture with Chrome" (if installed) and
+  "Remove".
 
 ### 7.5 Highlights
 
-- En el detalle: lista de highlights con color, texto, nota, fecha; añadir/editar/borrar a mano.
-- En la extensión: seleccionar texto → «Resaltar en Open Pocket» (crea highlight y, si no existe, el
-  marcador).
-- Página global «Highlights» con búsqueda y salto al marcador.
+- In the details pane: highlight list with color, text, note, date; add/edit/delete by hand.
+- In the extension: select text → "Highlight in Open Pocket" (creates the highlight and, if missing, the
+  bookmark).
+- Global "Highlights" page with search and jump to the bookmark.
 
-### 7.6 Papelera y Unsorted
+### 7.6 Trash and Unsorted
 
-- Trash: no aparece en búsquedas normales; restaurar a su colección original o a Unsorted.
-- Vaciar papelera borra carpetas de `articles/` y assets asociados.
+- Trash: does not appear in normal searches; restore to its original collection or to Unsorted.
+- Emptying the trash deletes `articles/` folders and associated assets.
 
-## 8. Búsqueda
+## 8. Search
 
-Gramática (parser propio, sin regex costosas):
+Grammar (own parser, no expensive regexes):
 
 ```text
-texto libre           "frase exacta"       #etiqueta
-collection:Seguridad  domain:github.com    type:video
+free text             "exact phrase"       #tag
+collection:Security   domain:github.com    type:video
 created:>=2026-01-01  created:<2025-01-01  updated:>2026-06-01
 is:favorite           is:unsorted          is:trash
-has:highlight         highlight:"parcial"  -palabra (excluir)
+has:highlight         highlight:"partial"  -word (exclude)
 ```
 
-- Combinables; `is:` y `collection:` se traducen a filtros del índice.
-- Ranking: título > etiquetas > descripción/nota > highlight > contenido (`content.md`).
-- Debounce 150 ms; resultados <100 ms con 10 000 marcadores.
+- Combinable; `is:` and `collection:` translate to index filters.
+- Ranking: title > tags > description/note > highlight > content (`content.md`).
+- 150 ms debounce; results <100 ms with 10,000 bookmarks.
 
-## 9. API local v2 (compatible)
+## 9. Local v2 API (compatible)
 
-Mantener `/v1/articles` (alias de `/v1/bookmarks`) durante 1.x.
+Keep `/v1/articles` (alias of `/v1/bookmarks`) throughout 1.x.
 
-| Método | Ruta | Uso |
+| Method | Route | Use |
 |---|---|---|
-| GET/POST | `/v1/collections` | árbol y creación |
-| PATCH/DELETE | `/v1/collections/{id}` | renombrar/mover/ordenar/borrar |
-| GET | `/v1/collections/{id}/bookmarks` | contenido + subcolecciones |
-| POST | `/v1/bookmarks` | guardar (acepta `collectionId`, `description`, `type`) |
-| PATCH/DELETE | `/v1/bookmarks/{id}` | editar/mover/papelera |
-| POST | `/v1/bookmarks/{id}/highlights` | crear highlight |
-| PATCH/DELETE | `/v1/highlights/{id}` | editar/borrar |
-| GET | `/v1/highlights` | página global |
-| POST | `/v1/trash/empty` | vaciar papelera |
-| GET | `/v1/search?q=` | sintaxis de §8 |
+| GET/POST | `/v1/collections` | tree and creation |
+| PATCH/DELETE | `/v1/collections/{id}` | rename/move/sort/delete |
+| GET | `/v1/collections/{id}/bookmarks` | contents + subcollections |
+| POST | `/v1/bookmarks` | save (accepts `collectionId`, `description`, `type`) |
+| PATCH/DELETE | `/v1/bookmarks/{id}` | edit/move/trash |
+| POST | `/v1/bookmarks/{id}/highlights` | create highlight |
+| PATCH/DELETE | `/v1/highlights/{id}` | edit/delete |
+| GET | `/v1/highlights` | global page |
+| POST | `/v1/trash/empty` | empty trash |
+| GET | `/v1/search?q=` | §8 syntax |
 
-Errores nuevos: `collection_not_found`, `collection_cycle`, `highlight_not_found`.
+New errors: `collection_not_found`, `collection_cycle`, `highlight_not_found`.
 
-## 10. Extensión v2
+## 10. Extension v2
 
-- Popup 380×560: colección (recientes + buscar), etiquetas con sugerencias, nota corta,
-  «Guardar», «Guardar y resaltar selección».
-- Menú contextual: «Guardar en Open Pocket», «Resaltar selección».
-- Atajo `Alt+Shift+S`.
-- Estado: aviso si la app no está abierta (con botón «Reintentar»).
-- `manifest.firefox.json` actualizado; mantener compatibilidad con la API actual.
+- 380×560 popup: collection (recent + search), suggested tags, short note,
+  "Save", "Save and highlight selection".
+- Context menu: "Save to Open Pocket", "Highlight selection".
+- Shortcut `Alt+Shift+S`.
+- State: warning if the app is closed (with a "Retry" button).
+- Updated `manifest.firefox.json`; keep compatibility with the current API.
 
 ## 11. Import / export
 
 ### Import
 
-| Formato | Qué conserva |
+| Format | What it preserves |
 |---|---|
-| HTML Netscape (Raindrop, navegadores) | árbol de colecciones, títulos, URLs, fechas, tags (`TAGS=`) |
-| CSV Raindrop | título, URL, descripción, nota, colección, tags, fecha, favorito, portada |
-| JSON propio | todo (highlights incluidos) |
-| JSON Raindrop (API) | campos de raindrop; highlights si vienen |
-| TXT | una URL por línea → Unsorted |
+| Netscape HTML (Raindrop, browsers) | collection tree, titles, URLs, dates, tags (`TAGS=`) |
+| Raindrop CSV | title, URL, description, note, collection, tags, date, favorite, cover |
+| Own JSON | everything (highlights included) |
+| Raindrop JSON (API) | raindrop fields; highlights if present |
+| TXT | one URL per line → Unsorted |
 
-Previsualización con recuento («X marcadores, Y colecciones, Z etiquetas, H highlights») antes de
-escribir; importación idempotente por URL normalizada.
+Preview with counts ("X bookmarks, Y collections, Z tags, H highlights") before
+writing; idempotent import by normalized URL.
 
 ### Export
 
-- **HTML**: árbol de colecciones + tags + descripción (`<DD>`), importable por navegadores y Raindrop.
-- **CSV**: columnas documentadas (`title,url,description,note,collection,tags,created,favorite,cover,highlights`); al importar/exportar Raindrop, `description` se mapea a su `excerpt`.
-- **JSON**: copia completa (v2).
+- **HTML**: collection tree + tags + description (`<DD>`), importable by browsers and Raindrop.
+- **CSV**: documented columns (`title,url,description,note,collection,tags,created,favorite,cover,highlights`); on Raindrop import/export, `description` maps to its `excerpt`.
+- **JSON**: full copy (v2).
 - **TXT**: URLs.
 
-Pruebas de ida y vuelta con fixtures: exportar → importar en biblioteca vacía → comparar.
+Round-trip tests with fixtures: export → import into an empty library → compare.
 
-## 12. Portadas, favicons y archivo local
+## 12. Covers, favicons and local archive
 
-1. **Favicon**: `<link rel="icon">` o `/favicon.ico`, máx. 64 KB, caché por host.
-2. **Portada**: `og:image` / `twitter:image` / `<link rel="image_src">`, máx. 400 KB, redimensionada
-   a 640 px de ancho (crate `image`, Rust puro).
-3. **Captura opcional**: Chrome/Edge/Brave instalado en modo headless
-   (`--headless=new --screenshot=... --window-size=1280,800 --virtual-time-budget=4000`), sólo si el
-   usuario lo pide (individual o lote). Sin servicio en la nube.
-4. **Sin red**: degradado determinista por dominio + inicial. La UI nunca se bloquea esperando red.
-5. **Archivo**: `original.html` + `content.md` bajo demanda; límite de tamaño configurable; excluido
-   de Git por defecto.
+1. **Favicon**: `<link rel="icon">` or `/favicon.ico`, max 64 KB, cached per host.
+2. **Cover**: `og:image` / `twitter:image` / `<link rel="image_src">`, max 400 KB, resized
+   to 640 px wide (`image` crate, pure Rust).
+3. **Optional capture**: installed Chrome/Edge/Brave in headless mode
+   (`--headless=new --screenshot=... --window-size=1280,800 --virtual-time-budget=4000`), only if the
+   user asks (single or batch). No cloud service.
+4. **Offline**: deterministic gradient by domain + initial. The UI never blocks waiting for the network.
+5. **Archive**: `original.html` + `content.md` on demand; configurable size limit; excluded
+   from Git by default.
 
-## 13. Fases, entregables y criterios de aceptación
+## 13. Phases, deliverables and acceptance criteria
 
-Estimaciones en días de desarrollo ideales (una persona; ~6 h efectivas). No incluyen esperas ni
-revisiones.
+Estimates in ideal development days (one person; ~6 effective hours). They exclude waits and
+reviews.
 
-| Fase | Contenido | Días | Aceptación |
+| Phase | Content | Days | Acceptance |
 |---|---|---|---|
-| **F0** Diseño | Esquema v2, migración, fixtures Raindrop, ADR de almacenamiento | 2–3 | `docs/data-format.md` v2 + fixtures + plan de migración revisado |
-| **F1** Colecciones | `collections.rs`, CRUD, árbol, orden, Unsorted/Trash, migración, API `/v1/collections`, CLI, tests | 5–7 | Importar la biblioteca actual → 20 colecciones anidadas; 0 pérdidas; API probada |
-| **F2** Shell Raindrop | Layout 3 paneles, sidebar, lista/grid, orden, multi-selección, lote, detalle editable, modal nuevo, atajos | 6–8 | 275 marcadores navegables; mover 20 en lote; drag & drop funciona |
-| **F3** Búsqueda y tags | Parser §8, filtros, ranking, gestor de etiquetas, chips | 4–6 | `#tag`, `type:`, `domain:`, fechas y `is:` combinados; <100 ms/10k |
-| **F4** Highlights | Modelo, editor, página global, captura en extensión | 4–5 | Crear/editar/borrar; buscables; exportados en JSON/HTML |
-| **F5** Import/export | Raindrop HTML/CSV/JSON, navegadores, TXT, export HTML/CSV/JSON, previsualización | 4–6 | Ida y vuelta sin pérdidas en fixtures; recuentos correctos |
-| **F6** Extensión v2 | Selector de colección, tags, highlight, menú contextual, atajo | 4–6 | Guardar en colección desde Chrome/Edge/Brave; resaltar selección |
-| **F7** Portadas y escala | Favicon/OG/captura Chrome, caché, índice redb, rendimiento | 5–7 | 10 000 marcadores: arranque en caliente <1,5 s, búsqueda p95 <100 ms, grid fluido |
-| **F8** Pulido 1.0 | Onboarding, docs, backups, CI, capturas, empaquetado | 4–6 | 1.0 instalable; README/docs; suite verde |
+| **F0** Design | v2 schema, migration, Raindrop fixtures, storage ADR | 2–3 | `docs/data-format.md` v2 + fixtures + reviewed migration plan |
+| **F1** Collections | `collections.rs`, CRUD, tree, order, Unsorted/Trash, migration, `/v1/collections` API, CLI, tests | 5–7 | Import the current library → 20 nested collections; 0 losses; API tested |
+| **F2** Raindrop shell | 3-panel layout, sidebar, list/grid, sort, multi-select, batch, editable details, new modal, shortcuts | 6–8 | 275 navigable bookmarks; move 20 in bulk; drag & drop works |
+| **F3** Search and tags | §8 parser, filters, ranking, tag manager, chips | 4–6 | `#tag`, `type:`, `domain:`, dates and `is:` combined; <100 ms/10k |
+| **F4** Highlights | Model, editor, global page, extension capture | 4–5 | Create/edit/delete; searchable; exported in JSON/HTML |
+| **F5** Import/export | Raindrop HTML/CSV/JSON, browsers, TXT, HTML/CSV/JSON export, preview | 4–6 | Lossless round trip on fixtures; correct counts |
+| **F6** Extension v2 | Collection picker, tags, highlight, context menu, shortcut | 4–6 | Save to a collection from Chrome/Edge/Brave; highlight selection |
+| **F7** Covers and scale | Favicon/OG/Chrome capture, cache, redb index, performance | 5–7 | 10,000 bookmarks: hot start <1.5 s, search p95 <100 ms, fluid grid |
+| **F8** 1.0 polish | Onboarding, docs, backups, CI, screenshots, packaging | 4–6 | Installable 1.0; README/docs; green suite |
 
-**Total: ~38–54 días** (8–11 semanas a tiempo completo).
+**Total: ~38–54 days** (8–11 weeks full-time).
 
-### Hitos
+### Milestones
 
-- **M1 «Colecciones»** (F0+F1): la app ya organiza como Raindrop, sin cambiar el resto.
-- **M2 «Raindrop local usable»** (F2+F3): navegación, vistas, búsqueda y edición diaria.
-- **M3 «Paridad de datos»** (F4+F5): highlights e import/export de Raindrop.
-- **M4 «Extensión»** (F6): captura completa desde el navegador.
-- **M5 «1.0»** (F7+F8): portadas, escala, documentación y release.
+- **M1 "Collections"** (F0+F1): the app already organizes like Raindrop, without changing the rest.
+- **M2 "Usable local Raindrop"** (F2+F3): navigation, views, search and daily editing.
+- **M3 "Data parity"** (F4+F5): highlights, Raindrop import/export and extension.
+- **M4 "Extension"** (F6): full capture from the browser.
+- **M5 "1.0"** (F7+F8): covers, scale, documentation and release.
 
-### Versión mínima recomendada (si quieres valor antes)
+### Recommended minimum version (if you want value sooner)
 
-**F0–F5 sin F7/F8** ≈ 25–35 días: ya puedes importar tu Raindrop, organizar, buscar, resaltar y
-exportar. Las portadas se quedan en favicon/degradado; la escala se valida con 10k sintéticos.
+**F0–F5 without F7/F8** ≈ 25–35 days: you can already import your Raindrop, organize, search, highlight and
+export. Covers stay at favicon/gradient; scale is validated with synthetic 10k.
 
-## 14. Riesgos y mitigaciones
+## 14. Risks and mitigations
 
-| Riesgo | Mitigación |
+| Risk | Mitigation |
 |---|---|
-| Explosión de alcance (Raindrop es enorme) | Fases cerradas; fuera: sharing, móvil, OAuth, recordatorios |
-| Migración de datos | Copia automática antes; migración aditiva; tests con biblioteca v1 real (275) |
-| Colecciones en Git: conflictos en `collections.json` | Un solo fichero pequeño; merge por id; cache fuera de Git; documento de sync |
-| egui para drag & drop/masonry | API de drag de egui + tests manuales; masonry opcional al final |
-| Imágenes: memoria y decodificación | Límites de tamaño, caché en disco, miniaturas 640 px, carga diferida |
-| Red/privacidad al traer portadas | Opt-in por acción, sin precarga masiva, dominios excluibles |
-| Rendimiento 50k | Índice redb + paginación; benchmark en CI con 10k sintéticos |
-| Sin dependencias C | redb y `image` son Rust puro; Chrome headless es opcional |
-| Extensión v1 rota por cambios de API | `/v1/articles` como alias; tests de contrato de ambos |
+| Scope explosion (Raindrop is huge) | Closed phases; out: sharing, mobile, OAuth, reminders |
+| Data migration | Automatic prior copy; additive migration; tests over a real v1 library (275) |
+| Collections in Git: conflicts in `collections.json` | One small file; merge by id; cache out of Git; sync document |
+| egui for drag & drop/masonry | egui drag API + manual tests; masonry optional at the end |
+| Images: memory and decoding | Size limits, disk cache, 640 px thumbnails, deferred loading |
+| Network/privacy when fetching covers | Opt-in per action, no mass prefetch, excludable domains |
+| 50k performance | redb index + pagination; 10k synthetic benchmark in CI |
+| No C dependencies | redb and `image` are pure Rust; headless Chrome is optional |
+| v1 extension broken by API changes | `/v1/articles` as alias; contract tests for both |
 
-## 15. Calidad
+## 15. Quality
 
-- **Unitarias**: modelo, colecciones (ciclos, orden), parser de búsqueda, migración, import/export,
+- **Unit**: model, collections (cycles, order), search parser, migration, import/export,
   highlights.
 - **Golden fixtures**: `shared/fixtures/raindrop-{export.html,csv,json}`, `chrome-bookmarks.json`,
-  biblioteca v1 con carpetas.
-- **API**: tests de integración para cada endpoint; compatibilidad v1.
-- **UI**: capturas automáticas (claro/oscuro, lista/grid, detalle, papelera, import) con el banco
-  `--screenshot`; revisión manual por fase.
-- **Rendimiento**: script que genera 10 000 marcadores y mide arranque/búsqueda.
-- **Puertas**: `fmt`, `clippy -D warnings`, workspace tests, extensión typecheck/test, smoke HTTP.
+  v1 library with folders.
+- **API**: integration tests per endpoint; v1 compatibility.
+- **UI**: automatic screenshots (light/dark, list/grid, details, trash, import) with the
+  `--screenshot` harness; manual review per phase.
+- **Performance**: script generating 10,000 bookmarks and measuring startup/search.
+- **Gates**: `fmt`, `clippy -D warnings`, workspace tests, extension typecheck/test, HTTP smoke test.
 
-## 16. Decisiones cerradas (5 de diciembre de 2026)
+## 16. Closed decisions (5 December 2026)
 
-| Tema | Decisión |
+| Topic | Decision |
 |---|---|
-| **Nombre** | *Open Pocket*, subtítulo «tu Raindrop local», durante 1.0. Un cambio a *Open Raindrop* se decide en F8 y no afecta al formato ni a las rutas. |
-| **Multi-colección** | Una sola por marcador, como Raindrop (`collectionId`); `null` = Unsorted. |
-| **Descripción** | Campo nuevo `description`; `excerpt` sigue siendo el extracto automático y derivado. |
-| **Portadas** | Favicon + OpenGraph con opt-in; captura Chrome opcional. Nunca se descargan al guardar el enlace. |
-| **Highlights** | Sí, en F4, embebidos en `article.json`. |
-| **Recordatorios** | Fuera de 1.0; `reminder` se reserva y se conserva al importar/exportar. |
-| **Archivo permanente** | Local y opcional (`original.html` + texto), no automático. |
-| **Escala** | 10 000 marcadores en 1.0; 50 000 como techo probado. |
-| **Idioma** | UI en español; nombres de campos, formato y código en inglés. |
-| **Alcance** | 1.0 completo, F0–F8. |
-| **Migración** | Aditiva, exacta por rutas `folder`, con copia de seguridad e idempotente. |
-| **Assets en Git** | Excluidos por defecto; opt-in `sync.includeAssets`; `original.html` con `sync.includeOriginalHtml`. |
-| **Almacenamiento** | Ficheros como fuente de verdad; `redb` opcional sólo como caché derivada del índice. |
-| **Versión** | `0.4.0` al cerrar F1 (colecciones); `1.0.0` en F8. Durante el desarrollo la extensión puede ir por delante del workspace. |
+| **Name** | *Open Pocket*, subtitle "your local Raindrop", throughout 1.0. A change to *Open Raindrop* is decided at F8 and affects neither format nor paths. |
+| **Multi-collection** | One per bookmark, like Raindrop (`collectionId`); `null` = Unsorted. |
+| **Description** | New `description` field; `excerpt` stays the automatic, derived extract. |
+| **Covers** | Favicon + OpenGraph with opt-in; optional Chrome capture. Never downloaded when saving a link. |
+| **Highlights** | Yes, in F4, embedded in `article.json`. |
+| **Reminders** | Out of 1.0; `reminder` is reserved and preserved across import/export. |
+| **Permanent archive** | Local and optional (`original.html` + text), not automatic. |
+| **Scale** | 10,000 bookmarks in 1.0; 50,000 as the tested ceiling. |
+| **Language** | UI in Spanish; field names, format and code in English. |
+| **Scope** | Full 1.0, F0–F8. |
+| **Migration** | Additive, exact by `folder` paths, with backup and idempotent. |
+| **Assets in Git** | Excluded by default; opt-in `sync.includeAssets`; `original.html` with `sync.includeOriginalHtml`. |
+| **Storage** | Files as source of truth; `redb` optional, only as a derived index cache. |
+| **Version** | `0.4.0` on closing F1 (collections); `1.0.0` at F8. During development the extension may run ahead of the workspace. |
 
-## 17. Mapa de cambios en el repositorio
+## 17. Change map in the repository
 
 ```text
 crates/dewdrop-core/src/
-  collections.rs      nuevo: árbol, orden, ciclos, borrado seguro
-  highlights.rs       nuevo: modelo y validación
-  search/query.rs     nuevo: parser de sintaxis
-  assets.rs           nuevo: favicon/portada, límites, caché
-  migrate.rs          nuevo: v1 → v2 con backup
-  import/raindrop.rs  nuevo: HTML/CSV/JSON/TXT
-  export/raindrop.rs  nuevo: HTML/CSV/JSON/TXT
-  organize.rs         adaptar: carpetas → colecciones
-  service.rs          CRUD de colecciones/highlights/trash, búsqueda v2
-crates/dewdrop-server/src/lib.rs    endpoints §9
+  collections.rs      new: tree, order, cycles, safe deletion
+  highlights.rs       new: model and validation
+  search/query.rs     new: syntax parser
+  assets.rs           new: favicon/cover, limits, cache
+  migrate.rs          new: v1 → v2 with backup
+  import/raindrop.rs  new: HTML/CSV/JSON/TXT
+  export/raindrop.rs  new: HTML/CSV/JSON/TXT
+  organize.rs         adapt: folders → collections
+  service.rs          collections/highlights/trash CRUD, v2 search
+crates/dewdrop-server/src/lib.rs    §9 endpoints
 crates/dewdrop-app/src/
-  ui/sidebar.rs       nuevo
-  ui/content.rs       nuevo (lista/grid)
-  ui/details.rs       nuevo (edición + highlights)
-  ui/modals.rs        nuevo (nuevo marcador, import, settings)
-  app.rs              estado y acciones
-extension/src/        popup v2, highlight, context menu
+  ui/sidebar.rs       new
+  ui/content.rs       new (list/grid)
+  ui/details.rs       new (editing + highlights)
+  ui/modals.rs        new (new bookmark, import, settings)
+  app.rs              state and actions
+extension/src/        v2 popup, highlight, context menu
 shared/schemas/       collections.schema.json, article.schema.json v2
 shared/fixtures/      raindrop-export.*, biblioteca-v1/
-docs/                 data-format v2, api v2, plan (este), import-export, shortcuts
+docs/                 data-format v2, api v2, plan (this one), import-export, shortcuts
 ```
 
-## 18. Ejecución (aprobada)
+## 18. Execution (approved)
 
-Estado al 6 de diciembre de 2026:
+State at 6 December 2026:
 
-- **F0 cerrada:** modelo v2, ADR 0001, esquemas y migración documentados.
-- **F1 cerrada:** `dewdrop-core` con colecciones, highlights, búsqueda, migración, assets e
-  import/export Raindrop; migración real de 275 marcadores a 29 colecciones con copia y sin
-  pérdidas; API v2 y CLI conectadas al núcleo; `/v1/articles` sigue como alias.
-- **F2 UI de escritorio completa** (tres paneles, vistas, lote, drag & drop, detalle, highlights);
-  falta la prueba manual de drag & drop, atajos y portada real, que hace QA.
-- **F4/F5/F6 entregadas:** highlights, import/export Raindrop y extensión 0.4.0 con 35 pruebas.
-- **F7 cerrada en rendimiento:** [ADR 0002](adr/0002-indice-persistente.md) implementado con
-  índice `redb`: 10 000 marcadores abren en caliente en 202-236 ms (presupuesto 1,5 s), búsqueda
-  p95 de 63 ms y peor caso de 78 ms (presupuesto 100 ms). El arranque en frío tarda 7,1 s, sin
-  bloquear la ventana y permitido por el ADR.
-- **Bug corregido:** el guardado repetido sin extracción conserva `content.md` y el snapshot, con
-  prueba de regresión en core y API.
-- **Puerta de calidad verde:** 232 pruebas Rust, 35 de extensión, 18 comprobaciones de smoke HTTP y
-  el banco de 10 000.
-- **F8 cerrada (1.0.0):**
-  - Onboarding implementado en `dewdrop-app`.
-  - Backup y restore completo (`backup_library` / `restore_backup` en `dewdrop-core`, y `pocket backup` / `pocket restore` en `pocket-cli`).
-  - Versión `1.0.0` aplicada en workspace, extensión y `CHANGELOG.md`.
-- **Pendiente de verificación manual/entorno:**
-  - Ejecutar `backup_and_restore_round_trip` y `performance` (memoria a 10 000 marcadores) fuera del entorno con `0xc0000142` (`STATUS_DLL_INIT_FAILED`).
-  - Pruebas manuales en entorno gráfico real (capturas claro/oscuro, drag & drop, atajos, portada y extensión en Chrome/Edge/Brave/Firefox).
+- **F0 closed:** v2 model, ADR 0001, schemas and migration documented.
+- **F1 closed:** `dewdrop-core` with collections, highlights, search, migration, assets and
+  Raindrop import/export; real migration of 275 bookmarks to 29 collections with a copy and no
+  losses; v2 API and CLI wired to the core; `/v1/articles` stays as an alias.
+- **F2 complete desktop UI** (three panels, views, batch, drag & drop, details, highlights);
+  manual drag & drop, shortcut and real-cover testing still pending, which QA owns.
+- **F4/F5/F6 delivered:** highlights, Raindrop import/export and extension 0.4.0 with 35 tests.
+- **F7 closed on performance:** [ADR 0002](adr/0002-indice-persistente.md) implemented with a
+  `redb` index: 10,000 bookmarks hot-open in 202-236 ms (budget 1.5 s), search
+  p95 of 63 ms and worst case 78 ms (budget 100 ms). Cold start takes 7.1 s, without
+  blocking the window and allowed by the ADR.
+- **Bug fixed:** repeated saving without extraction keeps `content.md` and the snapshot, with a
+  regression test in core and API.
+- **Green quality gate:** 232 Rust tests, 35 extension tests, 18 HTTP smoke checks and
+  the 10,000-bookmark harness.
+- **F8 closed (1.0.0):**
+  - Onboarding implemented in `dewdrop-app`.
+  - Full backup and restore (`backup_library` / `restore_backup` in `dewdrop-core`, and `pocket backup` / `pocket restore` in `pocket-cli`).
+  - Version `1.0.0` applied in workspace, extension and `CHANGELOG.md`.
+- **Pending manual/environment verification:**
+  - Run `backup_and_restore_round_trip` and `performance` (10,000-bookmark memory) outside the `0xc0000142` (`STATUS_DLL_INIT_FAILED`) environment.
+  - Manual tests in a real graphical environment (light/dark screenshots, drag & drop, shortcuts, cover and extension in Chrome/Edge/Brave/Firefox).

@@ -1,0 +1,4 @@
+# Dependencias del sitio de documentación (GitHub Pages).
+# Instalar con: pip install -r requirements-docs.txt
+mkdocs==1.6.1
+mkdocs-material==9.8.2

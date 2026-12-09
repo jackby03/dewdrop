@@ -1,65 +1,69 @@
-# Equipo open-raindrop
+# open-raindrop team
 
-## Objetivo
+!!! note "Historical document"
+    It describes the team organization during the F0–F8 plan (it includes the
+    `pocket` CLI, retired after 1.0.0). Kept as a record; to contribute today, follow [Contributing](contribuir.md).
 
-Convertir este fork de Open Pocket en una copia local open source de Raindrop.io.
-La fuente de verdad es [`plan-raindrop-local.md`](plan-raindrop-local.md); cualquier
-cambio de alcance se acuerda con el usuario y se refleja allí.
+## Goal
+
+Turn this Open Pocket fork into an open-source local copy of Raindrop.io.
+The source of truth is [`plan-raindrop-local.md`](plan-raindrop-local.md); any
+scope change is agreed with the user and reflected there.
 
 ## Roles
 
-| Agente | Dueño de | Escribe en | No hace |
+| Agent | Owns | Writes in | Does not do |
 |---|---|---|---|
-| Tech Lead raindrop | Arquitectura, modelo v2, roadmap y revisión | `docs/`, ADRs, revisión de diffs | Implementar sin pedido |
-| Core y datos raindrop | Modelo, colecciones, highlights, búsqueda, migración, import/export | `crates/dewdrop-core`, `shared/fixtures` | API, UI |
-| API y servidor raindrop | API local v2, compatibilidad v1, CLI | `crates/dewdrop-server`, `crates/pocket-cli` | Core, UI |
-| UI escritorio raindrop | Layout, vistas, detalle, atajos, drag and drop | `crates/dewdrop-app` | Core, API |
-| Extensión raindrop | Popup, content scripts, menú contextual, atajo | `extension/` | Core, API |
-| QA raindrop | Pruebas, CI, fixtures y rendimiento | Tests, scripts y workflows de CI | Arreglar producción |
+| Raindrop Tech Lead | Architecture, v2 model, roadmap and review | `docs/`, ADRs, diff reviews | Implement unasked |
+| Raindrop Core and data | Model, collections, highlights, search, migration, import/export | `crates/dewdrop-core`, `shared/fixtures` | API, UI |
+| Raindrop API and server | Local v2 API, v1 compatibility, CLI | `crates/dewdrop-server`, `crates/pocket-cli` | Core, UI |
+| Raindrop desktop UI | Layout, views, details, shortcuts, drag and drop | `crates/dewdrop-app` | Core, API |
+| Raindrop extension | Popup, content scripts, context menu, shortcut | `extension/` | Core, API |
+| Raindrop QA | Tests, CI, fixtures and performance | Tests, scripts and CI workflows | Fix production |
 
-## Flujo por fase
+## Per-phase flow
 
-1. El usuario elige el objetivo; el Orquestador lo convierte en un paquete y lo envía al Tech Lead.
-2. El Tech Lead define alcance, archivos, dependencias y criterios de aceptación.
-3. El Orquestador reparte el trabajo entre los dueños. Cada uno usa su rama o worktree y no
-   toca archivos de otro sin acuerdo.
-4. Cada entrega incluye rama, archivos, pruebas y riesgos. QA corre la puerta completa y
-   reproduce los fallos.
-5. El Tech Lead revisa el diff; el usuario aprueba el merge.
-6. Se actualizan plan y CHANGELOG, y se cierra la fase.
+1. The user picks the goal; the Orchestrator turns it into a package and sends it to the Tech Lead.
+2. The Tech Lead defines scope, files, dependencies and acceptance criteria.
+3. The Orchestrator hands out the work to the owners. Each uses their branch or worktree and does not
+   touch another's files without agreement.
+4. Each delivery includes branch, files, tests and risks. QA runs the full gate and
+   reproduces failures.
+5. The Tech Lead reviews the diff; the user approves the merge.
+6. Plan and CHANGELOG are updated, and the phase closes.
 
-## Reglas
+## Rules
 
-- Una fase activa a la vez; no se abre la siguiente sin cerrar la anterior.
-- Un dueño por archivo. Los cambios compartidos (`Cargo.toml`, `shared/schemas`) los coordina
-  el Tech Lead.
-- Nada de commits directos a `main`; ramas `fase-N/descripcion`.
-- `/v1/articles` y la biblioteca v1 siguen funcionando durante 1.x.
-- Las migraciones llevan copia de seguridad y un test sobre una biblioteca v1 real.
-- Sin dependencias C, sin telemetría y sin red salvo acción explícita.
-- UI en español; código, formatos y esquemas en inglés.
-- La biblioteca real del usuario no se toca sin backup.
-- Secretos y tokens fuera del repositorio.
-- Cada entrega dice cómo se probó y qué no se pudo probar.
+- One active phase at a time; the next does not open until the previous closes.
+- One owner per file. Shared changes (`Cargo.toml`, `shared/schemas`) are coordinated
+  by the Tech Lead.
+- No direct commits to `main`; branches named `phase-N/description`.
+- `/v1/articles` and the v1 library keep working throughout 1.x.
+- Migrations carry a backup and a test over a real v1 library.
+- No C dependencies, no telemetry and no network except on explicit action.
+- UI in English; code, formats and schemas in English.
+- The user's real library is never touched without a backup.
+- Secrets and tokens stay out of the repository.
+- Every delivery states how it was tested and what could not be tested.
 
-## Puertas de calidad
+## Quality gates
 
 `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-`cargo test --workspace`, typecheck y build de la extensión, smoke HTTP y fixtures de ida y
-vuelta. Rendimiento objetivo: 10 000 marcadores, búsqueda en menos de 100 ms.
+`cargo test --workspace`, extension typecheck and build, HTTP smoke test and round-trip
+fixtures. Performance target: 10,000 bookmarks, search under 100 ms.
 
-## Estado
+## Status
 
-- Equipo creado el 5 de diciembre de 2026; línea base cerrada.
-- Alcance aprobado: **1.0 completo (F0–F8)**.
-- **F0 cerrada:** modelo v2, [ADR 0001](adr/0001-formato-v2.md), esquemas de artículo y
-  colecciones, y migración documentados.
-- **F1 cerrada:** núcleo v2 completo, API v2 y CLI, migración real de 275 marcadores sin pérdidas.
-- **F2/F4/F5/F6 entregadas:** UI de escritorio completa, highlights, import/export Raindrop y
-  extensión 0.4.0.
-- **F7 cerrada en rendimiento:** índice `redb`; 10 000 marcadores en caliente en 202-236 ms y
-  búsqueda p95 de 63 ms. Arranque en frío 7,1 s, sin bloquear.
-- **Versión:** workspace `0.4.0`; `1.0.0` en F8.
-- **Pendiente de F8:** onboarding, docs finales, capturas, backups y release.
-- **Pendiente de QA:** prueba manual de la UI y de la extensión en navegadores reales.
-- Checkpoint del trabajo v2 en la rama `fase-2/raindrop-v2`; no hay remoto configurado.
+- Team created on 5 December 2026; baseline closed.
+- Approved scope: **full 1.0 (F0–F8)**.
+- **F0 closed:** v2 model, [ADR 0001](adr/0001-formato-v2.md), article and
+  collection schemas, and migration documented.
+- **F1 closed:** complete v2 core, v2 API and CLI, real migration of 275 bookmarks with no losses.
+- **F2/F4/F5/F6 delivered:** complete desktop UI, highlights, Raindrop import/export and
+  extension 0.4.0.
+- **F7 closed on performance:** `redb` index; 10,000 bookmarks hot in 202-236 ms and
+  search p95 of 63 ms. Cold start 7.1 s, non-blocking.
+- **Version:** workspace `0.4.0`; `1.0.0` at F8.
+- **Pending at F8:** onboarding, final docs, screenshots, backups and release.
+- **Pending QA:** manual UI and extension testing in real browsers.
+- v2 work checkpoint on branch `fase-2/raindrop-v2`; no remote configured.
