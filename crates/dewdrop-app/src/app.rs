@@ -76,7 +76,7 @@ impl ViewMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            ViewMode::List => "Lista",
+            ViewMode::List => "List",
             ViewMode::Simple => "Simple",
             ViewMode::Grid => "Grid",
         }

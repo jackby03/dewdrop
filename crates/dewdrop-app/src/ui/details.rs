@@ -133,12 +133,74 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                             });
                     }
 
-                    // Cover.
+                    // Title, editable in place.
+                    let title_response = ui.add(
+                        TextEdit::singleline(&mut app.reader.title)
+                            .id(egui::Id::new(("detail-title", id.clone())))
+                            .font(look.heading_large.clone())
+                            .frame(false)
+                            .desired_width(f32::INFINITY)
+                            .hint_text("Untitled"),
+                    );
+                    if app.reader.focus_title {
+                        title_response.request_focus();
+                        app.reader.focus_title = false;
+                    }
+
+                    // URL and copy.
+                    ui.horizontal(|ui| {
+                        let response = ui.add(
+                            egui::Label::new(
+                                RichText::new(truncate(&meta.url, 64))
+                                    .font(look.ui_small.clone())
+                                    .color(palette.accent),
+                            )
+                            .sense(Sense::click()),
+                        );
+                        if response.on_hover_text("Open in browser").clicked() {
+                            actions.push(Action::OpenUrl(meta.url.clone()));
+                        }
+                        if ui
+                            .add(
+                                Button::new(
+                                    RichText::new("Copy")
+                                        .font(FontId::proportional(10.5))
+                                        .color(palette.ink_faint),
+                                )
+                                .fill(Color32::TRANSPARENT)
+                                .stroke(Stroke::NONE),
+                            )
+                            .clicked()
+                        {
+                            actions.push(Action::CopyText(meta.url.clone()));
+                        }
+                    });
+
+                    let mut info = vec![
+                        url_host(&meta.url),
+                        format!("saved on {saved}"),
+                        meta.kind.label().to_string(),
+                    ];
+                    if let Some(minutes) = meta.reading_minutes
+                        && minutes > 0
+                    {
+                        info.push(format!("{minutes} min read"));
+                    }
+                    if archived {
+                        info.push("archived".to_string());
+                    }
+                    ui.label(
+                        RichText::new(info.join("  ·  "))
+                            .font(look.ui_small.clone())
+                            .color(palette.ink_faint),
+                    );
+
+                    // Cover, below the heading so the title leads the pane.
                     let cover_rect = {
                         let width = ui.available_width();
                         let rect = egui::Rect::from_min_size(
                             ui.cursor().min,
-                            vec2(width, (width * 0.52).clamp(120.0, 190.0)),
+                            vec2(width, (width * 0.52).clamp(110.0, 170.0)),
                         );
                         ui.advance_cursor_after_rect(rect);
                         rect
@@ -170,68 +232,6 @@ pub fn details(ui: &mut Ui, app: &mut DewdropApp) {
                             actions.push(Action::ClearCover(id.clone()));
                         }
                     });
-
-                    // Title, editable in place.
-                    let title_response = ui.add(
-                        TextEdit::singleline(&mut app.reader.title)
-                            .id(egui::Id::new(("detail-title", id.clone())))
-                            .font(look.heading_large.clone())
-                            .frame(false)
-                            .desired_width(f32::INFINITY)
-                            .hint_text("Untitled"),
-                    );
-                    if app.reader.focus_title {
-                        title_response.request_focus();
-                        app.reader.focus_title = false;
-                    }
-
-                    // URL and copy.
-                    ui.horizontal(|ui| {
-                        let response = ui.add(
-                            egui::Label::new(
-                                RichText::new(truncate(&meta.url, 64))
-                                    .font(look.ui_small.clone())
-                                    .color(palette.accent),
-                            )
-                            .sense(Sense::click()),
-                        );
-                        if response.on_hover_text("Open in browser").clicked() {
-                            actions.push(Action::OpenUrl(meta.url.clone()));
-                        }
-                        if ui
-                            .add(
-                                Button::new(
-                                    RichText::new("copy")
-                                        .font(FontId::proportional(10.5))
-                                        .color(palette.ink_faint),
-                                )
-                                .fill(Color32::TRANSPARENT)
-                                .stroke(Stroke::NONE),
-                            )
-                            .clicked()
-                        {
-                            actions.push(Action::CopyText(meta.url.clone()));
-                        }
-                    });
-
-                    let mut info = vec![
-                        url_host(&meta.url),
-                        format!("saved on {saved}"),
-                        meta.kind.label().to_string(),
-                    ];
-                    if let Some(minutes) = meta.reading_minutes
-                        && minutes > 0
-                    {
-                        info.push(format!("{minutes} min read"));
-                    }
-                    if archived {
-                        info.push("archived".to_string());
-                    }
-                    ui.label(
-                        RichText::new(info.join("  ·  "))
-                            .font(look.ui_small.clone())
-                            .color(palette.ink_faint),
-                    );
 
                     // Sticky save bar when something changed.
                     if dirty {

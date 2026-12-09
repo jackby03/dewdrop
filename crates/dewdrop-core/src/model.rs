@@ -39,13 +39,13 @@ impl Status {
         }
     }
 
-    /// Spanish label for the desktop UI.
+    /// English label for the desktop UI.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Status::Unread => "Pendiente",
-            Status::Read => "Leído",
-            Status::Archived => "Archivado",
+            Status::Unread => "Unread",
+            Status::Read => "Read",
+            Status::Archived => "Archived",
         }
     }
 
@@ -106,11 +106,11 @@ impl ArticleKind {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            ArticleKind::Link => "Enlace",
-            ArticleKind::Article => "Artículo",
-            ArticleKind::Image => "Imagen",
-            ArticleKind::Video => "Vídeo",
-            ArticleKind::Document => "Documento",
+            ArticleKind::Link => "Link",
+            ArticleKind::Article => "Article",
+            ArticleKind::Image => "Image",
+            ArticleKind::Video => "Video",
+            ArticleKind::Document => "Document",
             ArticleKind::Audio => "Audio",
         }
     }

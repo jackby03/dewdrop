@@ -90,7 +90,7 @@ impl SyncProvider {
         match self {
             SyncProvider::Github => "GitHub",
             SyncProvider::Gitlab => "GitLab",
-            SyncProvider::Other => "Otro (Git genérico)",
+            SyncProvider::Other => "Other (plain Git)",
         }
     }
 

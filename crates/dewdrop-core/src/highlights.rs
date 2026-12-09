@@ -94,22 +94,22 @@ impl HighlightColor {
         }
     }
 
-    /// Spanish label for the desktop UI.
+    /// English label for the desktop UI.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            HighlightColor::Yellow => "Amarillo",
-            HighlightColor::Red => "Rojo",
-            HighlightColor::Orange => "Naranja",
-            HighlightColor::Green => "Verde",
-            HighlightColor::Teal => "Turquesa",
-            HighlightColor::Blue => "Azul",
-            HighlightColor::Indigo => "Índigo",
-            HighlightColor::Purple => "Morado",
-            HighlightColor::Pink => "Rosa",
-            HighlightColor::Brown => "Marrón",
-            HighlightColor::Gray => "Gris",
-            HighlightColor::Cyan => "Cian",
+            HighlightColor::Yellow => "Yellow",
+            HighlightColor::Red => "Red",
+            HighlightColor::Orange => "Orange",
+            HighlightColor::Green => "Green",
+            HighlightColor::Teal => "Teal",
+            HighlightColor::Blue => "Blue",
+            HighlightColor::Indigo => "Indigo",
+            HighlightColor::Purple => "Purple",
+            HighlightColor::Pink => "Pink",
+            HighlightColor::Brown => "Brown",
+            HighlightColor::Gray => "Gray",
+            HighlightColor::Cyan => "Cyan",
         }
     }
 }

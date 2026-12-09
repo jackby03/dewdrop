@@ -34,24 +34,24 @@ pub fn compact_stamp(dt: DateTime<Utc>) -> String {
     dt.format("%Y%m%dT%H%M%SZ").to_string()
 }
 
-const MONTHS_ES: [&str; 12] = [
-    "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic",
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/// Human friendly date in Spanish, e.g. `4 dic 2026`.
+/// Human friendly date, e.g. `4 Dec 2026`.
 #[must_use]
 pub fn human_date(value: &str) -> String {
     match parse_rfc3339(value) {
         Some(dt) => {
             let dt = dt.with_timezone(&Utc);
-            let month = MONTHS_ES[(dt.month0() as usize).min(11)];
+            let month = MONTHS[(dt.month0() as usize).min(11)];
             format!("{} {} {}", dt.day(), month, dt.year())
         }
         None => value.to_string(),
     }
 }
 
-/// Relative age used by the library list, e.g. `hace 3 d`, `hoy`.
+/// Relative age used by the library list, e.g. `3 d ago`, `now`.
 #[must_use]
 pub fn relative_age(value: &str) -> String {
     let Some(dt) = parse_rfc3339(value) else {
@@ -60,13 +60,13 @@ pub fn relative_age(value: &str) -> String {
     let delta = now().signed_duration_since(dt);
     let minutes = delta.num_minutes();
     if minutes < 1 {
-        "ahora".to_string()
+        "now".to_string()
     } else if minutes < 60 {
-        format!("hace {minutes} min")
+        format!("{minutes} min ago")
     } else if delta.num_hours() < 24 {
-        format!("hace {} h", delta.num_hours())
+        format!("{} h ago", delta.num_hours())
     } else if delta.num_days() < 30 {
-        format!("hace {} d", delta.num_days())
+        format!("{} d ago", delta.num_days())
     } else {
         human_date(value)
     }
@@ -93,7 +93,7 @@ mod tests {
 
     #[test]
     fn human_date_translates_month() {
-        assert_eq!(human_date("2026-12-04T12:00:00Z"), "4 dic 2026");
+        assert_eq!(human_date("2026-12-04T12:00:00Z"), "4 Dec 2026");
     }
 
     #[test]
