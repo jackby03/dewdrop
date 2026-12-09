@@ -566,6 +566,7 @@ fn shortcuts_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                     ("Ctrl+,", "Settings"),
                     ("Ctrl+S", "Save details"),
                     ("Ctrl+A", "Select all"),
+                    ("Ctrl+B", "Show or hide the sidebar"),
                     ("J  /  K", "Next / previous"),
                     ("X", "Select the current bookmark"),
                     ("F", "Favorite"),

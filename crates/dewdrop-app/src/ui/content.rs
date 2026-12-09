@@ -71,7 +71,7 @@ fn header(ui: &mut Ui, app: &mut DewdropApp, look: &Look, actions: &mut Vec<Acti
     ui.horizontal(|ui| {
         ui.set_width(ui.available_width());
         if ghost_button(ui, "☰", look)
-            .on_hover_text("Toggle sidebar")
+            .on_hover_text("Toggle sidebar (Ctrl+B)")
             .clicked()
         {
             actions.push(Action::ToggleSidebar);

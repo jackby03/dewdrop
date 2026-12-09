@@ -15,6 +15,10 @@ versionado semántico. La versión del *formato de datos* (`schemaVersion`) se d
 - `backup`/`restore` pasan del CLI a **Ajustes → Datos** de la app.
 - El smoke test HTTP del CLI pasa a ser la prueba de integración `http_smoke.rs`, que levanta el
   servidor real en un puerto efímero igual que la extensión.
+- **Interfaz de escritorio**: nueva identidad visual (neutros fríos, acento teal y rojo sólo para
+  errores, una escala tipográfica y cuatro radios), sidebar redimensionable y colapsable
+  (`Ctrl+B`), foco de teclado visible en las vistas, etiquetas de campo legibles y Ajustes →
+  Datos reorganizado. El ancho de los paneles se guarda en la configuración.
 
 ### Eliminado
 

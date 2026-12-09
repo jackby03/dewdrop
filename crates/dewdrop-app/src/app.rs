@@ -2181,6 +2181,7 @@ impl DewdropApp {
         let mut select_all = false;
         let mut toggle_select = false;
         let mut toggle_favorite = false;
+        let mut toggle_sidebar = false;
         let mut edit = false;
         let mut trash = false;
         let mut save = false;
@@ -2204,6 +2205,9 @@ impl DewdropApp {
             }
             if command && input.key_pressed(Key::A) && !typing {
                 select_all = true;
+            }
+            if command && input.key_pressed(Key::B) && !typing {
+                toggle_sidebar = true;
             }
             if input.key_pressed(Key::Escape) {
                 escape = true;
@@ -2262,6 +2266,9 @@ impl DewdropApp {
         }
         if select_all {
             self.actions.push(Action::SelectAll);
+        }
+        if toggle_sidebar {
+            self.actions.push(Action::ToggleSidebar);
         }
         if toggle_select && let Some(id) = self.selected.clone() {
             self.actions.push(Action::ToggleSelect(id));
