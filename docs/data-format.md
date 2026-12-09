@@ -28,7 +28,8 @@ my-library/
 ```
 
 `<id>` is the folder name and the article identifier. It looks like
-`20261204T120000Z-3f9a2c`: a compact UTC timestamp and a hexadecimal suffix. It sorts
+`20261204T120000Z-3f9a2c1b4d`: a compact UTC timestamp and a hexadecimal suffix
+of 6 to 12 digits (older libraries use 6). It sorts
 chronologically, is readable and is safe on any filesystem. Identifiers
 admit letters, digits, `-`, `_` and `.` (up to 96 characters), but may never start with `.`
 nor contain `..` or path separators.

@@ -2,7 +2,8 @@
 //!
 //! Identifiers are directory names inside `articles/`, so they must be safe on
 //! every filesystem and stable forever. The shape is
-//! `YYYYMMDDTHHMMSSZ-xxxxxx`, which sorts chronologically and stays readable.
+//! `YYYYMMDDTHHMMSSZ-xxxxxxxxxxxx` (6 to 12 hex digits), which sorts
+//! chronologically and stays readable.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -27,8 +28,10 @@ pub fn new_id(seed: &str) -> String {
         .hash(&mut hasher);
     std::process::id().hash(&mut hasher);
     seed.hash(&mut hasher);
-    let suffix = hasher.finish() & 0x00ff_ffff;
-    format!("{}-{suffix:06x}", time::compact_stamp(now))
+    // 48 bits: the old 24-bit suffix collided at ~10 000 entries created in the
+    // same second (birthday paradox), and a collision overwrites a bookmark.
+    let suffix = hasher.finish() & 0x0000_ffff_ffff_ffff;
+    format!("{}-{suffix:012x}", time::compact_stamp(now))
 }
 
 /// Generate a short opaque identifier with a caller supplied prefix, used for
@@ -145,6 +148,14 @@ mod tests {
         let b = new_id("https://example.com/a");
         assert_ne!(a, b);
         assert_eq!(a[..9], b[..9], "same second prefix");
+    }
+
+    #[test]
+    fn generated_suffixes_are_wide_enough_for_bulk_imports() {
+        let id = new_id("https://example.com/a");
+        let suffix = id.split_once('-').unwrap().1;
+        assert_eq!(suffix.len(), 12, "{id}");
+        assert!(is_canonical(&id), "{id}");
     }
 
     #[test]
