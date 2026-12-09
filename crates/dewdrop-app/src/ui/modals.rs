@@ -383,7 +383,7 @@ fn confirm_modal(ctx: &egui::Context, app: &mut DewdropApp) {
                 .to_string(),
                 format!(
                     "{count} bookmark(s) will be removed from the library: article.json, content.md \
-                     y sus ficheros asociados. No se puede deshacer."
+                     and their associated files. This cannot be undone."
                 ),
                 "Delete",
             )
@@ -408,7 +408,7 @@ fn confirm_modal(ctx: &egui::Context, app: &mut DewdropApp) {
             "Empty trash?".to_string(),
             format!(
                 "All {} bookmarks in Trash will be permanently deleted, along with their \
-                 ficheros. No se puede deshacer.",
+                 files. This cannot be undone.",
                 app.stats.trashed
             ),
             "Empty trash",
@@ -500,7 +500,7 @@ fn cover_modal(ctx: &egui::Context, app: &mut DewdropApp) {
             hint(
                 ui,
                 "Paste an image URL (jpg, png, webp, or gif). It is downloaded once and \
-                 guarda dentro de la biblioteca; la app no la pide de nuevo.",
+                 saved inside the library; the app will not ask for it again.",
                 app,
             );
             let response = ui.add(

@@ -341,10 +341,10 @@ fn empty(ui: &mut Ui, look: &Look) {
 
 fn field_label(ui: &mut Ui, text: &str, look: &Look) {
     ui.label(
-        RichText::new(text.to_uppercase())
-            .font(FontId::proportional(10.0))
+        RichText::new(text)
+            .font(FontId::proportional(11.5))
             .strong()
-            .color(look.palette.ink_faint),
+            .color(look.palette.ink_soft),
     );
 }
 

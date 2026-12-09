@@ -180,7 +180,7 @@ fn library_tab(
     ui.label(
         RichText::new(
             "Each item is a folder with article.json and content.md. If you uninstall Dewdrop, \
-             puedes seguir abriendo los ficheros con cualquier editor.",
+             you can still open the files with any editor.",
         )
         .small()
         .color(palette.ink_soft),
@@ -437,8 +437,8 @@ fn data_tab(
     ui.label(
         RichText::new(
             "Dewdrop reads Chrome, Edge, and Brave bookmark files directly from their \
-             perfil: no hace falta exportar nada. Firefox guarda los suyos en una base de datos \
-             que no podemos leer; en Firefox usa «Exportar marcadores a HTML» y luego «Importar HTML».",
+             profile: nothing to export. Firefox keeps them in a database we cannot read; in \
+             Firefox use “Export bookmarks to HTML” and then “Import HTML”.",
         )
         .small()
         .color(palette.ink_soft),
@@ -492,24 +492,19 @@ fn data_tab(
     ui.add_space(14.0);
     ui.separator();
     ui.add_space(10.0);
-    ui.label(RichText::new("Export to any browser").strong());
+    ui.label(RichText::new("Path").strong());
     ui.add_space(4.0);
     ui.label(
-        RichText::new(
-            "El HTML de marcadores lo importan Chrome, Edge, Brave y Firefox desde «Importar \
-             marcadores → Archivo HTML». Se agrupa por etiqueta.",
-        )
-        .small()
-        .color(palette.ink_soft),
+        RichText::new("Destination for exports and backups, or the file/folder to import.")
+            .small()
+            .color(palette.ink_soft),
     );
-    ui.add_space(8.0);
-    ui.label("Path");
     ui.add(
         TextEdit::singleline(data_path)
             .desired_width(f32::INFINITY)
             .hint_text("file or folder path"),
     );
-    ui.add_space(10.0);
+    ui.add_space(12.0);
     ui.label(RichText::new("Raindrop").strong());
     ui.add_space(4.0);
     ui.label(
@@ -544,12 +539,12 @@ fn data_tab(
         }
     });
     ui.add_space(12.0);
-    ui.label(RichText::new("Export to any browser").strong());
+    ui.label(RichText::new("Browser bookmarks (HTML)").strong());
     ui.add_space(4.0);
     ui.label(
         RichText::new(
-            "El HTML de marcadores lo importan Chrome, Edge, Brave y Firefox desde «Importar \
-             marcadores → Archivo HTML». Se agrupa por etiqueta.",
+            "Chrome, Edge, Brave and Firefox import this HTML from “Import bookmarks → HTML \
+             file”. Bookmarks are grouped by tag.",
         )
         .small()
         .color(palette.ink_soft),
@@ -585,7 +580,9 @@ fn data_tab(
             )));
         }
     });
-    ui.add_space(6.0);
+    ui.add_space(12.0);
+    ui.label(RichText::new("Backup").strong());
+    ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
         if ui.button("Back up library…").clicked() {
             actions.push(Action::Backup(std::path::PathBuf::from(data_path.clone())));
@@ -598,8 +595,8 @@ fn data_tab(
     });
     ui.label(
         RichText::new(
-            "La copia se guarda en la ruta indicada (se crea una subcarpeta con la fecha); \
-             para restaurar, indica la carpeta de la copia.",
+            "The backup is stored under the path above (a dated subfolder is created). \
+             Restoring replaces the current library contents, so back up first.",
         )
         .small()
         .color(palette.ink_faint),
@@ -660,7 +657,7 @@ pub fn duplicates(ctx: &egui::Context, app: &mut DewdropApp) {
                 None => {
                     ui.horizontal(|ui| {
                         ui.add(egui::Spinner::new());
-                        ui.label("Analizando la biblioteca…");
+                        ui.label("Scanning the library…");
                     });
                 }
                 Some(report) => {

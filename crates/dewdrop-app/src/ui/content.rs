@@ -288,6 +288,14 @@ fn list_row(
         ui.painter()
             .rect_filled(rect, CornerRadius::same(RADIUS_MEDIUM), palette.paper_alt);
     }
+    if focused && !selected {
+        ui.painter().rect_stroke(
+            rect.shrink(1.0),
+            CornerRadius::same(RADIUS_MEDIUM),
+            Stroke::new(1.0, palette.accent),
+            egui::StrokeKind::Inside,
+        );
+    }
 
     let thumb = egui::Rect::from_min_size(rect.left_top() + vec2(10.0, 11.0), vec2(40.0, 40.0));
     cover_thumb(ui, app, hit, thumb);
@@ -389,6 +397,7 @@ fn simple_row(
 ) {
     let palette = look.palette;
     let selected = app.selected_ids.contains(&hit.id);
+    let focused = app.selected.as_deref() == Some(hit.id.as_str());
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(vec2(width, 27.0), Sense::click_and_drag());
     if selected {
@@ -397,6 +406,14 @@ fn simple_row(
     } else if response.hovered() {
         ui.painter()
             .rect_filled(rect, CornerRadius::same(RADIUS_SMALL), palette.paper_alt);
+    }
+    if focused && !selected {
+        ui.painter().rect_stroke(
+            rect.shrink(1.0),
+            CornerRadius::same(RADIUS_SMALL),
+            Stroke::new(1.0, palette.accent),
+            egui::StrokeKind::Inside,
+        );
     }
     let title = if hit.title.trim().is_empty() {
         hit.url.as_str()
@@ -454,6 +471,7 @@ fn grid(
     ui.horizontal_wrapped(|ui| {
         for hit in hits {
             let selected = app.selected_ids.contains(&hit.id);
+            let focused = app.selected.as_deref() == Some(hit.id.as_str());
             let (rect, response) =
                 ui.allocate_exact_size(vec2(card_width, 184.0), Sense::click_and_drag());
             if selected {
@@ -470,6 +488,14 @@ fn grid(
                     rect,
                     CornerRadius::same(RADIUS_LARGE),
                     Stroke::new(1.0, palette.line),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            if focused && !selected {
+                ui.painter().rect_stroke(
+                    rect.shrink(1.0),
+                    CornerRadius::same(RADIUS_LARGE),
+                    Stroke::new(1.5, palette.accent),
                     egui::StrokeKind::Inside,
                 );
             }
