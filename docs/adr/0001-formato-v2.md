@@ -130,7 +130,6 @@ before confirming. There is no silent recursive deletion.
 ## References
 
 - [`docs/data-format.md`](../data-format.md) — normative specification.
-- [`docs/plan-raindrop-local.md`](../plan-raindrop-local.md) — phases and acceptance criteria.
 - [`docs/architecture.md`](../architecture.md) — components and flows.
 - Schemas: [`shared/schemas/article.schema.json`](https://github.com/jackby03/dewdrop/blob/main/shared/schemas/article.schema.json) and
   [`shared/schemas/collections.schema.json`](https://github.com/jackby03/dewdrop/blob/main/shared/schemas/collections.schema.json).

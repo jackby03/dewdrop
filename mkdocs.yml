@@ -131,6 +131,3 @@ nav:
       - Architecture decisions:
           - ADR 0001 · v2 format: adr/0001-formato-v2.md
           - ADR 0002 · Persistent index: adr/0002-indice-persistente.md
-  - Project:
-      - "Local Raindrop plan": plan-raindrop-local.md
-      - open-raindrop team: team-open-raindrop.md

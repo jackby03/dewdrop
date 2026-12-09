@@ -19,24 +19,9 @@ and off by default.
 
 ## Components
 
-```text
-┌──────────────────────────────┐        ┌────────────────────────────┐
-│  Extension (WebExtensions)   │        │  Desktop UI                │
-│  TypeScript · MV3            │        │  Rust + egui/eframe        │
-│  popup · options · worker    │        │  library · collections     │
-└──────────────┬───────────────┘        └─────────────┬──────────────┘
-                │ HTTP loopback + Bearer                │ direct calls
-                ▼                                       ▼
-       ┌────────────────────────────────────────────────────────┐
-       │  dewdrop-server · axum API (127.0.0.1, token, CORS)     │
-       └───────────────────────────┬────────────────────────────┘
-                                   │ Arc<Mutex<Service>>
-                                   ▼
-       ┌────────────────────────────────────────────────────────┐
-       │  dewdrop-core                                           │
-       │  model · library · extract · index · sync · import/export │
-       └────────────────────────────────────────────────────────┘
-```
+![Components diagram: the browser extension and the desktop UI both reach dewdrop-core through dewdrop-server, which reads and writes the library files](assets/diagrams/components.svg)
+
+*Diagram source: [`components.puml`](assets/diagrams/components.puml) (PlantUML).*
 
 | Crate           | Responsibility                                                                 |
 | --------------- | ------------------------------------------------------------------------------- |
@@ -119,21 +104,9 @@ worker threads ── download + extraction, sync, import/export
 
 ## Save flow
 
-```text
-                 app: you paste a URL                  extension: Save button
-                         │                                   │
-                         │                                   ├─ runs readPage (title, selection)
-                         │                                   └─ POST /v1/articles (token + Origin)
-                         ▼                                   ▼
-                  Service::save  ◀───────────────────────────┘
-                         ├─ normalizes the URL
-                         ├─ if `network.fetchContent` is on, downloads and extracts (optional)
-                         ├─ writes article.json + content.md (atomic)
-                         └─ updates the in-memory index
-                         │
-                         ▼
-              201 Created { id, title, alreadyExisted, … }
-```
+![Save flow sequence diagram: user saves from the app or the extension, Service::save normalizes, optionally downloads, writes atomically and updates the index](assets/diagrams/save-flow.svg)
+
+*Diagram source: [`save-flow.puml`](assets/diagrams/save-flow.puml) (PlantUML).*
 
 Saving a bookmark **does not download the page** by default: it is instant and works offline.
 If the user enables content download, the app reuses the same extractor that serves link

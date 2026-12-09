@@ -1,0 +1,19 @@
+@startuml
+!theme plain
+skinparam shadowing false
+skinparam ArrowColor #0f766e
+skinparam ComponentBorderColor #0f766e
+skinparam DatabaseBorderColor #0f766e
+skinparam padding 6
+
+component "Browser extension\n(WebExtensions)\nTypeScript · MV3\npopup · options · service worker" as Ext #e6f4f1
+component "Desktop UI\nRust + egui/eframe\nlibrary · collections" as UI #e6f4f1
+component "dewdrop-server\naxum API · 127.0.0.1 · token · CORS" as Server #ffffff
+component "dewdrop-core\nmodel · library · extract · index · sync · import/export" as Core #ffffff
+database "Library\n(files on disk)" as Lib #f5f6f8
+
+Ext --> Server : HTTP loopback + Bearer token
+UI --> Server : direct calls
+Server --> Core : Arc<Mutex<Service>>
+Core --> Lib : read / write
+@enduml

@@ -78,5 +78,4 @@ hot and cold separately; the 1.5 s budget applies to hot.
 ## References
 
 - QA measurement: 7.39 s startup, 2.8 s scan + 5.3 s read; p95 82 ms, worst case 110 ms.
-- [`docs/architecture.md`](../architecture.md) — index and cache.
-- [`docs/plan-raindrop-local.md`](../plan-raindrop-local.md) — F7 and budget.
+- [`docs/architecture.md`](../architecture.md) — index, cache and the F7 budget.
