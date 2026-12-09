@@ -82,11 +82,79 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
     }
 
     ui.add_space(8.0);
-    let footer_height = 62.0;
-    let list_height = (ui.available_height() - footer_height).max(120.0);
+    egui::TopBottomPanel::bottom("sidebar-footer")
+        .frame(egui::Frame::NONE)
+        .show_inside(ui, |ui| {
+            ui.add_space(4.0);
+            hairline(ui, &look);
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.set_width(ui.available_width());
+                let sync = app.sync().clone();
+                let dot = if !sync.git_available || !sync.has_remote {
+                    palette.ink_faint
+                } else if !sync.conflicts.is_empty() {
+                    palette.error
+                } else if sync.pending_changes > 0 || sync.ahead > 0 {
+                    palette.warn
+                } else {
+                    palette.ok
+                };
+                let text = if !sync.git_available {
+                    "Git unavailable".to_string()
+                } else if !sync.has_remote {
+                    "Local only".to_string()
+                } else if !sync.conflicts.is_empty() {
+                    format!("{} conflicts", sync.conflicts.len())
+                } else if sync.pending_changes > 0 || sync.ahead > 0 {
+                    "Pending changes".to_string()
+                } else {
+                    "Synced".to_string()
+                };
+                ui.add_space(8.0);
+                let response = ui.add(
+                    Button::new(
+                        RichText::new(text)
+                            .font(look.ui_small.clone())
+                            .color(palette.ink_soft),
+                    )
+                    .fill(Color32::TRANSPARENT)
+                    .stroke(Stroke::NONE)
+                    .min_size(vec2(0.0, 20.0)),
+                );
+                let center = egui::pos2(response.rect.left() + 4.0, response.rect.center().y);
+                ui.painter().circle_filled(center, 3.0, dot);
+                response.on_hover_text("Sync now").clicked().then(|| {
+                    actions.push(Action::Sync);
+                });
+            });
+            ui.horizontal(|ui| {
+                for (label, action) in [
+                    ("Settings", Action::OpenSettings),
+                    ("AI", Action::OpenAi),
+                    ("Duplicates", Action::OpenDuplicates),
+                ] {
+                    if ui
+                        .add(
+                            Button::new(
+                                RichText::new(label)
+                                    .font(FontId::proportional(11.5))
+                                    .color(palette.ink_faint),
+                            )
+                            .fill(Color32::TRANSPARENT)
+                            .stroke(Stroke::NONE)
+                            .min_size(vec2(0.0, 18.0)),
+                        )
+                        .clicked()
+                    {
+                        actions.push(action);
+                    }
+                }
+            });
+        });
+
     ScrollArea::vertical()
         .id_salt("sidebar-scroll")
-        .max_height(list_height)
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -267,74 +335,6 @@ pub fn sidebar(ui: &mut Ui, app: &mut DewdropApp) {
                 }
             }
         });
-
-    // Footer: settings, IA, duplicates and sync.
-    ui.add_space(4.0);
-    hairline(ui, &look);
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        ui.set_width(ui.available_width());
-        let sync = app.sync().clone();
-        let dot = if !sync.git_available || !sync.has_remote {
-            palette.ink_faint
-        } else if !sync.conflicts.is_empty() {
-            palette.error
-        } else if sync.pending_changes > 0 || sync.ahead > 0 {
-            palette.warn
-        } else {
-            palette.ok
-        };
-        let text = if !sync.git_available {
-            "Git unavailable".to_string()
-        } else if !sync.has_remote {
-            "Local only".to_string()
-        } else if !sync.conflicts.is_empty() {
-            format!("{} conflicts", sync.conflicts.len())
-        } else if sync.pending_changes > 0 || sync.ahead > 0 {
-            "Pending changes".to_string()
-        } else {
-            "Synced".to_string()
-        };
-        ui.add_space(8.0);
-        let response = ui.add(
-            Button::new(
-                RichText::new(text)
-                    .font(look.ui_small.clone())
-                    .color(palette.ink_soft),
-            )
-            .fill(Color32::TRANSPARENT)
-            .stroke(Stroke::NONE)
-            .min_size(vec2(0.0, 20.0)),
-        );
-        let center = egui::pos2(response.rect.left() + 4.0, response.rect.center().y);
-        ui.painter().circle_filled(center, 3.0, dot);
-        response.on_hover_text("Sync now").clicked().then(|| {
-            actions.push(Action::Sync);
-        });
-    });
-    ui.horizontal(|ui| {
-        for (label, action) in [
-            ("Settings", Action::OpenSettings),
-            ("AI", Action::OpenAi),
-            ("Duplicates", Action::OpenDuplicates),
-        ] {
-            if ui
-                .add(
-                    Button::new(
-                        RichText::new(label)
-                            .font(FontId::proportional(11.5))
-                            .color(palette.ink_faint),
-                    )
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::NONE)
-                    .min_size(vec2(0.0, 18.0)),
-                )
-                .clicked()
-            {
-                actions.push(action);
-            }
-        }
-    });
 
     for action in actions {
         app.push(action);
